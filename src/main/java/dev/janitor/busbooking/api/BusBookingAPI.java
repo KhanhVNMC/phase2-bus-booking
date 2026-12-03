@@ -4,7 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 
-import dev.janitor.busbooking.api.dto.ErrorResponse;
+import dev.janitor.busbooking.api.dto.outbound.ErrorResponse;
 import dev.janitor.busbooking.consts.ServiceFailure;
 import dev.janitor.busbooking.service.ServiceException;
 import dev.janitor.busbooking.utils.Sputnik;

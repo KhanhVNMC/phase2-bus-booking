@@ -3,7 +3,7 @@ package dev.janitor.busbooking.api;
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.janitor.busbooking.api.dto.TripRequest;
+import dev.janitor.busbooking.api.dto.inbound.TripRequest;
 import dev.janitor.busbooking.consts.TripStatus;
 import dev.janitor.busbooking.model.Trip;
 import dev.janitor.busbooking.service.ITripService;

@@ -1,5 +1,8 @@
 package dev.janitor.busbooking.impl.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 import dev.janitor.busbooking.bootstrap.ApplicationConfig;
 import dev.janitor.busbooking.consts.ActiveStatus;
 import dev.janitor.busbooking.consts.ServiceFailure;
@@ -91,17 +94,19 @@ public class AuthService implements IAuthService {
         if (pending.isEmpty()) {
             throw ServiceException.invalid(BAD_CODE);
         }
-        String expectedDigest = pending.get().codeDigest();
-        if (!expectedDigest.equals(verificationCodes.digest(normalizedEmail, trimmedCode))) {
-            long failedAttempts = pendingVerifications.recordFailedAttempt(normalizedEmail, codeTtlMs);
-            if (failedAttempts >= maxCodeAttempts) {
-                pendingVerifications.delete(normalizedEmail);
-                throw new ServiceException(ServiceFailure.TOO_MANY_REQUESTS, "Too many wrong codes, request a new one");
-            }
-            throw ServiceException.invalid(BAD_CODE);
-        }
-        userRepo.markEmailVerified(pending.get().userId(), System.currentTimeMillis());
-        pendingVerifications.delete(normalizedEmail);
+		// count the attempt BEFORE comparing: INCR is atomic, so it wont race the shit out of it
+		long attempt = pendingVerifications.recordFailedAttempt(normalizedEmail, codeTtlMs); // ++attempt;
+		if (attempt > maxCodeAttempts) {
+			pendingVerifications.delete(normalizedEmail);
+			throw new ServiceException(ServiceFailure.TOO_MANY_REQUESTS, "Too many wrong codes, request a new one");
+		}
+		byte expectedDigest[] = pending.get().codeDigest().getBytes(StandardCharsets.US_ASCII);
+		byte actualDigest[] = verificationCodes.digest(normalizedEmail, trimmedCode).getBytes(StandardCharsets.US_ASCII);
+		if (!MessageDigest.isEqual(expectedDigest, actualDigest)) {
+			throw ServiceException.invalid(BAD_CODE);
+		}
+		userRepo.markEmailVerified(pending.get().userId(), System.currentTimeMillis());
+		pendingVerifications.delete(normalizedEmail);
     }
 
     @Override

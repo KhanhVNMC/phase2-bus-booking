@@ -1,6 +1,6 @@
 package dev.janitor.busbooking.api;
 
-import dev.janitor.busbooking.api.dto.BookingRequest;
+import dev.janitor.busbooking.api.dto.inbound.BookingRequest;
 import dev.janitor.busbooking.consts.BookingStatus;
 import dev.janitor.busbooking.model.Booking;
 import dev.janitor.busbooking.service.IAuthService.Principal;

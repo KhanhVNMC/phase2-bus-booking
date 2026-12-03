@@ -1,13 +1,13 @@
 package dev.janitor.busbooking.api;
 
-import dev.janitor.busbooking.api.dto.LoginRequest;
-import dev.janitor.busbooking.api.dto.LoginResponse;
-import dev.janitor.busbooking.api.dto.MessageResponse;
-import dev.janitor.busbooking.api.dto.RegisterRequest;
-import dev.janitor.busbooking.api.dto.ResendVerificationRequest;
-import dev.janitor.busbooking.api.dto.UpdateProfileRequest;
-import dev.janitor.busbooking.api.dto.VerifyEmailRequest;
-import dev.janitor.busbooking.api.dto.ChangeRoleRequest;
+import dev.janitor.busbooking.api.dto.inbound.LoginRequest;
+import dev.janitor.busbooking.api.dto.outbound.LoginResponse;
+import dev.janitor.busbooking.api.dto.outbound.MessageResponse;
+import dev.janitor.busbooking.api.dto.inbound.RegisterRequest;
+import dev.janitor.busbooking.api.dto.inbound.ResendVerificationRequest;
+import dev.janitor.busbooking.api.dto.inbound.UpdateProfileRequest;
+import dev.janitor.busbooking.api.dto.inbound.VerifyEmailRequest;
+import dev.janitor.busbooking.api.dto.inbound.ChangeRoleRequest;
 import dev.janitor.busbooking.service.IAuthService;
 import dev.janitor.busbooking.service.IAuthService.LoginResult;
 import dev.janitor.busbooking.service.IAuthService.Principal;
