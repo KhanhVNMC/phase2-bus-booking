@@ -1,118 +1,273 @@
-# Bus Booking System - Nền tảng đặt vé xe khách trực tuyến
+# Bus Booking System — Phase 2 
 
-## 1. Tổng quan đề tài
+Hệ thống backend đặt vé xe khách trực tuyến, kế thừa các nghiệp vụ của Phase 1 và tái cấu trúc theo hướng tối ưu truy vấn, hỗ trợ xử lý đồng thời, bổ sung Redis và mở rộng vòng đời đặt vé.
 
-### 1.1. Bối cảnh
+**Phạm vi:** mã nguồn Phase 2 tại commit [`445fabf6`](https://github.com/KhanhVNMC/phase2-bus-booking/commit/445fabf6) (03/12/2026).
 
-Hiện nay, nhu cầu di chuyển bằng xe khách rất phổ biến. Tuy nhiên, việc quản lý thông tin chuyến xe, lịch trình, số ghế còn trống và đặt vé vẫn có thể gặp nhiều bất tiện nếu được thực hiện thông qua các phương thức thủ công (phương thức truyền thống).
+## 1. Tổng quan
 
-Về phía khách hàng, khó khăn trong việc tìm kiếm chuyến xe phù hợp và kiểm tra tình trạng ghế có thể mất nhiều thời gian, mất thời gian đi lại đến quầy để đặt vé.
+Hệ thống cung cấp REST API phục vụ việc tìm kiếm chuyến xe, đặt vé xe khách trực tuyến và quản lý dữ liệu vận tải.
 
-Về phía nhà xe, việc quản lý chuyến xe, số lượng vé và thông tin hành khách cần đảm bảo tính chính xác, đặc biệt khi có nhiều yêu cầu đặt vé cùng lúc.
+### Phase 1
 
-Vì vậy, hệ thống quản lý đặt vé xe khách trực tuyến được xây dựng nhằm cung cấp một nền tảng tập trung để người dùng tìm kiếm chuyến xe và thực hiện đặt vé, đồng thời hỗ trợ quản trị viên quản lý các dữ liệu cơ bản của hệ thống.
+Phase 1 đã xây dựng các chức năng nền tảng của hệ thống:
 
-### 1.2. Vấn đề
+- Đăng ký, đăng nhập, xác thực email bằng OTP và phân quyền người dùng.
+- Tìm kiếm chuyến xe theo địa điểm và thời gian khởi hành.
+- Đặt vé, hủy vé và tra cứu lịch sử đặt vé.
+- Quản lý địa điểm, nhà xe, phương tiện, tuyến đường và chuyến xe.
 
-Hệ thống tập trung giải quyết các vấn đề chính sau:
+### Phase 2
 
-* Người dùng khó tìm kiếm và so sánh các chuyến xe phù hợp với nhu cầu di chuyển.
-* Thông tin về tuyến đường, thời gian khởi hành, giá vé và số ghế còn trống cần được quản lý tập trung.
-* Việc đặt vé thủ công gây khó khăn trong việc quản lý thông tin hành khách và số lượng vé.
-* Số lượng ghế còn trống cần được cập nhật sau khi có booking.
-* Người dùng cần có khả năng theo dõi các booking đã thực hiện.
-* Quản trị viên cần có khả năng quản lý dữ liệu của hệ thống.
+Kế thừa các chức năng của Phase 1, Phase 2 tập trung vào ba mục tiêu:
 
-## 2. Chức năng và phạm vi pha 1
+- Tối ưu kiến trúc hệ thống và truy vấn dữ liệu, giảm độ trễ và nâng cao khả năng xử lý yêu cầu đồng thời.
+- Cải tiến cơ chế quản lý ghế, đảm bảo tính nhất quán của dữ liệu khi nhiều người dùng đặt vé cùng lúc.
+- Mở rộng nghiệp vụ đặt vé với cơ chế giữ ghế có thời hạn, thanh toán và hoàn tiền, đồng thời duy trì chế độ đặt vé tương thích với Phase 1.
 
-| Đối tượng | Chức năng chính |
+## 2. Chức năng hệ thống
+
+| Đối tượng | Chức năng |
 |---|---|
-| **Khách** | Tìm kiếm/xem chuyến xe, xem địa điểm, đăng ký và xác minh email bằng OTP |
-| **USER** | Đăng nhập, cập nhật hồ sơ, đặt vé, xem lịch sử và hủy booking của mình |
-| **ADMIN** | Quản lý nhà xe, phương tiện, địa điểm, tuyến đường, chuyến xe và tra cứu booking |
-| **SUPER_ADMIN** | Có quyền của ADMIN và được nâng/hạ vai trò `USER` ↔ `ADMIN` |
+| Khách | Tìm kiếm chuyến xe theo điểm đi, điểm đến, ngày khởi hành; xem chi tiết chuyến và địa điểm; đăng ký, xác minh email, đăng nhập |
+| `USER` | Xem và cập nhật hồ sơ; đặt vé, chọn ghế hoặc số lượng ghế; tra cứu thông tin vé, xem lịch sử đặt vé và hủy vé |
+| `ADMIN` | Quản lý địa điểm, nhà xe, phương tiện, tuyến đường và chuyến xe; tra cứu thông tin đặt vé |
+| `SUPER_ADMIN` | Quyền quản trị và thay đổi vai trò người dùng theo quy tắc nghiệp vụ |
 
+Luồng giữ ghế, xác nhận thanh toán, xử lý hết hạn và tạo bản ghi hoàn tiền đã có logic ở tầng nghiệp vụ. Cổng thanh toán và các tiến trình xử lý nền chưa được tích hợp đầy đủ vào ứng dụng.
 
-## 3. Kiến trúc, công nghệ và tổ chức mã nguồn
+## 3. Kiến trúc và công nghệ
 
-BusBooking là **modular monolith**, kết hợp **Layered Architecture** với **Ports và Adapters**. Controller tiếp nhận HTTP; Business xử lý nghiệp vụ qua các interface (*ports*); adapter hiện thực truy cập dữ liệu, bảo mật và gửi email.
+### 3.1. Mục tiêu thiết kế
+
+Từ đặc tả hệ thống đặt vé và kết quả đánh giá Phase 1, nhóm ưu tiên các thuộc tính chất lượng sau:
+
+| Thuộc tính chất lượng | Kịch bản cần đáp ứng | Tiêu chí đánh giá |
+|---|---|---|
+| Performance | Nhiều người đồng thời tìm kiếm chuyến xe và đặt vé | Throughput (request/s), latency p99 |
+| Reliability / Integrity | Nhiều người đồng thời đặt cùng một ghế hoặc chuyến xe | Không bán vé vượt quá số ghế hiện có, đảm bảo tính nhất quán của dữ liệu đặt vé |
+| Modifiability | Thay đổi cơ chế lưu trữ, cache và nghiệp vụ thanh toán | Phạm vi thành phần cần sửa, mức độ phụ thuộc giữa các module |
+
+### 3.2. Kiểu kiến trúc (Architecture Style)
+
+Phase 2 duy trì **Layered Architecture** dưới dạng backend monolith: API tiếp nhận yêu cầu, service xử lý nghiệp vụ, repository truy cập dữ liệu. Nhóm không tách thành microservices vì các nghiệp vụ đặt vé và quản lý ghế có liên hệ chặt chẽ, cần transaction nhất quán; một backend thống nhất cũng giảm độ phức tạp triển khai và giao tiếp qua mạng.
+
+Các service và repository được định nghĩa bằng interface. Các lớp triển khai được khởi tạo và liên kết trực tiếp tại `Main.java`. Cách tổ chức này giúp tách nghiệp vụ khỏi chi tiết triển khai của Hibernate, Redis và các thành phần hạ tầng.
 
 ```mermaid
-flowchart LR
-    Client[Client / Postman] --> Security[Spring Security]
-    Security --> API[Controller / DTO]
-    API --> Business[Business Services]
-    Business --> Domain[Domain]
-    Business --> Ports[Outbound Ports]
-    Adapter[Infrastructure Adapters] -.->|implements| Ports
-    Adapter --> DB[(PostgreSQL)]
-    Adapter --> SMTP[SMTP / Mailpit]
+flowchart TD
+    C[Client] --> A[Javalin REST API]
+    A --> M[Authentication middleware]
+    M --> S[Controllers]
+    S --> B[Business services]
+    B --> R[Repository interfaces]
+    R --> P[JPA repositories / Hibernate]
+    R --> K[Cache decorators]
+    K --> P
+    K --> D[(Redis)]
+    P --> DB[(PostgreSQL)]
+    B --> D
+    B --> E[Console verification mailer]
 ```
+
+### 3.3. Design patterns và kiến trúc lựa chọn
+
+| Pattern | Áp dụng trong hệ thống | Mục đích |
+|---|---|---|
+| Layered Architecture | API, service, repository và database | Tách biệt trách nhiệm (separation of concerns) |
+| CQRS-oriented | Tách repository phục vụ truy vấn khỏi repository cập nhật dữ liệu | Tối ưu mô hình đọc độc lập với nghiệp vụ ghi. Phân tách trách nhiệm đọc và ghi ở mức logic, sử dụng chung cơ sở dữ liệu |
+| Cache-Aside | Đọc view từ Redis. Khi dữ liệu không có trong cache, truy vấn PostgreSQL và đưa vào cache | Giảm chi phí đọc dữ liệu lặp lại |
+| Decorator | Bổ sung lớp cache bên ngoài repository gốc | Bổ sung cache và invalidation mà không trộn logic cache vào nghiệp vụ |
+| Dependency Inversion / Dependency Injection | Service phụ thuộc interface; `Main.java` cung cấp implementation | Giảm mức độ phụ thuộc giữa các thành phần, hỗ trợ thay thế implementation |
+| Health Endpoint | `GET /api/health` | Kiểm tra ứng dụng còn phản hồi; chưa phải kiểm tra đầy đủ trạng thái DB/Redis |
+| Atomic update và transaction | Kiểm tra điều kiện ghế ngay khi cập nhật, ghi booking trong cùng transaction | Bảo vệ tính toàn vẹn dữ liệu |
+
+Liên hệ giáo trình: *Một số kiểu kiến trúc* (trang 3–7: Layered Architecture và Architecture Sinkhole); *DB - Design pattern* (trang 3–7: CQRS); *Thuộc tính chất lượng* (trang 22–24: giảm coupling, giảm overhead và tăng xử lý đồng thời); *Thiết kế cho độ tin cậy* (trang 12: Health Endpoint Monitoring). Đây là đối chiếu thiết kế hiện có với lý thuyết, không khẳng định nhóm đã thực hiện đầy đủ quy trình ADD hay mọi pattern trong giáo trình.
+
+### 3.4. Công nghệ
+
+| Thành phần | Công nghệ Phase 2 |
+|---|---|
+| Ngôn ngữ | Java 25 |
+| HTTP server | Javalin 7.2.2, virtual threads |
+| ORM | Hibernate ORM 7.4.4.Final / Jakarta Persistence |
+| Database | PostgreSQL, JDBC 42.7.7 |
+| Connection pooling | HikariCP 6.3.0 |
+| Cache và dữ liệu tạm thời | Redis, Jedis 7.5.3 |
+| Xác thực | JWT HS256, HMAC OTP, PBKDF2 password hashing |
+| JSON / logging | Jackson, SLF4J |
+| Build / test | Maven, Maven Shade Plugin, JUnit Jupiter |
+
+### Tổ chức mã nguồn
 
 ```text
-src/main/java/com/example/busbooking/
-├── api/           # Controllers, DTOs, mappers, validation
-├── business/      # Services, commands, ports, results
-├── domain/        # Models, enums, business exceptions
-├── data/          # JPA entities, repositories, adapters, mappers
-├── security/      # JWT, BCrypt, HMAC OTP, rate limiting
-├── notification/  # SMTP email adapter
-├── config/        # Cấu hình ứng dụng
-└── exception/     # Chuẩn hóa lỗi HTTP
+src/main/java/dev/janitor/busbooking/
+├── Main.java        # Entry point, khởi tạo và kết nối các thành phần
+├── api/             # REST controllers, middleware, DTO và mapper
+├── bootstrap/       # ApplicationConfig, HibernateRuntime, RedisRuntime
+├── consts/          # Enum, trạng thái nghiệp vụ, mã lỗi
+├── model/           # Mô hình dữ liệu nghiệp vụ
+├── service/         # Interface nghiệp vụ
+├── repository/      # Interface truy cập dữ liệu và lưu trữ
+├── database/redis/  # Tiện ích Redis, dictionary và lease
+├── impl/
+│   ├── auth/        # JWT, HMAC OTP, PBKDF2
+│   ├── cache/       # Cache chuyến xe và cơ chế invalidation
+│   ├── jpa/         # Entities và repository PostgreSQL
+│   ├── mail/        # Mailer thử nghiệm
+│   ├── payment/     # Bộ xử lý thanh toán mô phỏng
+│   ├── redis/       # Lưu OTP và payment token
+│   └── service/     # Hiện thực nghiệp vụ
+└── utils/           # Snowflake ID và tiện ích chung
 ```
 
-| Thành phần | Công nghệ và cách sử dụng |
+## 4. Những thay đổi so với Phase 1
+
+| Hạng mục | Phase 1 | Phase 2 | Lý do cải tiến |
+|---|---|---|---|
+| Backend | Java 21, Spring Boot | Java 25, Javalin | Nhóm quen sử dụng Javalin hơn; chủ động cấu hình và kết nối thành phần |
+| Xử lý đồng thời | Cơ chế xử lý HTTP của Spring Boot | Virtual threads | Hỗ trợ nhiều request chờ I/O đồng thời |
+| Truy cập dữ liệu | Spring Data JPA | Hibernate/JPA trực tiếp | Chủ động kiểm soát truy vấn và transaction |
+| Đọc chuyến xe | Luồng truy cập dữ liệu cũ | Tìm kiếm theo ID và truy vấn JOIN theo lô | Giảm chi phí truy xuất và xử lý dữ liệu |
+| Cache chuyến xe | Không có Redis trip cache | Redis cache, TTL, lease, batch invalidation | Giảm truy vấn lặp lại và tranh chấp khi cache miss |
+| Quản lý ghế | Quản lý số ghế và cập nhật có điều kiện | Bitmask cho ghế chỉ định, số lượng cho ghế không chỉ định | Biểu diễn gọn trạng thái ghế và hỗ trợ chọn ghế |
+| Đặt vé | Xác nhận trực tiếp | Giữ ghế, thanh toán, hỗ trợ `legacy` | Đáp ứng nghiệp vụ thanh toán có thời hạn |
+| Xác thực | Spring Security, BCrypt, JWT, OTP | Javalin middleware, PBKDF2, JWT/HMAC, Redis OTP | Phù hợp với nền tảng công nghệ mới, quản lý dữ liệu xác thực tạm thời |
+| Schema | Flyway | Hibernate schema management | Đơn giản hóa khởi tạo môi trường phát triển; cần quản lý migration khi triển khai thực tế |
+
+### 4.1. Tối ưu luồng xử lý yêu cầu và xử lý đồng thời
+
+**Vấn đề:** Kết quả đo sơ bộ cho thấy Phase 1 có throughput thấp hơn và độ trễ cao hơn Phase 2 ở các kịch bản đọc và đặt vé. Cần giảm công việc không cần thiết trong luồng xử lý yêu cầu, xử lý đồng thời nhiều yêu cầu truy cập database.
+
+**Giải pháp:** Nhóm chọn framework Javalin. Khởi tạo và liên kết trực tiếp controller, service và repository tại `Main.java`, sử dụng Hibernate trực tiếp và bật virtual threads. Kiến trúc phân tầng vẫn được giữ lại. Việc rà soát tầng trung gian liên hệ với anti-pattern Architecture Sinkhole trong giáo trình; chưa có số liệu chứng minh một tầng cụ thể của Phase 1 đạt ngưỡng 80% chỉ chuyển tiếp request.
+
+**Đánh đổi:** Virtual threads không làm CPU hoặc database nhanh hơn một cách tự động; connection pool và database vẫn giới hạn thông lượng. Nhóm phải tự quản lý nhiều cấu hình vốn được Spring hỗ trợ.
+
+### 4.2. Phân tách luồng đọc và ghi, tối ưu truy vấn
+
+**Vấn đề:** Tìm kiếm chuyến xe cần thông tin từ nhiều thực thể như tuyến đường, địa điểm, xe và nhà xe. Luồng đọc và luồng ghi dữ liệu đặt vé có yêu cầu tối ưu khác nhau.
+
+**Giải pháp:** Áp dụng phân tách trách nhiệm đọc/ghi theo hướng CQRS. `JPATripPublicViewRepository` tìm danh sách ID phù hợp, sau đó sử dụng truy vấn JOIN theo lô để tạo `TripPublicView`. Luồng đặt vé sử dụng repository nghiệp vụ và transaction riêng. Cả hai vẫn sử dụng PostgreSQL làm nguồn dữ liệu chính.
+
+**Đánh đổi:** Phải duy trì thêm mô hình đọc và logic ánh xạ. Không mặc định Phase 1 có lỗi N+1 hoặc khẳng định số truy vấn giảm cụ thể khi chưa có nhật ký truy vấn SQL của hai phiên bản.
+
+### 4.3. Redis caching
+
+**Vấn đề:** Nhiều người có thể đọc thông tin cùng một chuyến xe; truy vấn lặp lại gây tải lên database. Khi cache hết hạn, nhiều request có thể cùng tái tạo dữ liệu.
+
+**Giải pháp:** `CachedTripPublicViewRepository` thực hiện Cache-Aside kết hợp Redis lease theo chuyến để điều phối các yêu cầu khi dữ liệu chưa có trong cache. Việc tìm kiếm ID chuyến xe vẫn được thực hiện trên PostgreSQL; nội dung view được lấy từ Redis nếu có. Repository decorator đưa các thay đổi liên quan vào cơ chế vô hiệu hóa cache theo lô. Request chờ dữ liệu cache có timeout và có thể nhận HTTP 503.
+
+**Đánh đổi:** Cache có thể trễ so với dữ liệu gốc; PostgreSQL vẫn xác định ghế còn trống. Redis làm tăng độ phức tạp và phụ thuộc hạ tầng. Kết quả benchmark khi tắt trip cache không chứng minh mức đóng góp của cache; cần đối chứng bật/tắt riêng.
+
+### 4.4. Tính nhất quán và hiệu năng khi đặt vé đồng thời
+
+**Vấn đề:** Nhiều người có thể đặt cùng một chuyến hoặc cùng một ghế. Việc kiểm tra ghế và cập nhật tách rời có nguy cơ tạo race condition nếu không được bảo vệ. Phase 1 đã có cơ chế bảo vệ dữ liệu; không mặc định phiên bản cũ bán vượt ghế.
+
+**Giải pháp:** `JPABookingRepository` dùng conditional SQL update để kiểm tra và cập nhật bitmask/số ghế tại database, sau đó tạo bản ghi đặt vé trong cùng transaction. Nếu thao tác thất bại, giao dịch được hoàn tác (rollback). Partial unique index `uq_bookings_one_hold_per_user` giới hạn một lượt giữ ghế đang chờ thanh toán trên mỗi người dùng. Cập nhật trạng thái có điều kiện giúp tránh giải phóng ghế hoặc xác nhận booking lặp lại.
+
+**Đánh đổi:** Bitmask gọn nhưng làm logic thao tác ghế khó đọc hơn; Các thao tác cập nhật cùng một bản ghi chuyến xe vẫn có thể tranh chấp khóa tại cơ sở dữ liệu. Cần kiểm tải cả trường hợp tập trung một chuyến và phân tán nhiều chuyến.
+
+### 4.5. Mở rộng vòng đời đặt vé (booking)
+
+**Vấn đề:** Cơ chế xác nhận vé ngay khi đặt chưa mô hình hóa khoảng thời gian người dùng thực hiện thanh toán và khả năng thanh toán thất bại hoặc quá thời hạn.
+
+**Giải pháp:** Thêm trạng thái `PAYMENT_HOLDING`, thời hạn giữ ghế mặc định 600 giây, logic xác nhận, giải phóng ghế và tạo bản ghi hoàn tiền. Khi hủy vé đã thanh toán, cập nhật trạng thái, giải phóng ghế và tạo bản ghi hoàn tiền trong cùng transaction. Chế độ `legacy` cho phép đặt vé trực tiếp để đối chiếu nghiệp vụ cũ.
+
+![Vòng đời booking](docs/booking-lifecycle.png)
+
+
+**Đánh đổi:** Tăng số trạng thái và tình huống cần kiểm thử. Logic nghiệp vụ đã được triển khai, tuy nhiên luồng thanh toán, tự động giải phóng ghế hết hạn và hoàn tiền chưa được tích hợp hoàn chỉnh.
+
+### 4.6. Cơ sở đánh giá trước và sau
+
+Các cải tiến trên hướng đến chiến thuật giảm overhead, giảm thời gian đọc/ghi và tăng khả năng xử lý đồng thời trong giáo trình *Thuộc tính chất lượng*. Đánh giá cần sử dụng cùng dữ liệu, môi trường, mức tải và nghiệp vụ tương đương; đo throughput, p99 latency, tỷ lệ lỗi và đối chiếu số ghế với booking sau mỗi lần chạy. Kiểm thử với trip cache tắt giúp đánh giá tổng thể phần tái cấu trúc; kiểm thử bật/tắt cache giúp đánh giá riêng cache. Kết quả tổng thể không đủ để xác định mức đóng góp của từng cải tiến vào hiệu năng tổng thể. Số liệu và phương pháp kiểm tải chính thức được bổ sung tại mục 7.
+
+## 5. Tài liệu thiết kế chi tiết
+
+- [Tổng quan và yêu cầu hệ thống](docs/01-overview-and-requirements.md)
+- [Thiết kế cơ sở dữ liệu](docs/02-database-design.md)
+- [Thiết kế REST API](docs/04-api-design.md)
+
+## 6. Cài đặt và chạy local
+
+### Yêu cầu
+
+- JDK 25 và Maven.
+- PostgreSQL đang chạy, có database dành riêng cho Phase 2 và quyền tạo schema/index/extension `unaccent` (hoặc chuẩn bị extension trước).
+- Redis đang chạy, kể cả khi tắt trip cache (Redis vẫn được dùng cho OTP và payment token).
+
+```bash
+git clone https://github.com/KhanhVNMC/phase2-bus-booking.git
+cd phase2-bus-booking
+```
+
+Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước khi khởi động. Không sử dụng trực tiếp database Phase 1 vì schema và mô hình dữ liệu đã thay đổi.
+
+### Cấu hình môi trường
+
+Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng mật khẩu PostgreSQL trên máy của bạn.Hai secret key được tạo ngẫu nhiên và độc lập, mỗi khóa có độ dài 32 byte trước khi mã hóa Base64.
+
+```powershell
+$env:DATABASE_URL = 'jdbc:postgresql://localhost:5432'
+$env:DATABASE_NAME = 'busbooking_phase2'
+$env:DATABASE_USERNAME = 'postgres'
+$env:DATABASE_PASSWORD = 'YOUR_LOCAL_PASSWORD'
+$env:DATABASE_SCHEMA_MODE = 'update'
+$env:REDIS_HOST = 'localhost'
+$env:REDIS_PORT = '6379'
+$env:SERVER_HOST = '127.0.0.1'
+$env:SERVER_PORT = '8080'
+$env:INSTANCE_ID = '1'
+$env:TRIP_CACHE_ENABLED = 'true'
+
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+$rng.GetBytes($bytes)
+$env:EMAIL_OTP_SECRET = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+`DATABASE_URL` chỉ chứa JDBC URL đến máy chủ; ứng dụng tự nối thêm `DATABASE_NAME`. Nếu cần khởi tạo tài khoản quản trị, cấu hình thêm `BOOTSTRAP_SUPER_ADMIN_EMAIL`, `BOOTSTRAP_SUPER_ADMIN_PASSWORD`, `BOOTSTRAP_SUPER_ADMIN_FULL_NAME` và `BOOTSTRAP_SUPER_ADMIN_PHONE` theo môi trường local.
+
+| Biến môi trường | Mặc định / ý nghĩa |
 |---|---|
-| Backend | **Java 21, Spring Boot**, build/chạy bằng Maven Wrapper |
-| Database | **PostgreSQL + Spring Data JPA**; **Flyway V1–V16** quản lý phiên bản schema |
-| Bảo mật | **Spring Security, JWT, BCrypt**, email OTP; phân quyền theo vai trò |
-| Tích hợp | **SMTP** gửi OTP; **Mailpit** hỗ trợ kiểm tra email khi phát triển |
-| API và kiểm thử | REST/JSON, Springdoc OpenAPI/Swagger, JUnit, Mockito, Locust |
-| Môi trường | Có thể dùng Docker cho PostgreSQL/Mailpit; cách chạy container phụ thuộc cấu hình repository |
+| `DATABASE_POOL_MAXIMUM_SIZE` | 16 kết nối |
+| `REDIS_POOL_MAXIMUM_TOTAL` | 16 kết nối |
+| `TRIP_CACHE_ENABLED` | `true`; đặt `false` để đối chứng không cache |
+| `TRIP_CACHE_TTL_SECONDS` | 60 giây |
+| `TRIP_CACHE_FLUSH_WINDOW_MS` | 500 ms |
+| `PAYMENT_HOLD_TTL_SECONDS` | 600 giây |
+| `VERIFICATION_CODE_TTL_SECONDS` | 600 giây |
+| `VERIFICATION_MAX_ATTEMPTS` | 5 |
+| `VERIFICATION_RESEND_COOLDOWN_SECONDS` | 60 giây |
+| `JWT_TTL_SECONDS` | 3600 giây |
 
-## 4. Cấu hình và chạy nhanh (có thể xem chi tiết tại [Running Guide](docs/06-running-guide.md))
+Xem toàn bộ cấu hình trong [`ApplicationConfig.java`](src/main/java/dev/janitor/busbooking/bootstrap/ApplicationConfig.java).
 
-**Cần có:** JDK 21, PostgreSQL, SMTP (có thể dùng Mailpit) và source code chứa `pom.xml`, `mvnw.cmd`.
+### Build và khởi động
 
-1. Chuẩn bị database PostgreSQL và SMTP; xác nhận địa chỉ/cổng đang sử dụng.
-2. Cấu hình biến môi trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `EMAIL_OTP_SECRET` và `SMTP_*` theo [Running Guide](docs/06-running-guide.md). Hai secret phải độc lập; **Spring Boot chạy trực tiếp không tự đọc `.env`**.
-3. Từ thư mục gốc repository, chạy:
+```powershell
+mvn clean package
+java -jar target/busbooking-1.0-SNAPSHOT.jar
+```
 
-   ```powershell
-   $env:SPRING_PROFILES_ACTIVE = "dev"
-   .\mvnw.cmd spring-boot:run
-   ```
+Kiểm tra server:
 
-Khi kết nối database thành công, **Flyway kiểm tra/áp dụng các migration** khi ứng dụng khởi động. Với cấu hình local cổng `8085`, mở [Swagger UI](http://localhost:8085/swagger-ui/index.html) để thử API. Repository có `compose.yaml` cho PostgreSQL, backend và Mailpit; backend publish cổng `8086`. Xem cổng, bootstrap và hạn chế SMTP của profile `dev` tại [Running Guide](docs/06-running-guide.md).
+```powershell
+Invoke-RestMethod http://localhost:8080/api/health
+```
 
-## 5. API và kiểm thử
+Phản hồi dự kiến: `{"status":"UP"}`. Endpoint này kiểm tra HTTP server, không phải kiểm tra toàn diện tình trạng các dependency.
 
-- Tài liệu api đầy đủ: [thiết kế API](docs/04-api-design.md); Swagger cung cấp đặc tả tại `http://localhost:8085/v3/api-docs` khi backend chạy và docs được bật.
-- **File api json:** [api json file](docs/openapi.json)
+> Hướng dẫn trên được suy ra từ `pom.xml`, `Main.java` và cấu hình thực tế; chưa được chạy xác nhận trong lần cập nhật tài liệu này. `compose.yaml` hiện còn cấu hình Phase 1 và tham chiếu Dockerfile không có tại commit khảo sát. Không dùng nó để khởi chạy toàn bộ Phase 2 nếu chưa cập nhật.
 
-- **Kiểm thử tự động:** JUnit/Mockito và integration test; chạy `.\mvnw.cmd test` sau khi cấu hình **database test riêng** như Running Guide.
-- **Load test Pha 1 (Kaggle CPU, Locust):** tại 20 người dùng ảo, snapshot CSV ghi GET **2.834 request / 48,01 RPS**, POST **2.789 / 47,21 RPS**; console cuối lượt ghi tương ứng **2.864 / 48,05 RPS** và **2.816 / 47,16 RPS**. Cả hai nguồn ghi 0 lỗi; nguyên nhân chênh lệch và mốc thống kê chuẩn **chưa xác minh**. Đây là *baseline thử nghiệm*, không phải giới hạn hiệu năng của hệ thống. Xem [kết quả kiểm thử tải](load-tests/README.md).
+## 7. Kiểm thử và đánh giá hiệu năng
 
-## 6. Tài liệu chi tiết và bàn giao Pha 2
+## 8. Lịch sử dự án
 
-| Tài liệu | Nội dung |
-|---|---|
-| [1 Tổng quan và yêu cầu hệ thống](docs/01-overview-and-requirements.md) | Yêu cầu, actors, nghiệp vụ |
-| [2 Thiết kế database](docs/02-database-design.md) | ERD, ràng buộc, Flyway migrations |
-| [3 Kiến trúc hệ thống (pha 1)](docs/03-system-architecture.md) | Thành phần, kiến trúc và hướng phụ thuộc |
-| [4 Thiết kế API](docs/04-api-design.md) | Các API, phân quyền và hợp đồng |
-| [5 Tổ chức mã nguồn](docs/05-source-code-design.md) | Tổ chức packages, services, ports và adapters |
-| [6 Hướng dẫn chạy](docs/06-running-guide.md) | Cấu hình, khởi chạy, kiểm tra và xử lý lỗi |
-| [7 Kết quả kiểm thử tải](load-tests/README.md) | Kết quả baseline Locust, CSV và console |
-| [8 Hướng dẫn kiểm thử tải](load-tests/scripts/load_testing.md) | Hướng dẫn chạy Locust, tạo fixture và phân tích kết quả |
-
-> **Lưu ý:** Không commit `.env`, mật khẩu, JWT/OTP secret hay dữ liệu cá nhân thật. Khi thay đổi database, tạo migration Flyway mới thay vì sửa migration đã áp dụng.
-
-### Gợi ý cải tiến cho Pha 2
-
-- **PostgreSQL và tìm kiếm chuyến xe:** Truy vấn hiện trả về toàn bộ danh sách, còn một số index tăng tốc đã được hoãn ở V16; nên phân tích bằng `EXPLAIN ANALYZE` trên dữ liệu đại diện để chọn index phù hợp và bổ sung phân trang.
-- **Booking đồng thời:** Pha 1 đã có transaction, khóa bi quan và cập nhật ghế có điều kiện; khi tải lớn, cần đo thời gian chờ khóa để tối ưu thời gian giữ khóa, timeout và connection pool. Cân nhắc cơ chế idempotency để tránh tạo booking lặp khi client gửi lại yêu cầu.
-- **Redis Cache cho API đọc:** Các lượt đọc lặp lại có thể làm tăng tải PostgreSQL; cân nhắc cache địa điểm và kết quả tìm chuyến với TTL, cơ chế vô hiệu hóa khi dữ liệu thay đổi. Số ghế khi đặt vé vẫn phải được kiểm tra và cập nhật tại database trong transaction.
-- **Monitoring và logging:** Bổ sung metric độ trễ API, lỗi, connection pool và thời gian chờ khóa để hỗ trợ phát hiện điểm nghẽn. Chuẩn hóa log có mã liên kết request và cảnh báo, đồng thời che thông tin nhạy cảm.
-- **Mở rộng, Docker và CI/CD:** Trên nền Dockerfile/Compose hiện có, chuẩn hóa cấu hình triển khai, bổ sung health check cho backend và pipeline kiểm thử, build image, triển khai. Trước khi chạy nhiều backend instance, cần đưa bộ đếm rate limit đang lưu trong bộ nhớ sang cơ chế dùng chung.
-- **Kiểm thử tải và bảo mật:** Mở rộng baseline Locust bằng dữ liệu lớn hơn, nhiều tài khoản, tải hỗn hợp đọc/ghi và tranh chấp trên cùng chuyến, kết hợp kiểm tra tính nhất quán ghế. Bổ sung kiểm thử bảo mật tự động và quét dependency để mở rộng độ bao phủ cho JWT, OTP, phân quyền và rate limit đã có.
+- [Phase 1 — mã nguồn và tài liệu gốc](https://github.com/KhanhVNMC/phase2-bus-booking/tree/fd6b5f30)
+- [Tài liệu Phase 1](https://github.com/KhanhVNMC/phase2-bus-booking/tree/fd6b5f30/docs) — chỉ dùng tham khảo nghiệp vụ và thiết kế cũ, không coi là hướng dẫn triển khai Phase 2.
+- [So sánh Phase 1 và Phase 2](https://github.com/KhanhVNMC/phase2-bus-booking/compare/fd6b5f30...445fabf6)
+- [Mã nguồn Phase 2](src/main/java/dev/janitor/busbooking/)
