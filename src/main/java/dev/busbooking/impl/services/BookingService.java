@@ -17,7 +17,7 @@ import dev.busbooking.models.SeatSet;
 import dev.busbooking.models.Trip;
 import dev.busbooking.models.User;
 import dev.busbooking.repos.IBookingRepository;
-import dev.busbooking.repos.IPaymentTokenStore;
+import dev.busbooking.repos.IPaymentTokenRepository;
 import dev.busbooking.repos.IRefundRepository;
 import dev.busbooking.repos.ITripRepository;
 import dev.busbooking.repos.IUserRepository;
@@ -37,14 +37,14 @@ public class BookingService implements IBookingService {
 	private final ITripRepository tripRepo;
 	private final IUserRepository userRepo;
 	private final IRefundRepository refundRepo;
-	private final IPaymentTokenStore paymentTokens;
+	private final IPaymentTokenRepository paymentTokens;
 	private final int maxSeatsPerBooking;
 	private final long paymentExpiryMs;
 	private final int holdSweepBatchSize;
 	
 	public BookingService(
 		IBookingRepository bookingRepo, ITripRepository tripRepo, IUserRepository userRepo,
-		IRefundRepository refundRepo, IPaymentTokenStore paymentTokens,
+		IRefundRepository refundRepo, IPaymentTokenRepository paymentTokens,
 		ApplicationConfig config
 	) {
 		this.bookingRepo = bookingRepo;

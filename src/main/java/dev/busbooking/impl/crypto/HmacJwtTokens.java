@@ -13,7 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.busbooking.consts.UserRole;
-import dev.busbooking.repos.IAccessTokens;
+import dev.busbooking.security.IAccessTokens;
 
 public class HmacJwtTokens implements IAccessTokens {
     private static final String HMAC_ALGORITHM = "HmacSHA256";

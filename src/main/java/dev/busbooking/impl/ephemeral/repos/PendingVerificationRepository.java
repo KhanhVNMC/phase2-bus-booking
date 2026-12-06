@@ -6,10 +6,10 @@ import java.util.Optional;
 import dev.busbooking.impl.toolkit.RedisCounter;
 import dev.busbooking.impl.toolkit.RedisDict;
 import dev.busbooking.models.PendingEmailVerification;
-import dev.busbooking.repos.IPendingVerificationStore;
+import dev.busbooking.repos.IPendingVerificationRepository;
 import redis.clients.jedis.RedisClient;
 
-public class PendingVerificationRepository implements IPendingVerificationStore {
+public class PendingVerificationRepository implements IPendingVerificationRepository {
 	private static final String PENDING_PREFIX = "janitor:verify:pending";
 	private static final String ATTEMPTS_PREFIX = "janitor:verify:attempts";
 	private static final String COOLDOWN_PREFIX = "janitor:verify:cooldown";

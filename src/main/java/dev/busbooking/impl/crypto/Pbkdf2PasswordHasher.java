@@ -8,7 +8,7 @@ import java.util.Base64;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
-import dev.busbooking.repos.IPasswordHasher;
+import dev.busbooking.security.IPasswordHasher;
 
 public class Pbkdf2PasswordHasher implements IPasswordHasher {
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";

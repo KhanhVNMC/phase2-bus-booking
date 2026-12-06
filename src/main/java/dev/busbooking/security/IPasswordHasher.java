@@ -1,4 +1,4 @@
-package dev.busbooking.repos;
+package dev.busbooking.security;
 
 // One way, salted, slow on purpose. the hash string carries its own salt and cost.
 public interface IPasswordHasher {

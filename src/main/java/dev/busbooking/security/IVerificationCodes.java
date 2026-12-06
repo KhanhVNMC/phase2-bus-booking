@@ -1,4 +1,4 @@
-package dev.busbooking.repos;
+package dev.busbooking.security;
 
 public interface IVerificationCodes {
 	String generate();

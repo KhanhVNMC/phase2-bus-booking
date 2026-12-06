@@ -8,7 +8,7 @@ import java.util.Base64;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-import dev.busbooking.repos.IVerificationCodes;
+import dev.busbooking.security.IVerificationCodes;
 
 public class HmacVerificationCodes implements IVerificationCodes {
     private static final String HMAC_ALGORITHM = "HmacSHA256";

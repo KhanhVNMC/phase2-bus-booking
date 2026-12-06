@@ -1,6 +1,6 @@
 package dev.busbooking.impl.mail;
 
-import dev.busbooking.repos.IVerificationMailer;
+import dev.busbooking.security.IVerificationMailer;
 
 // Fake mail sender to console standard output
 public class ConsoleVerificationMailer implements IVerificationMailer {

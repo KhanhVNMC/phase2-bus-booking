@@ -5,7 +5,7 @@ import java.util.Optional;
 import dev.busbooking.models.PendingEmailVerification;
 
 // ttl bound storage for email codes, keyed by email
-public interface IPendingVerificationStore {
+public interface IPendingVerificationRepository {
 	// replaces any pending code and resets the attempt counter
 	void put(String email, PendingEmailVerification pendingVerification, long ttlMs);
 	

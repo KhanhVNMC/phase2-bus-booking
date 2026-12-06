@@ -9,12 +9,12 @@ import dev.busbooking.consts.ServiceFailure;
 import dev.busbooking.consts.UserRole;
 import dev.busbooking.models.PendingEmailVerification;
 import dev.busbooking.models.User;
-import dev.busbooking.repos.IAccessTokens;
-import dev.busbooking.repos.IPasswordHasher;
-import dev.busbooking.repos.IPendingVerificationStore;
+import dev.busbooking.repos.IPendingVerificationRepository;
 import dev.busbooking.repos.IUserRepository;
-import dev.busbooking.repos.IVerificationCodes;
-import dev.busbooking.repos.IVerificationMailer;
+import dev.busbooking.security.IAccessTokens;
+import dev.busbooking.security.IPasswordHasher;
+import dev.busbooking.security.IVerificationCodes;
+import dev.busbooking.security.IVerificationMailer;
 import dev.busbooking.services.IAuthService;
 import dev.busbooking.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
@@ -28,7 +28,7 @@ public class AuthService implements IAuthService {
     private static final String BAD_CODE = "Invalid or expired verification code";
 
     private final IUserRepository userRepo;
-    private final IPendingVerificationStore pendingVerifications;
+    private final IPendingVerificationRepository pendingVerifications;
     private final IVerificationCodes verificationCodes;
     private final IVerificationMailer mailer;
     private final IPasswordHasher passwordHasher;
@@ -40,7 +40,7 @@ public class AuthService implements IAuthService {
     private final String dummyPasswordHash;
 
     public AuthService(
-        IUserRepository userRepo, IPendingVerificationStore pendingVerifications, IVerificationCodes verificationCodes,
+        IUserRepository userRepo, IPendingVerificationRepository pendingVerifications, IVerificationCodes verificationCodes,
         IVerificationMailer mailer, IPasswordHasher passwordHasher, IAccessTokens accessTokens, ApplicationConfig config
     ) {
         this.userRepo = userRepo;

@@ -4,10 +4,10 @@ import java.time.Duration;
 import java.util.Optional;
 
 import dev.busbooking.impl.toolkit.RedisDict;
-import dev.busbooking.repos.IPaymentTokenStore;
+import dev.busbooking.repos.IPaymentTokenRepository;
 import redis.clients.jedis.RedisClient;
 
-public class PaymentTokenRepository implements IPaymentTokenStore {
+public class PaymentTokenRepository implements IPaymentTokenRepository {
 	private static final String TOKEN_PREFIX = "janitor:payment:token";
 	
 	private final RedisDict<Long> bookingIdsByToken;
