@@ -1,0 +1,161 @@
+package dev.busbooking;
+
+import dev.busbooking.api.AdminResourceController;
+import dev.busbooking.api.AuthController;
+import dev.busbooking.api.AuthenticationMiddleware;
+import dev.busbooking.api.BookingController;
+import dev.busbooking.api.BusBookingAPI;
+import dev.busbooking.api.ResponseMapper;
+import dev.busbooking.api.TripController;
+import dev.busbooking.bootstrap.ApplicationConfig;
+import dev.busbooking.bootstrap.HibernateRuntime;
+import dev.busbooking.bootstrap.RedisRuntime;
+import dev.busbooking.impl.cached.TripCacheInvalidationQueue;
+import dev.busbooking.impl.cached.repos.CacheTicketingBookingRepository;
+import dev.busbooking.impl.cached.repos.CacheTicketingTripRepository;
+import dev.busbooking.impl.cached.repos.CachedTripPublicViewRepository;
+import dev.busbooking.impl.crypto.HmacJwtTokens;
+import dev.busbooking.impl.crypto.HmacVerificationCodes;
+import dev.busbooking.impl.crypto.Pbkdf2PasswordHasher;
+import dev.busbooking.impl.durable.repos.JPABookingRepository;
+import dev.busbooking.impl.durable.repos.JPALocationRepository;
+import dev.busbooking.impl.durable.repos.JPAOperatorRepository;
+import dev.busbooking.impl.durable.repos.JPARefundRepository;
+import dev.busbooking.impl.durable.repos.JPARouteRepository;
+import dev.busbooking.impl.durable.repos.JPATripPublicViewRepository;
+import dev.busbooking.impl.durable.repos.JPATripRepository;
+import dev.busbooking.impl.durable.repos.JPAUserRepository;
+import dev.busbooking.impl.durable.repos.JPAVehicleRepository;
+import dev.busbooking.impl.ephemeral.repos.PaymentTokenRepository;
+import dev.busbooking.impl.ephemeral.repos.PendingVerificationRepository;
+import dev.busbooking.impl.mail.ConsoleVerificationMailer;
+import dev.busbooking.impl.services.AuthService;
+import dev.busbooking.impl.services.BookingService;
+import dev.busbooking.impl.services.LocationService;
+import dev.busbooking.impl.services.OperatorService;
+import dev.busbooking.impl.services.RouteService;
+import dev.busbooking.impl.services.TripService;
+import dev.busbooking.impl.services.UserService;
+import dev.busbooking.impl.services.VehicleService;
+import dev.busbooking.repos.IBookingRepository;
+import dev.busbooking.repos.ITripPublicViewRepository;
+import dev.busbooking.repos.ITripRepository;
+import dev.busbooking.utils.Snowflake;
+import io.javalin.Javalin;
+
+/**
+ * (C) 2026 gkvndev, All rights reserved.
+ * Originally from Patchouli Engine (dev.gkvn.patchouli), the author's personal project.
+ * Do not use, copy or redistribute outside of this project without permission.
+ */
+public class Main {
+	public static void main(String[] args) throws Exception {
+		long time = System.currentTimeMillis();
+		if (Runtime.version().feature() < 24) {
+			throw new IllegalStateException("This artifact is corrupted; it should have been built with Java 25!!");
+		}
+		System.out.println("[system] " + ApplicationConfig.getIdentifier() + " - Starting services and subsystems...");
+		
+		System.out.println("[system] Loading configurations...");
+		ApplicationConfig config = ApplicationConfig.get();
+		if (config.getServerPort() < 1 || config.getServerPort() > 65_535) {
+			throw new IllegalArgumentException("SERVER_PORT must be between 1 and 65535");
+		}
+		if (config.getInstanceId() < 0 || config.getInstanceId() > Snowflake.MAX_INSTANCE_ID) {
+			throw new IllegalArgumentException("INSTANCE_ID is required, between 0 and " + Snowflake.MAX_INSTANCE_ID);
+		}
+		System.out.println("[system] Javalin server bind port is: " + config.getServerPort());
+		
+		System.out.println("[system] Starting services...");
+		Snowflake.configureGlobal(new Snowflake(config.getInstanceId()));
+		HibernateRuntime hibernate = HibernateRuntime.configureGlobal(new HibernateRuntime());
+		RedisRuntime redis = null;
+		try {
+			redis = new RedisRuntime(config);
+			RedisRuntime.configureGlobal(redis);
+			var redisClient = RedisRuntime.getClient();
+			
+			// data layer
+			var locationRepo = new JPALocationRepository(hibernate);
+			var operatorRepo = new JPAOperatorRepository(hibernate);
+			var routeRepo = new JPARouteRepository(hibernate);
+			var vehicleRepo = new JPAVehicleRepository(hibernate);
+			var userRepo = new JPAUserRepository(hibernate);
+			var refundRepo = new JPARefundRepository(hibernate);
+			ITripRepository tripRepo = new JPATripRepository(hibernate);
+			IBookingRepository bookingRepo = new JPABookingRepository(hibernate);
+			ITripPublicViewRepository tripViewRepo = new JPATripPublicViewRepository(hibernate);
+			TripCacheInvalidationQueue cacheInvalidation = null;
+			if (config.isTripCacheEnabled()) {
+				// dud
+				cacheInvalidation = new TripCacheInvalidationQueue(redisClient, config);
+				tripRepo = new CacheTicketingTripRepository(tripRepo, cacheInvalidation);
+				bookingRepo = new CacheTicketingBookingRepository(bookingRepo, cacheInvalidation);
+				tripViewRepo = new CachedTripPublicViewRepository(redisClient, tripViewRepo, config);
+			}
+			System.out.println("[system] Trip cache is " + (config.isTripCacheEnabled() ? "ON" : "OFF"));
+			
+			// business layer
+			var locationService = new LocationService(locationRepo);
+			var operatorService = new OperatorService(operatorRepo);
+			var routeService = new RouteService(routeRepo, locationRepo);
+			var vehicleService = new VehicleService(vehicleRepo, operatorRepo);
+			var tripService = new TripService(tripRepo, tripViewRepo, routeRepo, vehicleRepo, config);
+			var bookingService = new BookingService(
+				bookingRepo, tripRepo, userRepo, refundRepo, new PaymentTokenRepository(redisClient), config
+			);
+			var authService = new AuthService(
+				userRepo,
+				new PendingVerificationRepository(redisClient),
+				new HmacVerificationCodes(config.getEmailOtpSecret()),
+				new ConsoleVerificationMailer(),
+				new Pbkdf2PasswordHasher(config.getPasswordHashIterations()),
+				new HmacJwtTokens(config.getJwtSecret(), config.getJwtIssuer(), config.getJwtTtlSeconds()),
+				config
+			);
+			var userService = new UserService(userRepo);
+			boolean superAdminCreated = authService.bootstrapSuperAdmin(
+				config.getBootstrapSuperAdminEmail(), config.getBootstrapSuperAdminPassword(),
+				config.getBootstrapSuperAdminFullName(), config.getBootstrapSuperAdminPhone()
+			);
+			if (superAdminCreated) {
+				System.out.println("[system] Created the first SUPER_ADMIN: " + config.getBootstrapSuperAdminEmail());
+			}
+			var mapper = new ResponseMapper(locationService, operatorService, tripService);
+			// i give up, do it yourself
+			BusBookingAPI api = new BusBookingAPI(
+				new AuthenticationMiddleware(authService),
+				new AuthController(authService, userService),
+				new TripController(tripService),
+				new BookingController(bookingService, mapper),
+				new AdminResourceController(locationService, operatorService, routeService, vehicleService, mapper)
+			);
+			Javalin application = api.start(config.getServerHost(), config.getServerPort());
+			try {
+				registerShutdownHook(application, cacheInvalidation, redis, hibernate);
+			} catch (RuntimeException e) {
+				application.stop();
+				throw e;
+			}
+			System.out.println("[system] Ready! Subsystem and services started in " + (System.currentTimeMillis() - time) + "ms");
+		} catch (Exception e) {
+			if (redis != null) { redis.close(); }
+			hibernate.close();
+			throw e;
+		}
+	}
+	
+	static void registerShutdownHook(
+		Javalin application, TripCacheInvalidationQueue cacheInvalidation, RedisRuntime redis, HibernateRuntime hibernate
+	) {
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			application.stop();
+			// last flush
+			if (cacheInvalidation != null) {
+				cacheInvalidation.close();
+			}
+			redis.close();
+			hibernate.close();
+		}, "busbooker-shutdown"));
+	}
+}
