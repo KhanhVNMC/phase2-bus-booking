@@ -1,4 +1,4 @@
-package dev.janitor.busbooking.database.redis;
+package dev.janitor.busbooking.impl.toolkit;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -8,7 +8,6 @@ import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
-import dev.janitor.busbooking.bootstrap.RedisRuntime;
 import dev.janitor.busbooking.utils.Sputnik;
 import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.params.ScanParams;
@@ -24,16 +23,19 @@ import redis.clients.jedis.util.CompareCondition;
 public final class RedisDict<V> {
 	private static final int SCAN_BATCH_SIZE = 256;
 	
+	private final RedisClient redisClient;
 	private final String prefix;
 	private final Class<V> valueClass;
 	
 	/**
 	 * Creates a typed Redis dictionary.
 	 *
+	 * @param redisClient the Redis client
 	 * @param prefix the Redis key prefix
 	 * @param valueClass the stored value type
 	 */
-	public RedisDict(String prefix, Class<V> valueClass) {
+	public RedisDict(RedisClient redisClient, String prefix, Class<V> valueClass) {
+		this.redisClient = redisClient;
 		this.prefix = prefix;
 		this.valueClass = valueClass;
 	}
@@ -48,7 +50,7 @@ public final class RedisDict<V> {
 	public void put(String key, V value) {
 		this.client().set(this.toRedisKey(key), this.serialize(key, value));
 	}
-
+	
 	/**
 	 * Stores a value with expiration.
 	 *
@@ -63,7 +65,7 @@ public final class RedisDict<V> {
 			SetParams.setParams().px(this.toPositiveMs(duration))
 		);
 	}
-
+	
 	/**
 	 * Stores a value only when the key does not exist.
 	 *
@@ -118,7 +120,7 @@ public final class RedisDict<V> {
 		);
 		return "OK".equals(response);
 	}
-
+	
 	/**
 	 * Gets a stored value.
 	 *
@@ -129,7 +131,7 @@ public final class RedisDict<V> {
 	public V get(String key) {
 		return this.deserialize(key, this.client().get(this.toRedisKey(key)));
 	}
-
+	
 	/**
 	 * Gets many stored values in one round trip (MGET).
 	 *
@@ -179,7 +181,7 @@ public final class RedisDict<V> {
 	public boolean containsKey(String key) {
 		return this.client().exists(this.toRedisKey(key));
 	}
-
+	
 	/**
 	 * Removes and returns a stored value.
 	 *
@@ -190,7 +192,7 @@ public final class RedisDict<V> {
 	public V remove(String key) {
 		return this.deserialize(key, this.client().getDel(this.toRedisKey(key)));
 	}
-
+	
 	/**
 	 * Removes a value only when its current value matches the expected value.
 	 *
@@ -205,7 +207,7 @@ public final class RedisDict<V> {
 			CompareCondition.valueEq(expectedJson)
 		) == 1L;
 	}
-
+	
 	/**
 	 * Sets a key's expiration.
 	 *
@@ -216,7 +218,7 @@ public final class RedisDict<V> {
 	public boolean expire(String key, Duration duration) {
 		return this.client().pexpire(this.toRedisKey(key), this.toPositiveMs(duration)) == 1L;
 	}
-
+	
 	/**
 	 * Gets a key's remaining lifetime in seconds.
 	 *
@@ -226,7 +228,7 @@ public final class RedisDict<V> {
 	public long getTTL(String key) {
 		return this.client().ttl(this.toRedisKey(key));
 	}
-
+	
 	/**
 	 * Gets all matching Redis keys, including their prefix.
 	 *
@@ -261,9 +263,9 @@ public final class RedisDict<V> {
 	}
 	
 	private RedisClient client() {
-		return RedisRuntime.getClient();
+		return this.redisClient;
 	}
-
+	
 	private String serialize(String key, V value) {
 		try {
 			return Sputnik.getObjectMapper().writeValueAsString(value);
@@ -282,7 +284,7 @@ public final class RedisDict<V> {
 			throw new IllegalStateException("Could not deserialize Redis value for key: " + key, e);
 		}
 	}
-
+	
 	private long toPositiveMs(Duration duration) {
 		if (duration == null || duration.isNegative() || duration.isZero()) {
 			throw new IllegalArgumentException("Expiration duration must be positive");

@@ -173,7 +173,7 @@ public class ResponseMapper {
 		}
 		return trip;
 	}
-
+	
 	// phase 1 quantity thingy, the open count, or how many seats were picked
 	private static int quantity(Booking booking, Trip trip) {
 		if (trip.seatsType() == SeatsType.ASSIGNED_SEATING) {
@@ -181,7 +181,7 @@ public class ResponseMapper {
 		}
 		return booking.desiredOpenSeatsCount();
 	}
-
+	
 	// names come from the trip's map at read time; after a vehicle swap bit i is the new i-th seat
 	private static List<String> seatNames(Booking booking, Trip trip) {
 		List<String> names = new ArrayList<>();

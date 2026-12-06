@@ -54,8 +54,8 @@ public class ApplicationConfig {
 	private int redisPort = envInt("REDIS_PORT", 6379);
 	private int redisConnectionTimeoutMs = envInt("REDIS_CONNECTION_TIMEOUT_MS", 5_000);
 	private int redisSocketTimeoutMs = envInt("REDIS_SOCKET_TIMEOUT_MS", 5_000);
-	private int redisPoolMinimumIdle = envInt("REDIS_POOL_MINIMUM_IDLE", 1);
-	private int redisPoolMaximumIdle = envInt("REDIS_POOL_MAXIMUM_IDLE", 8);
+	private int redisPoolMinimumIdle = envInt("REDIS_POOL_MINIMUM_IDLE", 4);
+	private int redisPoolMaximumIdle = envInt("REDIS_POOL_MAXIMUM_IDLE", 16);
 	private int redisPoolMaximumTotal = envInt("REDIS_POOL_MAXIMUM_TOTAL", 16);
 
 	// SEATS
@@ -74,7 +74,7 @@ public class ApplicationConfig {
 	// TRIP CACHE
 	private boolean tripCacheEnabled = envBoolean("TRIP_CACHE_ENABLED", true); // false = straight to the db (benchmark baseline)
 	private int tripCacheLeaseTtlMs = envInt("TRIP_CACHE_LEASE_TTL_MS", 2_000); // a dead rebuilder frees its trips after this
-	private int tripCacheWaitTimeoutMs = envInt("TRIP_CACHE_WAIT_TIMEOUT_MS", 2_000); // then 503
+	private int tripCacheWaitTimeoutMs = envInt("TRIP_CACHE_WAIT_TIMEOUT_MS", 10_000); // then 503
 	private int tripCacheWaitPollMs = envInt("TRIP_CACHE_WAIT_POLL_MS", 50);
 	private int tripCacheTtlSeconds = envInt("TRIP_CACHE_TTL_SECONDS", 60); // backstop only
 	private int tripCacheFlushWindowMs = envInt("TRIP_CACHE_FLUSH_WINDOW_MS", 500);

@@ -93,7 +93,7 @@ public class TripService implements ITripService {
 		requireSchedule(departureTime, arrivalTime, now);
 		long unitPrice = requirePrice(price);
 		if (seatsType == null) {
-			throw ServiceException.invalid("seatsType is required");
+			seatsType = SeatsType.OPEN_SEATING; // respect phase 1 contract
 		}
 		int cutoffMinutes = this.defaultBookingCutoffMinutes;
 		if (bookingCutoffMinutes != null) {

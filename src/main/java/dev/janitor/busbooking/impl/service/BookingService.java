@@ -195,14 +195,14 @@ public class BookingService implements IBookingService {
 			phone = user.phone();
 		}
 		phone = Sputnik.requirePhone(phone, "passengerPhone");
-
+		
 		long now = System.currentTimeMillis();
 		Trip trip = this.requireTrip(tripId);
 		if (trip.status() != TripStatus.SCHEDULED) {
 			throw ServiceException.conflict("Trip is " + trip.status() + ", not open for booking");
 		}
 		requireBeforeCutoff(trip, now);
-
+		
 		SeatSet desiredSeats = SeatSet.EMPTY;
 		int desiredOpenSeats = 0;
 		int seatCount;
@@ -221,7 +221,7 @@ public class BookingService implements IBookingService {
 			trip.price(),
 			desiredSeats,desiredOpenSeats,
 			trip.price() * seatCount,
-			legacyOneShot ? BookingStatus.CONFIRMED : BookingStatus.PAYMENT_HOLDING, // one shot borns confirmed (???)
+			legacyOneShot ? BookingStatus.CONFIRMED : BookingStatus.PAYMENT_HOLDING, // legacy borns confirmed
 			now, 
 			legacyOneShot ? now : 0, // a hold is not booked yet
 			0 // not invalidated yet

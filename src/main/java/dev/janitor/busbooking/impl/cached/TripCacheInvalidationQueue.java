@@ -1,4 +1,4 @@
-package dev.janitor.busbooking.impl.cache;
+package dev.janitor.busbooking.impl.cached;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -11,19 +11,18 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import dev.janitor.busbooking.bootstrap.ApplicationConfig;
-import dev.janitor.busbooking.database.redis.RedisDict;
-import dev.janitor.busbooking.database.redis.RedisLeaseDispenser;
-import dev.janitor.busbooking.database.redis.RedisLeaseDispenser.RedisLease;
+import dev.janitor.busbooking.impl.toolkit.RedisDict;
+import dev.janitor.busbooking.impl.toolkit.RedisLeaseDispenser;
+import dev.janitor.busbooking.impl.toolkit.RedisLeaseDispenser.RedisLease;
 import dev.janitor.busbooking.model.TripPublicView;
+import redis.clients.jedis.RedisClient;
 
-// in process, 100% in wam. Invalidation only ever DELETEs, the next read rebuilds (never refresh: that races)
+// in process, 100% in dedotated wam. Invalidation only ever DELETEs, the next read rebuilds (never refresh: that races)
 // economy class: at most one delete per trip per window, however many bookings hit it (spirit airlines; they bakrupted now)
 // both delete under the trip's rebuild lease, so a delete never lands inside a rebuild's db read -> put
 // premium class: deleted right now (admin edits) (NOTE: on a decent airline, NOT spirit, in spirit they're gonna strap you into a rocket anyway)
 public class TripCacheInvalidationQueue implements AutoCloseable {
-	private final RedisDict<TripPublicView> cachedPublicViews = new RedisDict<>(
-		CachedTripPublicViewRepository.VIEW_PREFIX, TripPublicView.class
-	);
+	private final RedisDict<TripPublicView> cachedPublicViews;
 	private final RedisLeaseDispenser rehydrateLeases;
 	private final Set<Long> economyTickets = ConcurrentHashMap.newKeySet();
 	private final int flushBatchSize;
@@ -34,10 +33,13 @@ public class TripCacheInvalidationQueue implements AutoCloseable {
 		return thread;
 	});
 	
-	public TripCacheInvalidationQueue(ApplicationConfig config) {
+	public TripCacheInvalidationQueue(RedisClient redisClient, ApplicationConfig config) {
 		this.flushBatchSize = config.getTripCacheFlushBatchSize();
+		this.cachedPublicViews = new RedisDict<>(
+			redisClient, CachedTripPublicViewRepository.VIEW_PREFIX, TripPublicView.class
+		);
 		this.rehydrateLeases = new RedisLeaseDispenser(
-			CachedTripPublicViewRepository.LEASE_PREFIX, Duration.ofMillis(config.getTripCacheLeaseTtlMs())
+			redisClient, CachedTripPublicViewRepository.LEASE_PREFIX, Duration.ofMillis(config.getTripCacheLeaseTtlMs())
 		);
 		this.premiumSpin = Duration.ofMillis(config.getTripCachePremiumSpinMs());
 		long windowMs = config.getTripCacheFlushWindowMs();

@@ -3,10 +3,12 @@ package dev.janitor.busbooking;
 import dev.janitor.busbooking.impl.auth.HmacJwtTokens;
 import dev.janitor.busbooking.impl.auth.HmacVerificationCodes;
 import dev.janitor.busbooking.impl.auth.Pbkdf2PasswordHasher;
-import dev.janitor.busbooking.impl.cache.CacheTicketingBookingRepository;
-import dev.janitor.busbooking.impl.cache.CacheTicketingTripRepository;
-import dev.janitor.busbooking.impl.cache.CachedTripPublicViewRepository;
-import dev.janitor.busbooking.impl.cache.TripCacheInvalidationQueue;
+import dev.janitor.busbooking.impl.cached.CacheTicketingBookingRepository;
+import dev.janitor.busbooking.impl.cached.CacheTicketingTripRepository;
+import dev.janitor.busbooking.impl.cached.CachedTripPublicViewRepository;
+import dev.janitor.busbooking.impl.cached.TripCacheInvalidationQueue;
+import dev.janitor.busbooking.impl.ephemeral.RedisPaymentTokenStore;
+import dev.janitor.busbooking.impl.ephemeral.RedisPendingVerificationStore;
 import dev.janitor.busbooking.impl.jpa.repos.JPABookingRepository;
 import dev.janitor.busbooking.impl.jpa.repos.JPALocationRepository;
 import dev.janitor.busbooking.impl.jpa.repos.JPAOperatorRepository;
@@ -17,9 +19,6 @@ import dev.janitor.busbooking.impl.jpa.repos.JPATripRepository;
 import dev.janitor.busbooking.impl.jpa.repos.JPAUserRepository;
 import dev.janitor.busbooking.impl.jpa.repos.JPAVehicleRepository;
 import dev.janitor.busbooking.impl.mail.ConsoleVerificationMailer;
-import dev.janitor.busbooking.impl.payment.FakePaymentProcessor;
-import dev.janitor.busbooking.impl.redis.RedisPaymentTokenStore;
-import dev.janitor.busbooking.impl.redis.RedisPendingVerificationStore;
 import dev.janitor.busbooking.impl.service.AuthService;
 import dev.janitor.busbooking.impl.service.BookingService;
 import dev.janitor.busbooking.impl.service.LocationService;
@@ -56,7 +55,7 @@ public class Main {
 			throw new IllegalStateException("This artifact is corrupted; it should have been built with Java 25!!");
 		}
 		System.out.println("[system] " + ApplicationConfig.getIdentifier() + " - Starting services and subsystems...");
-
+		
 		System.out.println("[system] Loading configurations...");
 		ApplicationConfig config = ApplicationConfig.get();
 		if (config.getServerPort() < 1 || config.getServerPort() > 65_535) {
@@ -74,6 +73,7 @@ public class Main {
 		try {
 			redis = new RedisRuntime(config);
 			RedisRuntime.configureGlobal(redis);
+			var redisClient = RedisRuntime.getClient();
 			
 			// data layer
 			var locationRepo = new JPALocationRepository(hibernate);
@@ -88,10 +88,10 @@ public class Main {
 			TripCacheInvalidationQueue cacheInvalidation = null;
 			if (config.isTripCacheEnabled()) {
 				// dud
-				cacheInvalidation = new TripCacheInvalidationQueue(config);
+				cacheInvalidation = new TripCacheInvalidationQueue(redisClient, config);
 				tripRepo = new CacheTicketingTripRepository(tripRepo, cacheInvalidation);
 				bookingRepo = new CacheTicketingBookingRepository(bookingRepo, cacheInvalidation);
-				tripViewRepo = new CachedTripPublicViewRepository(tripViewRepo, config);
+				tripViewRepo = new CachedTripPublicViewRepository(redisClient, tripViewRepo, config);
 			}
 			System.out.println("[system] Trip cache is " + (config.isTripCacheEnabled() ? "ON" : "OFF"));
 			
@@ -102,11 +102,11 @@ public class Main {
 			var vehicleService = new VehicleService(vehicleRepo, operatorRepo);
 			var tripService = new TripService(tripRepo, tripViewRepo, routeRepo, vehicleRepo, config);
 			var bookingService = new BookingService(
-				bookingRepo, tripRepo, userRepo, refundRepo, new RedisPaymentTokenStore(), config
+				bookingRepo, tripRepo, userRepo, refundRepo, new RedisPaymentTokenStore(redisClient), config
 			);
 			var authService = new AuthService(
 				userRepo,
-				new RedisPendingVerificationStore(),
+				new RedisPendingVerificationStore(redisClient),
 				new HmacVerificationCodes(config.getEmailOtpSecret()),
 				new ConsoleVerificationMailer(),
 				new Pbkdf2PasswordHasher(config.getPasswordHashIterations()),

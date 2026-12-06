@@ -1,21 +1,28 @@
-package dev.janitor.busbooking.impl.redis;
+package dev.janitor.busbooking.impl.ephemeral;
 
 import java.time.Duration;
 import java.util.Optional;
 
-import dev.janitor.busbooking.database.redis.RedisCounter;
-import dev.janitor.busbooking.database.redis.RedisDict;
+import dev.janitor.busbooking.impl.toolkit.RedisCounter;
+import dev.janitor.busbooking.impl.toolkit.RedisDict;
 import dev.janitor.busbooking.model.PendingEmailVerification;
 import dev.janitor.busbooking.repository.IPendingVerificationStore;
+import redis.clients.jedis.RedisClient;
 
 public class RedisPendingVerificationStore implements IPendingVerificationStore {
 	private static final String PENDING_PREFIX = "janitor:verify:pending";
 	private static final String ATTEMPTS_PREFIX = "janitor:verify:attempts";
 	private static final String COOLDOWN_PREFIX = "janitor:verify:cooldown";
 	
-	private final RedisDict<PendingEmailVerification> pendingVerifications = new RedisDict<>(PENDING_PREFIX, PendingEmailVerification.class);
-	private final RedisCounter failedAttempts = new RedisCounter(ATTEMPTS_PREFIX);
-	private final RedisDict<Boolean> resendCooldowns = new RedisDict<>(COOLDOWN_PREFIX, Boolean.class);
+	private final RedisDict<PendingEmailVerification> pendingVerifications;
+	private final RedisCounter failedAttempts;
+	private final RedisDict<Boolean> resendCooldowns;
+	
+	public RedisPendingVerificationStore(RedisClient redisClient) {
+		this.pendingVerifications = new RedisDict<>(redisClient, PENDING_PREFIX, PendingEmailVerification.class);
+		this.failedAttempts = new RedisCounter(redisClient, ATTEMPTS_PREFIX);
+		this.resendCooldowns = new RedisDict<>(redisClient, COOLDOWN_PREFIX, Boolean.class);
+	}
 	
 	@Override
 	public void put(String email, PendingEmailVerification pendingVerification, long ttlMs) {

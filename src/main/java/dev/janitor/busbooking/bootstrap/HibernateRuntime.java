@@ -41,13 +41,13 @@ public final class HibernateRuntime implements AutoCloseable {
 		RefundEntity.class,
 		UserEntity.class
 	};
-
+	
 	private static volatile HibernateRuntime global;
-
+	
 	public static HibernateRuntime configureGlobal(HibernateRuntime runtime) {
 		return global = runtime;
 	}
-
+	
 	public static HibernateRuntime get() {
 		HibernateRuntime current = global;
 		if (current == null) {
@@ -55,10 +55,10 @@ public final class HibernateRuntime implements AutoCloseable {
 		}
 		return current;
 	}
-
+	
 	private final EntityManagerFactory entityManagerFactory;
 	private final HikariDataSource dataSource;
-
+	
 	public HibernateRuntime() {
 		ApplicationConfig config = ApplicationConfig.get();
 		validateConfig(config);
@@ -87,7 +87,7 @@ public final class HibernateRuntime implements AutoCloseable {
 		}
 		this.entityManagerFactory = entityManagerFactory;
 	}
-
+	
 	// the location/operator/vehicle searches call unaccent() in SQL
 	private static void ensurePostgresExtensions(
 		EntityManagerFactory entityManagerFactory,
@@ -117,7 +117,7 @@ public final class HibernateRuntime implements AutoCloseable {
 			}
 		}
 	}
-
+	
 	// hibernate annotations cannot declare a partial index, so these are made by hand
 	private static void ensurePartialIndexes(EntityManagerFactory entityManagerFactory) {
 		try (EntityManager entityManager = entityManagerFactory.createEntityManager()) {
@@ -139,7 +139,7 @@ public final class HibernateRuntime implements AutoCloseable {
 			}
 		}
 	}
-
+	
 	private static HikariConfig createPoolConfig(ApplicationConfig config) {
 		HikariConfig pool = new HikariConfig();
 		pool.setJdbcUrl(config.getDatabaseUrl());
@@ -155,7 +155,7 @@ public final class HibernateRuntime implements AutoCloseable {
 		pool.setPoolName(config.getDatabaseName());
 		return pool;
 	}
-
+	
 	private static void validateConfig(ApplicationConfig config) {
 		if (config.getDatabasePoolMinimumIdle() < 0) {
 			throw new IllegalArgumentException("DATABASE_POOL_MINIMUM_IDLE cannot be negative");
@@ -179,19 +179,19 @@ public final class HibernateRuntime implements AutoCloseable {
 			);
 		}
 	}
-
+	
 	public <T> T find(Class<T> entityClass, Object primaryKey) {
 		try (var entityManager = this.openEntityManager()) {
 			return entityManager.find(entityClass, primaryKey);
 		}
 	}
-
+	
 	public <T> T grabQuickie(Function<EntityManager, T> grab) {
 		try (var entityManager = this.openEntityManager()) {
 			return grab.apply(entityManager);
 		}
 	}
-
+	
 	// all or nothing: commits if work returns, rolls back if it throws
 	public <T> T transact(Function<EntityManager, T> work) {
 		try (var entityManager = this.openEntityManager()) {
@@ -213,7 +213,7 @@ public final class HibernateRuntime implements AutoCloseable {
 	public EntityManager openEntityManager() {
 		return entityManagerFactory.createEntityManager();
 	}
-
+	
 	@Override
 	public void close() {
 		if (entityManagerFactory.isOpen()) {

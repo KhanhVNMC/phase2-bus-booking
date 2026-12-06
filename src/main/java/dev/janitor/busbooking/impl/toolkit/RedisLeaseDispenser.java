@@ -1,7 +1,9 @@
-package dev.janitor.busbooking.database.redis;
+package dev.janitor.busbooking.impl.toolkit;
 
 import java.time.Duration;
 import java.util.UUID;
+
+import redis.clients.jedis.RedisClient;
 
 /**
  * (C) 2026 gkvndev, All rights reserved.
@@ -17,11 +19,12 @@ public final class RedisLeaseDispenser {
 	/**
 	 * Creates a family of distributed leases, one per key.
 	 *
+	 * @param redisClient the Redis client
 	 * @param prefix the Redis key prefix
 	 * @param lockTtl how long a lease lives without renewal (a dead holder frees it after this)
 	 */
-	public RedisLeaseDispenser(String prefix, Duration lockTtl) {
-		this.locks = new RedisDict<>(prefix, String.class);
+	public RedisLeaseDispenser(RedisClient redisClient, String prefix, Duration lockTtl) {
+		this.locks = new RedisDict<>(redisClient, prefix, String.class);
 		this.lockTtl = lockTtl;
 	}
 	
@@ -67,12 +70,12 @@ public final class RedisLeaseDispenser {
 		private final String key;
 		private final String token;
 		private boolean closed;
-
+		
 		private RedisLease(String key, String token) {
 			this.key = key;
 			this.token = token;
 		}
-
+		
 		/**
 		 * Renews the lease.
 		 *

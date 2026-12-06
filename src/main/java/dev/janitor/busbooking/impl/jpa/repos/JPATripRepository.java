@@ -18,7 +18,7 @@ import dev.janitor.busbooking.model.Trip;
 import dev.janitor.busbooking.repository.ITripRepository;
 
 public class JPATripRepository implements ITripRepository {
-	
+
 	private final HibernateRuntime runtime;
 	
 	public JPATripRepository(HibernateRuntime runtime) {

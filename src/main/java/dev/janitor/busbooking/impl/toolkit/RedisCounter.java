@@ -1,9 +1,8 @@
-package dev.janitor.busbooking.database.redis;
+package dev.janitor.busbooking.impl.toolkit;
 
 import java.time.Duration;
 import java.util.List;
 
-import dev.janitor.busbooking.bootstrap.RedisRuntime;
 import redis.clients.jedis.AbstractTransaction;
 import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.params.SetParams;
@@ -14,14 +13,17 @@ import redis.clients.jedis.params.SetParams;
  * Do not use, copy or redistribute outside of this project without permission.
  */
 public final class RedisCounter {
+	private final RedisClient redisClient;
 	private final String prefix;
-
+	
 	/**
 	 * Creates a Redis counter.
 	 *
+	 * @param redisClient the Redis client
 	 * @param prefix the Redis key prefix
 	 */
-	public RedisCounter(String prefix) {
+	public RedisCounter(RedisClient redisClient, String prefix) {
+		this.redisClient = redisClient;
 		this.prefix = prefix;
 	}
 	
@@ -34,18 +36,18 @@ public final class RedisCounter {
 	 */
 	public long increment(String key, Duration duration) {
 		String redisKey = this.prefix + ":" + key;
-		RedisClient client = RedisRuntime.getClient();
+		RedisClient client = this.client();
 		long value = client.incr(redisKey);
 		client.pexpire(redisKey, duration.toMillis());
 		return value;
 	}
-
+	
 	/**
 	 * Increments the counter and removes any existing expiration.
 	 */
 	public long increment(String key) {
 		String redisKey = this.prefix + ":" + key;
-		RedisClient client = RedisRuntime.getClient();
+		RedisClient client = this.client();
 		long value = client.incr(redisKey);
 		client.persist(redisKey);
 		return value;
@@ -62,7 +64,7 @@ public final class RedisCounter {
 	public long decrementFrom(String key, long initialValue, Duration duration) {
 		String redisKey = this.prefix + ":" + key;
 		List<Object> result;
-		try (AbstractTransaction transaction = RedisRuntime.getClient().multi()) {
+		try (AbstractTransaction transaction = this.client().multi()) {
 			transaction.set(
 				redisKey, Long.toString(initialValue),
 				SetParams.setParams().nx().px(duration.toMillis())
@@ -83,7 +85,7 @@ public final class RedisCounter {
 	 * Sets the counter without expiration.
 	 */
 	public void set(String key, long value) {
-		RedisRuntime.getClient().set(this.prefix + ":" + key, Long.toString(value));
+		this.client().set(this.prefix + ":" + key, Long.toString(value));
 	}
 	
 	/**
@@ -93,7 +95,7 @@ public final class RedisCounter {
 	 * @return the current value, or {@code 0} if the counter does not exist
 	 */
 	public long get(String key) {
-		String value = RedisRuntime.getClient().get(this.prefix + ":" + key);
+		String value = this.client().get(this.prefix + ":" + key);
 		return value == null ? 0 : Long.parseLong(value);
 	}
 	
@@ -103,6 +105,10 @@ public final class RedisCounter {
 	 * @param key the counter key
 	 */
 	public void clear(String key) {
-		RedisRuntime.getClient().del(this.prefix + ":" + key);
+		this.client().del(this.prefix + ":" + key);
+	}
+	
+	private RedisClient client() {
+		return this.redisClient;
 	}
 }

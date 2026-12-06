@@ -11,6 +11,8 @@ import dev.janitor.busbooking.model.TripPublicView;
 import dev.janitor.busbooking.repository.ITripPublicViewRepository;
 
 public class JPATripPublicViewRepository implements ITripPublicViewRepository {
+	private static final int MAX_IDS_PER_QUERY = 5_000; // postgres caps at 65k
+	
 	private final HibernateRuntime runtime;
 	
 	public JPATripPublicViewRepository(HibernateRuntime runtime) {
@@ -36,22 +38,26 @@ public class JPATripPublicViewRepository implements ITripPublicViewRepository {
 				JOIN OperatorEntity operator ON operator.id = v.operatorId
 				WHERE t.id IN :trip_ids
 			""", Object[].class);
-			query.setParameter("trip_ids", tripIds);
 			
 			Map<Long, TripPublicView> viewsById = new HashMap<>();
-			for (Object[] row : query.getResultList()) {
-				TripEntity trip = (TripEntity) row[0];
-				TripPublicView view = new TripPublicView( // this is a crime
-					trip.toModel(),
-					(String) row[1],
-					(String) row[2],
-					(Integer) row[3],
-					(String) row[4],
-					(Integer) row[5],
-					(String) row[6]
-				);
-				viewsById.put(trip.getId(), view);
+			for (int start = 0; start < tripIds.size(); start += MAX_IDS_PER_QUERY) {
+				int end = Math.min(start + MAX_IDS_PER_QUERY, tripIds.size());
+				query.setParameter("trip_ids", tripIds.subList(start, end));
+				for (Object[] row : query.getResultList()) {
+					TripEntity trip = (TripEntity) row[0];
+					TripPublicView view = new TripPublicView( // this is a crime
+						trip.toModel(),
+						(String) row[1],
+						(String) row[2],
+						(Integer) row[3],
+						(String) row[4],
+						(Integer) row[5],
+						(String) row[6]
+					);
+					viewsById.put(trip.getId(), view);
+				}
 			}
+			
 			// back into the caller's order, so it doesnt turn 
 			// into scrambled egg
 			for (Long tripId : tripIds) {

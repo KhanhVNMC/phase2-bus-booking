@@ -1,4 +1,4 @@
-package dev.janitor.busbooking.impl.cache;
+package dev.janitor.busbooking.impl.cached;
 
 import java.util.List;
 import java.util.Optional;

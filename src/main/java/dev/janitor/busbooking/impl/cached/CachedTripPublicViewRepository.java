@@ -1,4 +1,4 @@
-package dev.janitor.busbooking.impl.cache;
+package dev.janitor.busbooking.impl.cached;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -11,12 +11,13 @@ import java.util.Set;
 
 import dev.janitor.busbooking.bootstrap.ApplicationConfig;
 import dev.janitor.busbooking.consts.ServiceFailure;
-import dev.janitor.busbooking.database.redis.RedisDict;
-import dev.janitor.busbooking.database.redis.RedisLeaseDispenser;
-import dev.janitor.busbooking.database.redis.RedisLeaseDispenser.RedisLease;
+import dev.janitor.busbooking.impl.toolkit.RedisDict;
+import dev.janitor.busbooking.impl.toolkit.RedisLeaseDispenser;
+import dev.janitor.busbooking.impl.toolkit.RedisLeaseDispenser.RedisLease;
 import dev.janitor.busbooking.model.TripPublicView;
 import dev.janitor.busbooking.repository.ITripPublicViewRepository;
 import dev.janitor.busbooking.service.ServiceException;
+import redis.clients.jedis.RedisClient;
 
 // reads never lock: whatever redis has is served as is
 // a miss takes the trip's rebuild lease (one per trip, across all instances), rebuilds from the db, releases
@@ -24,19 +25,21 @@ import dev.janitor.busbooking.service.ServiceException;
 public class CachedTripPublicViewRepository implements ITripPublicViewRepository {
 	public static final String VIEW_PREFIX = "janitor:tripview";
 	public static final String LEASE_PREFIX = "janitor:tripview:lease";
+	private static final int REHYDRATE_CHUNK = 500;
 	
 	private final ITripPublicViewRepository database;
-	private final RedisDict<TripPublicView> cachedPublicViews = new RedisDict<>(VIEW_PREFIX, TripPublicView.class);
+	private final RedisDict<TripPublicView> cachedPublicViews;
 	private final RedisLeaseDispenser rehydrateLeases;
 	
 	private final Duration viewTtl;
 	private final long waitTimeoutMs;
 	private final long waitPollMs;
 	
-	public CachedTripPublicViewRepository(ITripPublicViewRepository database, ApplicationConfig config) {
+	public CachedTripPublicViewRepository(RedisClient redisClient, ITripPublicViewRepository database, ApplicationConfig config) {
 		this.database = database;
+		this.cachedPublicViews = new RedisDict<>(redisClient, VIEW_PREFIX, TripPublicView.class);
 		this.viewTtl = Duration.ofSeconds(config.getTripCacheTtlSeconds());
-		this.rehydrateLeases = new RedisLeaseDispenser(LEASE_PREFIX, Duration.ofMillis(config.getTripCacheLeaseTtlMs()));
+		this.rehydrateLeases = new RedisLeaseDispenser(redisClient, LEASE_PREFIX, Duration.ofMillis(config.getTripCacheLeaseTtlMs()));
 		this.waitTimeoutMs = config.getTripCacheWaitTimeoutMs();
 		this.waitPollMs = config.getTripCacheWaitPollMs();
 	}
@@ -66,8 +69,14 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			if (pendingTrips.isEmpty()) { // happy path, yay, no misses
 				break;
 			}
-			// rebuild every miss nobody else is rebuilding
-			this.rehydrate(pendingTrips, foundViews, nonexistentTrips);
+			// rebuild misses that nobody else is rebuilding, ~500 at at time to prevent lock exhaustion
+			// why? because of how rehydration works, it obtains the locks of EVERYTHING passed to it first, then water them
+			// if you pass like a gazillion trips at once, the time spent locking could be WAY past 2s, rendering the locks
+			// obtained earlier in the process worthless, so chunkize it, 500 at a time, slowly
+			for (int start = 0; start < pendingTrips.size(); start += REHYDRATE_CHUNK) {
+				int end = Math.min(start + REHYDRATE_CHUNK, pendingTrips.size());
+				this.rehydrate(pendingTrips.subList(start, end), foundViews, nonexistentTrips);
+			}
 			pendingTrips.removeAll(foundViews.keySet());
 			pendingTrips.removeAll(nonexistentTrips); // do not try to repeatedly find junk
 			if (pendingTrips.isEmpty()) {
