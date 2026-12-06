@@ -90,7 +90,7 @@ Khi kết nối database thành công, **Flyway kiểm tra/áp dụng các migra
 - Tài liệu api đầy đủ: [thiết kế API](docs/04-api-design.md); Swagger cung cấp đặc tả tại `http://localhost:8085/v3/api-docs` khi backend chạy và docs được bật.
 - **File api json:** [api json file](docs/openapi.json)
 
-- **Kiểm thử tự động:** JUnit/Mockito và integration test; chạy `.\mvnw.cmd test` sau khi cấu hình **database test riêng** như Running Guide.
+- **Kiểm thử tải Pha 2 (Java 25/Javalin):** Chạy [notebook Kaggle Pha 2](load-tests/notebook/busbooking-javalin-kaggle-cpu.ipynb) theo [hướng dẫn](load-tests/scripts/load_testing.md) để đo API tra cứu chuyến, tạo và hủy giữ chỗ, đồng thời kiểm tra hai người dùng đặt cùng một ghế.
 - **Load test Pha 1 (Kaggle CPU, Locust):** tại 20 người dùng ảo, snapshot CSV ghi GET **2.834 request / 48,01 RPS**, POST **2.789 / 47,21 RPS**; console cuối lượt ghi tương ứng **2.864 / 48,05 RPS** và **2.816 / 47,16 RPS**. Cả hai nguồn ghi 0 lỗi; nguyên nhân chênh lệch và mốc thống kê chuẩn **chưa xác minh**. Đây là *baseline thử nghiệm*, không phải giới hạn hiệu năng của hệ thống. Xem [kết quả kiểm thử tải](load-tests/README.md).
 
 ## 6. Tài liệu chi tiết và bàn giao Pha 2
