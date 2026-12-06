@@ -1,0 +1,28 @@
+[2026-12-06 17:50:42,568] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 17:50:42,626] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_3e2e9845915e4985b58dc5887ab3fe16 (index 0) reported as ready. 1 workers connected.
+[2026-12-06 17:50:42,627] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_63b95cb8fb03440bb7e84d7a208cbdb6 (index 1) reported as ready. 2 workers connected.
+[2026-12-06 17:50:43,620] 8fd3b7be4934/INFO/locust.main: Run time limit set to 30 seconds
+[2026-12-06 17:50:43,621] 8fd3b7be4934/INFO/locust.runners: Sending spawn jobs of 50 users at 25.00 spawn rate to 2 ready workers
+[2026-12-06 17:50:45,625] 8fd3b7be4934/INFO/locust.runners: Spawning is complete and report waittime is expired, but not all reports received from workers: {"ReadDetailUser": 25} (25 total users)
+[2026-12-06 17:51:13,624] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 17:51:13,635] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:51:13,637] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:51:13,704] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:51:13,706] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_3e2e9845915e4985b58dc5887ab3fe16' (index 0) quit. 0 workers ready.
+[2026-12-06 17:51:13,713] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:51:13,714] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_63b95cb8fb03440bb7e84d7a208cbdb6' (index 1) quit. 0 workers ready.
+[2026-12-06 17:51:13,714] 8fd3b7be4934/INFO/locust.runners: The last worker quit, stopping test.
+[2026-12-06 17:51:14,627] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /api/trips/{id}                                                            53667     0(0.00%) |     23       1    1702     18 | 1783.62        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     53667     0(0.00%) |     23       1    1702     18 | 1783.62        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /api/trips/{id}                                                                    18     23     26     28     37     49     77    100    200   1700   1700  53667
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                             18     23     26     28     37     49     77    100    200   1700   1700  53667
+

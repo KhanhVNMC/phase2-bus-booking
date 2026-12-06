@@ -1,0 +1,38 @@
+[2026-12-06 17:49:26,128] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 17:49:26,179] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_59822086000346be9a8503f20c67be6d (index 0) reported as ready. 1 workers connected.
+[2026-12-06 17:49:26,180] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_8aa1bc77ab9047e6a8048b39f8e78dcc (index 1) reported as ready. 2 workers connected.
+[2026-12-06 17:49:27,171] 8fd3b7be4934/INFO/locust.main: Run time limit set to 30 seconds
+[2026-12-06 17:49:27,172] 8fd3b7be4934/INFO/locust.runners: Sending spawn jobs of 50 users at 25.00 spawn rate to 2 ready workers
+[2026-12-06 17:49:28,575] 8fd3b7be4934/INFO/locust.runners: All users spawned: {"ReadStressUser": 50} (50 total users)
+[2026-12-06 17:49:57,171] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 17:49:57,174] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:49:57,176] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:49:57,292] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:49:57,292] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_8aa1bc77ab9047e6a8048b39f8e78dcc' (index 1) quit. 0 workers ready.
+[2026-12-06 17:49:57,301] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:49:57,303] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_59822086000346be9a8503f20c67be6d' (index 0) quit. 0 workers ready.
+[2026-12-06 17:49:57,303] 8fd3b7be4934/INFO/locust.runners: The last worker quit, stopping test.
+[2026-12-06 17:49:58,178] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 1)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /api/trips (all 1000)                                                       2376     1(0.04%) |    122      26    2442     86 |   78.86        0.03
+GET      GET /api/trips/{id}                                                            11937     0(0.00%) |     56       1     736     42 |  396.21        0.00
+GET      GET /api/trips?filtered                                                         7227     0(0.00%) |     63       2     683     49 |  239.88        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     21540     1(0.00%) |     66       1    2442     49 |  714.95        0.03
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /api/trips (all 1000)                                                              86    100    120    130    180    300    670    910   1500   2400   2400   2376
+GET      GET /api/trips/{id}                                                                    42     56     67     76    110    160    240    300    430    680    740  11937
+GET      GET /api/trips?filtered                                                                49     64     75     85    120    170    250    310    430    680    680   7227
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                             49     65     78     88    120    180    270    340    940   1500   2400  21540
+
+Error report
+# occurrences      Error                                                                                               
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+1                  GET GET /api/trips (all 1000): 'HTTP 503'                                                           
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+

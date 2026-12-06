@@ -1,0 +1,32 @@
+[2026-12-06 17:42:44,787] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 17:42:44,840] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_3d808618e13a45dcb1288c55601d6564 (index 0) reported as ready. 1 workers connected.
+[2026-12-06 17:42:44,841] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_c6ce8e89969e4477b08becc05ce305f2 (index 1) reported as ready. 2 workers connected.
+[2026-12-06 17:42:45,834] 8fd3b7be4934/INFO/locust.main: Run time limit set to 30 seconds
+[2026-12-06 17:42:45,835] 8fd3b7be4934/INFO/locust.runners: Sending spawn jobs of 50 users at 25.00 spawn rate to 2 ready workers
+[2026-12-06 17:42:47,257] 8fd3b7be4934/INFO/locust.runners: All users spawned: {"ReadStressUser": 50} (50 total users)
+[2026-12-06 17:43:15,835] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 17:43:15,846] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:43:15,869] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:43:15,932] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:43:15,932] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_c6ce8e89969e4477b08becc05ce305f2' (index 1) quit. 0 workers ready.
+[2026-12-06 17:43:15,967] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:43:15,968] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_3d808618e13a45dcb1288c55601d6564' (index 0) quit. 0 workers ready.
+[2026-12-06 17:43:15,968] 8fd3b7be4934/INFO/locust.runners: The last worker quit, stopping test.
+[2026-12-06 17:43:16,841] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /api/trips (all 1000)                                                       2834     0(0.00%) |    121      33     468    120 |   94.06        0.00
+GET      GET /api/trips/{id}                                                            14187     0(0.00%) |     39       1     422     35 |  470.84        0.00
+GET      GET /api/trips?filtered                                                         8573     0(0.00%) |     41       2     431     37 |  284.52        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     25594     0(0.00%) |     49       1     468     39 |  849.43        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /api/trips (all 1000)                                                             120    130    140    150    160    180    210    220    460    470    470   2834
+GET      GET /api/trips/{id}                                                                    35     44     51     55     69     82    100    110    160    420    420  14187
+GET      GET /api/trips?filtered                                                                37     46     53     58     73     87    110    120    420    430    430   8573
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                             39     51     61     69    100    130    150    170    290    460    470  25594
+

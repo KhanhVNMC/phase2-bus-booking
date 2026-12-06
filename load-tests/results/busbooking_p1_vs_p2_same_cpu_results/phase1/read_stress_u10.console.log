@@ -1,0 +1,32 @@
+[2026-12-06 17:41:33,742] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 17:41:33,799] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_e682a5f6f0bc43d784d1118f8a8f04cd (index 0) reported as ready. 1 workers connected.
+[2026-12-06 17:41:33,801] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_c375ab1f6f0e410181ff12d2fe2f1456 (index 1) reported as ready. 2 workers connected.
+[2026-12-06 17:41:34,792] 8fd3b7be4934/INFO/locust.main: Run time limit set to 30 seconds
+[2026-12-06 17:41:34,792] 8fd3b7be4934/INFO/locust.runners: Sending spawn jobs of 10 users at 10.00 spawn rate to 2 ready workers
+[2026-12-06 17:41:35,166] 8fd3b7be4934/INFO/locust.runners: All users spawned: {"ReadStressUser": 10} (10 total users)
+[2026-12-06 17:42:04,793] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 17:42:04,795] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:42:04,802] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:42:04,865] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:42:04,865] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_c375ab1f6f0e410181ff12d2fe2f1456' (index 1) quit. 0 workers ready.
+[2026-12-06 17:42:04,878] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:42:04,878] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_e682a5f6f0bc43d784d1118f8a8f04cd' (index 0) quit. 0 workers ready.
+[2026-12-06 17:42:04,879] 8fd3b7be4934/INFO/locust.runners: The last worker quit, stopping test.
+[2026-12-06 17:42:05,798] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /api/trips (all 1000)                                                       2364     0(0.00%) |     63      23     436     58 |   78.58        0.00
+GET      GET /api/trips/{id}                                                            12005     0(0.00%) |      6       1      68      6 |  399.05        0.00
+GET      GET /api/trips?filtered                                                         7195     0(0.00%) |      8       1      70      7 |  239.16        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     21564     0(0.00%) |     13       1     436      7 |  716.79        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /api/trips (all 1000)                                                              58     67     73     77     88     99    120    140    390    440    440   2364
+GET      GET /api/trips/{id}                                                                     6      7      8      9     11     14     17     20     32     58     69  12005
+GET      GET /api/trips?filtered                                                                 7      9     10     11     13     16     20     24     46     71     71   7195
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                              7      9     11     12     39     60     79     90    140    390    440  21564
+

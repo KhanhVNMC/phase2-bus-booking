@@ -1,6 +1,6 @@
-# Phase 2 Kaggle CPU load test
+# Phase 2 Kaggle CPU Full Performance & Stress Test
 
-The current application is a Java 25/Javalin executable, not the Spring Boot application expected by the legacy Phase 1 notebook. Use [the current Kaggle notebook](../notebook/busbooking-javalin-kaggle-cpu.ipynb). The old notebook and recorded results are historical references only.
+The current application is a Java 25/Javalin executable backed by PostgreSQL 15.10 and Redis 8.4, not the Spring Boot application expected by the legacy Phase 1 notebook. Use [the Phase 2 Kaggle notebook](../notebook/busbooking-javalin-kaggle-cpu.ipynb). The old notebook and recorded results are historical references only.
 
 ## Build and upload
 
@@ -10,19 +10,27 @@ From the repository root in PowerShell, install JDK 25 and Apache Maven. Check `
 mvn -DskipTests clean package
 ```
 
-This repository currently has no `mvnw.cmd`. Upload `target\busbooking-1.0-SNAPSHOT.jar` as a **Private Kaggle Dataset**; it is the Maven Shade executable JAR. Do not upload `original-busbooking-1.0-SNAPSHOT.jar`, `.env` files, secrets, database backups, or real user data.
+Upload `target\busbooking-1.0-SNAPSHOT.jar` (the shaded executable JAR — not `original-busbooking-1.0-SNAPSHOT.jar`) as a **Private Kaggle Dataset**. Do not upload `.env` files, secrets, database backups, or real user data.
 
-## Run
+## Run on Kaggle
 
-1. Choose **Accelerator: None (CPU)** and leave **Internet off**. Attach the application JAR and version 2 of the [private offline runtime](https://www.kaggle.com/datasets/lordhaden/busbooking-phase-2-offline-runtime/versions/2). Its `busbooking-runtime.bundle` supplies Python 3.13 Linux wheels, a Java 25 runtime, PostgreSQL 15.10 and Redis 8.4. The Phase 2 trip cache uses Redis 8.4 conditional `SET` and `DELEX` operations.
-2. Import `busbooking-javalin-kaggle-cpu.ipynb` and run all cells in a fresh Kaggle session. Start a fresh session for each benchmark so a previous backend cannot answer the health check.
-3. The notebook installs/starts Java 25, PostgreSQL, and Redis locally in Kaggle; creates an isolated database; and inserts 1,000 synthetic trips using the current schema.
-4. It verifies `/api/health`, `/api/trips`, and a trip detail endpoint, then runs the GET workload at 1, 5, 10, and 20 users for 60 seconds each.
-5. Two verified users check assigned seat A1 on trip 1000. The first holds it, the second receives HTTP 409, and cancellation makes the seat available to the second user. The notebook checks the public trip detail after each change, allowing up to five seconds for the cache to reflect it.
-6. The timed booking test uses 20 verified users for 60 seconds on the 999 open-seating trips. Each user creates a hold and cancels it. Locust reports POST and DELETE separately. The notebook checks PostgreSQL for leftover holds and reservations in both seating modes.
-7. When `RUN_LEGACY_POST_BENCHMARK = True` (default), the notebook also inserts 1,000 fresh open-seating trips (`1001..2000`, 4 seats each) and runs a Phase 1-comparable `POST /api/bookings?legacy=1` workload (20 users, 60 seconds, at most 4 one-seat bookings per trip) followed by a PostgreSQL seat-balance consistency check. You can also toggle `TRIP_CACHE_ENABLED = False` in the backend startup cell to benchmark without Redis trip caching.
-8. Download `busbooking_javalin_kaggle_results.zip` from Kaggle Output. Use `baseline_summary.csv` for read throughput and p95 latency at each user count, `booking_summary.csv` / `booking_manifest.json` for hold and cancellation metrics, `legacy_booking_summary.csv` / `legacy_booking_manifest.json` for the `?legacy=1` confirmation comparison, and the generated PNG charts (`get_throughput.png`, `get_p95_latency.png`, `cpu_comparison.png`, `ram_comparison.png`) for reporting. The assigned-seat check runs outside the timed booking workload.
+1. Choose **Accelerator: None (CPU)** and leave **Internet: Off**.
+2. Attach your private application JAR dataset and your private offline runtime dataset (`busbooking-runtime.bundle`, supplying Python 3.13 wheels, JRE 25, PostgreSQL 15.10, and Redis 8.4.0).
+3. Import [busbooking-javalin-kaggle-cpu.ipynb](../notebook/busbooking-javalin-kaggle-cpu.ipynb) into a fresh Kaggle session and click **Run All** (~8–10 minutes total).
+4. Download `busbooking_javalin_kaggle_results.zip` from Kaggle **Output**.
 
-The native booking workload measures hold creation and cancellation, not payment settlement (the current app has no public payment-settlement endpoint). Use the `?legacy=1` workload when comparing direct `CONFIRMED` booking throughput against Phase 1.
+## What is tested (7 suites, unthrottled `wait_time = constant(0)`)
 
-Do not point the notebook at a database outside the Kaggle session. Results are comparable only when the JAR, fixture size, runtime versions, Kaggle CPU class, workload, and measurement duration are recorded and held consistent.
+| Suite | Workload & Endpoints | Concurrency / Duration | What it verifies / outputs |
+|---|---|---|---|
+| **Preflight** | `GET /api/health`, `GET /api/trips`, `GET /api/trips/1`, `GET /api/trips?originId=1&destinationId=2&departureDate=...` | Smoke check | Backend health, 1,000-trip fixture, filtered date query |
+| **Suite 1 — Read Stress (Cache ON)** | Weight 5: `GET /api/trips/{id}` (random `1..1000`); Weight 3: filtered day search (~24 trips); Weight 1: full 1,000-trip `GET /api/trips` (~580 KB) | 10, 25, 50, 100 users × 30s (`wait_time=0`) | Max read RPS, p50/p95/p99 scaling, per-endpoint breakdown (`read_stress_summary.csv`, `read_stress_by_endpoint.csv`) |
+| **Suite 2 — Redis Cache ON vs. OFF A/B** | Same read workload restarted with `TRIP_CACHE_ENABLED=false` (DB-only, `DATABASE_SCHEMA_MODE=none`), then restored to `true` | 50 users × 30s (`wait_time=0`) | Direct same-session speedup from Redis 8.4 caching (`cache_ab_summary.csv`) |
+| **Suite 3 — Auth Pipeline** | `POST /api/auth/register` → console OTP → `POST /api/auth/verify-email` → `POST /api/auth/login` | 50 users (8 concurrent workers) | PBKDF2 + Redis OTP + HMAC JWT throughput (`manifest.json`) |
+| **Suite 4 — Assigned-Seat & Race Contention** | (a) Trip 1000 seat `A1` hold → cache check → `409` → cancel → rebook; (b) 50 threads at a barrier fighting for 4 assigned seats (`A1, A2, B1, B2`); (c) 50 threads fighting for 10 open seats | 50 simultaneous threads (`threading.Barrier`) | Exact `201` vs. `409` counts, 0 `5xx`, exact PostgreSQL bitset & open-seat counters, Redis invalidation |
+| **Suite 5 — Native Write Stress (Hold + Cancel)** | `POST /api/bookings` (`PAYMENT_HOLDING`) → `DELETE /api/bookings/{id}` (`ABANDONED_PAYMENT`) on trips `1..999` | 10, 25, 50 users × 30s (`wait_time=0`) | Max hold/cancel RPS & latency, 0 leftover active holds/reserved seats (`hold_cancel_stress_summary.csv`) |
+| **Suite 6 — Legacy One-Shot Write Stress** | `POST /api/bookings?legacy=1` (`CONFIRMED` directly) on 10,000 fresh 4-seat trips (40,000 seats) | 20, 50 users × 30s (`wait_time=0`) | Max direct booking write RPS + PostgreSQL seat-balance & zero-overbooking check (`legacy_post_stress_summary.csv`, `legacy_post_manifest.json`) |
+| **Suite 7 — Mixed Production Traffic** | Weight 6: `GET /api/trips/{id}`; Weight 2: filtered search; Weight 1: `POST /api/bookings` + `DELETE /api/bookings/{id}` (triggers Redis invalidation); Weight 1: `GET /api/users/me/bookings` | 50 users × 45s (`wait_time=0`) | Full-system behavior under simultaneous reads, writes, cache invalidation, and DB history queries (`mixed_workload_summary.csv`) |
+| **Resource Profiling & Charts** | 1-second `psutil` sampling of **Java CPU/RSS**, **PostgreSQL CPU**, and **Redis CPU** across all stages | Every stage | `*_resource_samples.csv`, `read_stress_scaling.png`, `cache_on_vs_off.png`, `write_stress_scaling.png`, `resource_breakdown.png`, `manifest.json` |
+
+Do not point the notebook at a database outside the Kaggle session.

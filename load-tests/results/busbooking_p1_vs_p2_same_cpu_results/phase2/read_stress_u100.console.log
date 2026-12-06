@@ -1,0 +1,32 @@
+[2026-12-06 17:50:01,551] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 17:50:01,600] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_3c04fd34e7e5406d966b3b9bc99024c7 (index 0) reported as ready. 1 workers connected.
+[2026-12-06 17:50:01,601] 8fd3b7be4934/INFO/locust.runners: 8fd3b7be4934_063822bd9f904ea6b7645de1869a3c20 (index 1) reported as ready. 2 workers connected.
+[2026-12-06 17:50:02,593] 8fd3b7be4934/INFO/locust.main: Run time limit set to 30 seconds
+[2026-12-06 17:50:02,594] 8fd3b7be4934/INFO/locust.runners: Sending spawn jobs of 100 users at 25.00 spawn rate to 2 ready workers
+[2026-12-06 17:50:06,062] 8fd3b7be4934/INFO/locust.runners: All users spawned: {"ReadStressUser": 100} (100 total users)
+[2026-12-06 17:50:32,594] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 17:50:32,600] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:50:32,607] 8fd3b7be4934/INFO/locust.runners: Got quit message from master, shutting down...
+[2026-12-06 17:50:32,819] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:50:32,819] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_063822bd9f904ea6b7645de1869a3c20' (index 1) quit. 0 workers ready.
+[2026-12-06 17:50:32,824] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 17:50:32,825] 8fd3b7be4934/INFO/locust.runners: Worker '8fd3b7be4934_3c04fd34e7e5406d966b3b9bc99024c7' (index 0) quit. 0 workers ready.
+[2026-12-06 17:50:32,825] 8fd3b7be4934/INFO/locust.runners: The last worker quit, stopping test.
+[2026-12-06 17:50:33,596] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET /api/trips (all 1000)                                                       2153     0(0.00%) |    152      27    2359     75 |   71.22        0.00
+GET      GET /api/trips/{id}                                                            10869     0(0.00%) |    143       1    5085     36 |  359.56        0.00
+GET      GET /api/trips?filtered                                                         6339     0(0.00%) |    142       2    4294     44 |  209.70        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                     19361     0(0.00%) |    144       1    5085     44 |  640.48        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET /api/trips (all 1000)                                                              75     91    110    120    360    600   1100   1400   2100   2400   2400   2153
+GET      GET /api/trips/{id}                                                                    36     52     69     87    450    750   1300   1700   2800   4400   5100  10869
+GET      GET /api/trips?filtered                                                                44     60     78     95    430    720   1300   1600   2800   4300   4300   6339
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                             44     62     80     98    430    720   1300   1700   2700   4400   5100  19361
+
