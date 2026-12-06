@@ -2,11 +2,11 @@ package dev.busbooking.impl.services;
 
 import java.util.List;
 
-import dev.busbooking.consts.ActiveStatus;
-import dev.busbooking.models.Operator;
-import dev.busbooking.repos.IOperatorRepository;
-import dev.busbooking.services.IOperatorService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.consts.ActiveStatus;
+import dev.busbooking.domain.entities.Operator;
+import dev.busbooking.domain.repos.durable.IOperatorRepository;
+import dev.busbooking.domain.services.IOperatorService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 

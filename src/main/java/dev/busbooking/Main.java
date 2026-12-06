@@ -10,25 +10,25 @@ import dev.busbooking.api.TripController;
 import dev.busbooking.bootstrap.ApplicationConfig;
 import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.bootstrap.RedisRuntime;
-import dev.busbooking.impl.cached.TripCacheInvalidationQueue;
-import dev.busbooking.impl.cached.repos.CacheTicketingBookingRepository;
-import dev.busbooking.impl.cached.repos.CacheTicketingTripRepository;
-import dev.busbooking.impl.cached.repos.CachedTripPublicViewRepository;
-import dev.busbooking.impl.crypto.HmacJwtTokens;
-import dev.busbooking.impl.crypto.HmacVerificationCodes;
-import dev.busbooking.impl.crypto.Pbkdf2PasswordHasher;
-import dev.busbooking.impl.durable.repos.JPABookingRepository;
-import dev.busbooking.impl.durable.repos.JPALocationRepository;
-import dev.busbooking.impl.durable.repos.JPAOperatorRepository;
-import dev.busbooking.impl.durable.repos.JPARefundRepository;
-import dev.busbooking.impl.durable.repos.JPARouteRepository;
-import dev.busbooking.impl.durable.repos.JPATripPublicViewRepository;
-import dev.busbooking.impl.durable.repos.JPATripRepository;
-import dev.busbooking.impl.durable.repos.JPAUserRepository;
-import dev.busbooking.impl.durable.repos.JPAVehicleRepository;
-import dev.busbooking.impl.ephemeral.repos.PaymentTokenRepository;
-import dev.busbooking.impl.ephemeral.repos.PendingVerificationRepository;
-import dev.busbooking.impl.mail.ConsoleVerificationMailer;
+import dev.busbooking.impl.repos.cached.TripCacheInvalidationQueue;
+import dev.busbooking.impl.externals.ConsoleVerificationMailer;
+import dev.busbooking.impl.repos.cached.CacheTicketingBookingRepository;
+import dev.busbooking.impl.repos.cached.CacheTicketingTripRepository;
+import dev.busbooking.impl.repos.cached.CachedTripPublicViewRepository;
+import dev.busbooking.impl.repos.durable.JPABookingRepository;
+import dev.busbooking.impl.repos.durable.JPALocationRepository;
+import dev.busbooking.impl.repos.durable.JPAOperatorRepository;
+import dev.busbooking.impl.repos.durable.JPARefundRepository;
+import dev.busbooking.impl.repos.durable.JPARouteRepository;
+import dev.busbooking.impl.repos.durable.JPATripPublicViewRepository;
+import dev.busbooking.impl.repos.durable.JPATripRepository;
+import dev.busbooking.impl.repos.durable.JPAUserRepository;
+import dev.busbooking.impl.repos.durable.JPAVehicleRepository;
+import dev.busbooking.impl.repos.ephemeral.PaymentTokenRepository;
+import dev.busbooking.impl.repos.ephemeral.PendingVerificationRepository;
+import dev.busbooking.impl.security.HmacJwtTokens;
+import dev.busbooking.impl.security.HmacVerificationCodes;
+import dev.busbooking.impl.security.Pbkdf2PasswordHasher;
 import dev.busbooking.impl.services.AuthService;
 import dev.busbooking.impl.services.BookingService;
 import dev.busbooking.impl.services.LocationService;
@@ -37,9 +37,9 @@ import dev.busbooking.impl.services.RouteService;
 import dev.busbooking.impl.services.TripService;
 import dev.busbooking.impl.services.UserService;
 import dev.busbooking.impl.services.VehicleService;
-import dev.busbooking.repos.IBookingRepository;
-import dev.busbooking.repos.ITripPublicViewRepository;
-import dev.busbooking.repos.ITripRepository;
+import dev.busbooking.domain.repos.durable.IBookingRepository;
+import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
+import dev.busbooking.domain.repos.durable.ITripRepository;
 import dev.busbooking.utils.Snowflake;
 import io.javalin.Javalin;
 
@@ -88,10 +88,10 @@ public class Main {
 			TripCacheInvalidationQueue cacheInvalidation = null;
 			if (config.isTripCacheEnabled()) {
 				// dud
-				cacheInvalidation = new TripCacheInvalidationQueue(redisClient, config);
+				cacheInvalidation = new TripCacheInvalidationQueue(config, redisClient);
 				tripRepo = new CacheTicketingTripRepository(tripRepo, cacheInvalidation);
 				bookingRepo = new CacheTicketingBookingRepository(bookingRepo, cacheInvalidation);
-				tripViewRepo = new CachedTripPublicViewRepository(redisClient, tripViewRepo, config);
+				tripViewRepo = new CachedTripPublicViewRepository(config, redisClient, tripViewRepo);
 			}
 			System.out.println("[system] Trip cache is " + (config.isTripCacheEnabled() ? "ON" : "OFF"));
 			
@@ -100,18 +100,18 @@ public class Main {
 			var operatorService = new OperatorService(operatorRepo);
 			var routeService = new RouteService(routeRepo, locationRepo);
 			var vehicleService = new VehicleService(vehicleRepo, operatorRepo);
-			var tripService = new TripService(tripRepo, tripViewRepo, routeRepo, vehicleRepo, config);
+			var tripService = new TripService(config, tripRepo, tripViewRepo, routeRepo, vehicleRepo);
 			var bookingService = new BookingService(
-				bookingRepo, tripRepo, userRepo, refundRepo, new PaymentTokenRepository(redisClient), config
+				config, bookingRepo, tripRepo, userRepo, refundRepo, new PaymentTokenRepository(redisClient)
 			);
 			var authService = new AuthService(
+				config,
 				userRepo,
 				new PendingVerificationRepository(redisClient),
 				new HmacVerificationCodes(config.getEmailOtpSecret()),
 				new ConsoleVerificationMailer(),
 				new Pbkdf2PasswordHasher(config.getPasswordHashIterations()),
-				new HmacJwtTokens(config.getJwtSecret(), config.getJwtIssuer(), config.getJwtTtlSeconds()),
-				config
+				new HmacJwtTokens(config.getJwtSecret(), config.getJwtIssuer(), config.getJwtTtlSeconds())
 			);
 			var userService = new UserService(userRepo);
 			boolean superAdminCreated = authService.bootstrapSuperAdmin(

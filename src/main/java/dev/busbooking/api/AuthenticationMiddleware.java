@@ -1,7 +1,7 @@
 package dev.busbooking.api;
 
-import dev.busbooking.services.IAuthService;
-import dev.busbooking.services.IAuthService.Principal;
+import dev.busbooking.domain.services.IAuthService;
+import dev.busbooking.domain.services.IAuthService.Principal;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
 

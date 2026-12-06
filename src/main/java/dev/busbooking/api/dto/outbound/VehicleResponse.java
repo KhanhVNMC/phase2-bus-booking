@@ -2,7 +2,7 @@ package dev.busbooking.api.dto.outbound;
 
 import java.util.List;
 
-import dev.busbooking.consts.VehicleStatus;
+import dev.busbooking.domain.consts.VehicleStatus;
 
 public record VehicleResponse(
 	String id,
@@ -12,6 +12,6 @@ public record VehicleResponse(
 	int seatCapacity,
 	VehicleStatus status,
 	String createdAt,
-	// ours, not in the phase 1 contract
+	// == PHASE 2 EXCLUSIVE FIELDS BEGIN ==
 	List<String> seatLabels // empty = no layout
 ) {}

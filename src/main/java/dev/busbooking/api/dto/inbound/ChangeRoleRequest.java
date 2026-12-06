@@ -1,6 +1,6 @@
 package dev.busbooking.api.dto.inbound;
 
-import dev.busbooking.consts.UserRole;
+import dev.busbooking.domain.consts.UserRole;
 
 public record ChangeRoleRequest(
 	UserRole role

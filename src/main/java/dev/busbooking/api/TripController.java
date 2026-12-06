@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.busbooking.api.dto.inbound.TripRequest;
-import dev.busbooking.consts.TripStatus;
-import dev.busbooking.models.Trip;
-import dev.busbooking.services.ITripService;
+import dev.busbooking.domain.consts.TripStatus;
+import dev.busbooking.domain.entities.Trip;
+import dev.busbooking.domain.services.ITripService;
 import dev.busbooking.utils.Sputnik;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;

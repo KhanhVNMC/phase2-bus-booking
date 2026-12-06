@@ -3,20 +3,20 @@ package dev.busbooking.impl.services;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-import dev.busbooking.bootstrap.ApplicationConfig;
-import dev.busbooking.consts.ActiveStatus;
-import dev.busbooking.consts.ServiceFailure;
-import dev.busbooking.consts.UserRole;
-import dev.busbooking.models.PendingEmailVerification;
-import dev.busbooking.models.User;
-import dev.busbooking.repos.IPendingVerificationRepository;
-import dev.busbooking.repos.IUserRepository;
-import dev.busbooking.security.IAccessTokens;
-import dev.busbooking.security.IPasswordHasher;
-import dev.busbooking.security.IVerificationCodes;
-import dev.busbooking.security.IVerificationMailer;
-import dev.busbooking.services.IAuthService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.settings.IAuthSettings;
+import dev.busbooking.domain.consts.ActiveStatus;
+import dev.busbooking.domain.consts.ServiceFailure;
+import dev.busbooking.domain.consts.UserRole;
+import dev.busbooking.domain.entities.PendingEmailVerification;
+import dev.busbooking.domain.entities.User;
+import dev.busbooking.domain.externals.IVerificationMailer;
+import dev.busbooking.domain.repos.ephemeral.IPendingVerificationRepository;
+import dev.busbooking.domain.repos.durable.IUserRepository;
+import dev.busbooking.domain.security.IAccessTokens;
+import dev.busbooking.domain.security.IPasswordHasher;
+import dev.busbooking.domain.security.IVerificationCodes;
+import dev.busbooking.domain.services.IAuthService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 
@@ -40,8 +40,8 @@ public class AuthService implements IAuthService {
     private final String dummyPasswordHash;
 
     public AuthService(
-        IUserRepository userRepo, IPendingVerificationRepository pendingVerifications, IVerificationCodes verificationCodes,
-        IVerificationMailer mailer, IPasswordHasher passwordHasher, IAccessTokens accessTokens, ApplicationConfig config
+        IAuthSettings settings, IUserRepository userRepo, IPendingVerificationRepository pendingVerifications,
+        IVerificationCodes verificationCodes, IVerificationMailer mailer, IPasswordHasher passwordHasher, IAccessTokens accessTokens
     ) {
         this.userRepo = userRepo;
         this.pendingVerifications = pendingVerifications;
@@ -49,9 +49,9 @@ public class AuthService implements IAuthService {
         this.mailer = mailer;
         this.passwordHasher = passwordHasher;
         this.accessTokens = accessTokens;
-        this.codeTtlMs = config.getVerificationCodeTtlSeconds() * 1000L;
-        this.maxCodeAttempts = config.getVerificationMaxAttempts();
-        this.resendCooldownMs = config.getVerificationResendCooldownSeconds() * 1000L;
+        this.codeTtlMs = settings.getVerificationCodeTtlSeconds() * 1000L;
+        this.maxCodeAttempts = settings.getVerificationMaxAttempts();
+        this.resendCooldownMs = settings.getVerificationResendCooldownSeconds() * 1000L;
         this.dummyPasswordHash = passwordHasher.hash("dummy-password-comparison-only");
     }
 

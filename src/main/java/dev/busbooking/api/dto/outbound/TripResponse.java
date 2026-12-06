@@ -2,8 +2,8 @@ package dev.busbooking.api.dto.outbound;
 
 import java.util.List;
 
-import dev.busbooking.consts.SeatsType;
-import dev.busbooking.consts.TripStatus;
+import dev.busbooking.domain.consts.SeatsType;
+import dev.busbooking.domain.consts.TripStatus;
 
 // the whole thing is what the trip cache stores
 public record TripResponse(
@@ -21,7 +21,7 @@ public record TripResponse(
 	long price, // VND
 	int availableSeats,
 	TripStatus status,
-	// ours, not in the phase 1 contract
+	// == PHASE 2 EXCLUSIVE FIELDS BEGIN ==
 	SeatsType seatsType,
 	int totalSeats,
 	List<String> assignedSeatNames, // ASSIGNED_SEATING: the seat map, empty otherwise

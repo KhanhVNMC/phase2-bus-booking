@@ -2,12 +2,12 @@ package dev.busbooking.impl.services;
 
 import java.util.List;
 
-import dev.busbooking.consts.ActiveStatus;
-import dev.busbooking.models.Route;
-import dev.busbooking.repos.ILocationRepository;
-import dev.busbooking.repos.IRouteRepository;
-import dev.busbooking.services.IRouteService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.consts.ActiveStatus;
+import dev.busbooking.domain.entities.Route;
+import dev.busbooking.domain.repos.durable.ILocationRepository;
+import dev.busbooking.domain.repos.durable.IRouteRepository;
+import dev.busbooking.domain.services.IRouteService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 

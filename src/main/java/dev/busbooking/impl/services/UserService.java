@@ -1,12 +1,12 @@
 package dev.busbooking.impl.services;
 
-import dev.busbooking.consts.ActiveStatus;
-import dev.busbooking.consts.ServiceFailure;
-import dev.busbooking.consts.UserRole;
-import dev.busbooking.models.User;
-import dev.busbooking.repos.IUserRepository;
-import dev.busbooking.services.IUserService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.consts.ActiveStatus;
+import dev.busbooking.domain.consts.ServiceFailure;
+import dev.busbooking.domain.consts.UserRole;
+import dev.busbooking.domain.entities.User;
+import dev.busbooking.domain.repos.durable.IUserRepository;
+import dev.busbooking.domain.services.IUserService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Sputnik;
 
 public class UserService implements IUserService {

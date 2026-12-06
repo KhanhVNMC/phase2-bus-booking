@@ -2,10 +2,10 @@ package dev.busbooking.impl.services;
 
 import java.util.List;
 
-import dev.busbooking.models.Location;
-import dev.busbooking.repos.ILocationRepository;
-import dev.busbooking.services.ILocationService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.entities.Location;
+import dev.busbooking.domain.repos.durable.ILocationRepository;
+import dev.busbooking.domain.services.ILocationService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 

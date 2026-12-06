@@ -2,7 +2,7 @@ package dev.busbooking.api.dto.inbound;
 
 import java.util.List;
 
-import dev.busbooking.consts.SeatsType;
+import dev.busbooking.domain.consts.SeatsType;
 
 // times are vietnam local "yyyy-MM-dd'T'HH:mm:ss"
 public record TripRequest(
@@ -11,8 +11,8 @@ public record TripRequest(
 	String departureTime,
 	String arrivalTime,
 	Long price, // VND
-	// ours, not in the phase 1 contract
-	SeatsType seatsType,
+	// == PHASE 2 EXCLUSIVE FIELDS BEGIN ==
+	SeatsType seatsType, // nullable, defaults to OPEN
 	Integer totalSeats, // OPEN_SEATING only
 	List<String> maskedSeatNames, // ASSIGNED_SEATING only: vehicle seats not for sale
 	Integer bookingCutoffMinutes // null = default (15), min 10, create only

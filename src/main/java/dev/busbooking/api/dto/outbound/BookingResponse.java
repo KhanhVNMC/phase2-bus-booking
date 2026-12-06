@@ -2,7 +2,7 @@ package dev.busbooking.api.dto.outbound;
 
 import java.util.List;
 
-import dev.busbooking.consts.BookingStatus;
+import dev.busbooking.domain.consts.BookingStatus;
 
 public record BookingResponse(
 	String id,
@@ -15,7 +15,7 @@ public record BookingResponse(
 	long totalAmount, // VND
 	BookingStatus status,
 	String bookedAt, // null unless CONFIRMED/CANCELLED after paying
-	// ours, not in the phase 1 contract
+	// == PHASE 2 EXCLUSIVE FIELDS BEGIN ==
 	List<String> seats, // ASSIGNED_SEATING: seat names, empty otherwise
 	String paymentStartTime,
     String paymentUrl // chi xuat hien o POST /api/bookings de dan nguoi dung den trang thanh toan

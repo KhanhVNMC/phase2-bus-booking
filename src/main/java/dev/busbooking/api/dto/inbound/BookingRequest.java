@@ -7,6 +7,6 @@ public record BookingRequest(
 	String passengerName,
 	String passengerPhone,
 	Integer quantity, // OPEN_SEATING
-	// ours, not in the phase 1 contract
+	// == PHASE 2 EXCLUSIVE FIELDS BEGIN ==
 	List<String> seats // ASSIGNED_SEATING: seat names
 ) {}

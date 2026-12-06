@@ -5,24 +5,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import dev.busbooking.bootstrap.ApplicationConfig;
-import dev.busbooking.consts.BookingStatus;
-import dev.busbooking.consts.PaymentOutcome;
-import dev.busbooking.consts.ReserveResult;
-import dev.busbooking.consts.SeatsType;
-import dev.busbooking.consts.ServiceFailure;
-import dev.busbooking.consts.TripStatus;
-import dev.busbooking.models.Booking;
-import dev.busbooking.models.SeatSet;
-import dev.busbooking.models.Trip;
-import dev.busbooking.models.User;
-import dev.busbooking.repos.IBookingRepository;
-import dev.busbooking.repos.IPaymentTokenRepository;
-import dev.busbooking.repos.IRefundRepository;
-import dev.busbooking.repos.ITripRepository;
-import dev.busbooking.repos.IUserRepository;
-import dev.busbooking.services.IBookingService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.settings.IBookingSettings;
+import dev.busbooking.domain.consts.BookingStatus;
+import dev.busbooking.domain.consts.PaymentOutcome;
+import dev.busbooking.domain.consts.ReserveResult;
+import dev.busbooking.domain.consts.SeatsType;
+import dev.busbooking.domain.consts.ServiceFailure;
+import dev.busbooking.domain.consts.TripStatus;
+import dev.busbooking.domain.entities.Booking;
+import dev.busbooking.domain.entities.SeatSet;
+import dev.busbooking.domain.entities.Trip;
+import dev.busbooking.domain.entities.User;
+import dev.busbooking.domain.repos.durable.IBookingRepository;
+import dev.busbooking.domain.repos.ephemeral.IPaymentTokenRepository;
+import dev.busbooking.domain.repos.durable.IRefundRepository;
+import dev.busbooking.domain.repos.durable.ITripRepository;
+import dev.busbooking.domain.repos.durable.IUserRepository;
+import dev.busbooking.domain.services.IBookingService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 
@@ -40,21 +40,18 @@ public class BookingService implements IBookingService {
 	private final IPaymentTokenRepository paymentTokens;
 	private final int maxSeatsPerBooking;
 	private final long paymentExpiryMs;
-	private final int holdSweepBatchSize;
 	
 	public BookingService(
-		IBookingRepository bookingRepo, ITripRepository tripRepo, IUserRepository userRepo,
-		IRefundRepository refundRepo, IPaymentTokenRepository paymentTokens,
-		ApplicationConfig config
+		IBookingSettings settings, IBookingRepository bookingRepo, ITripRepository tripRepo, IUserRepository userRepo,
+		IRefundRepository refundRepo, IPaymentTokenRepository paymentTokens
 	) {
 		this.bookingRepo = bookingRepo;
 		this.tripRepo = tripRepo;
 		this.userRepo = userRepo;
 		this.refundRepo = refundRepo;
 		this.paymentTokens = paymentTokens;
-		this.maxSeatsPerBooking = config.getMaxSeatsPerBooking();
-		this.paymentExpiryMs = config.getPaymentHoldTtlSeconds() * 1000L;
-		this.holdSweepBatchSize = config.getHoldSweepBatchSize();
+		this.maxSeatsPerBooking = settings.getMaxSeatsPerBooking();
+		this.paymentExpiryMs = settings.getPaymentHoldTtlSeconds() * 1000L;
 	}
 	
 	@Override
@@ -169,8 +166,8 @@ public class BookingService implements IBookingService {
 	public int sweepExpiredHolds() {
 		long now = System.currentTimeMillis();
 		int abandonedHolds = 0;
-		for (Booking expired : bookingRepo.findExpiredHolds(now, this.paymentExpiryMs, this.holdSweepBatchSize)) {
-			// false = paid or dropped in the meantime, not ours anymore
+		for (Booking expired : bookingRepo.findExpiredHolds(now, this.paymentExpiryMs, -1)) {
+			// false = paid or dropped in the meantime, not ours to sweep anymore
 			if (bookingRepo.release(expired.id(), BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, NO_REFUND)) {
 				++abandonedHolds;
 			}

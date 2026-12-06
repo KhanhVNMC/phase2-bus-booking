@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.services.ServiceException;
 import lombok.Getter;
 
 public class Sputnik {

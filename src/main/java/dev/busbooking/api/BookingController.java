@@ -1,11 +1,11 @@
 package dev.busbooking.api;
 
 import dev.busbooking.api.dto.inbound.BookingRequest;
-import dev.busbooking.consts.BookingStatus;
-import dev.busbooking.models.Booking;
-import dev.busbooking.services.IBookingService;
-import dev.busbooking.services.IAuthService.Principal;
-import dev.busbooking.services.IBookingService.PaymentHold;
+import dev.busbooking.domain.consts.BookingStatus;
+import dev.busbooking.domain.entities.Booking;
+import dev.busbooking.domain.services.IBookingService;
+import dev.busbooking.domain.services.IAuthService.Principal;
+import dev.busbooking.domain.services.IBookingService.PaymentHold;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.router.JavalinDefaultRoutingApi;

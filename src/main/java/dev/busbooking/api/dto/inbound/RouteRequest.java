@@ -1,6 +1,6 @@
 package dev.busbooking.api.dto.inbound;
 
-import dev.busbooking.consts.ActiveStatus;
+import dev.busbooking.domain.consts.ActiveStatus;
 
 public record RouteRequest(
 	String originId,

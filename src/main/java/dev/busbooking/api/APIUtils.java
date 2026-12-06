@@ -1,8 +1,8 @@
 package dev.busbooking.api;
 
-import dev.busbooking.consts.ServiceFailure;
-import dev.busbooking.services.ServiceException;
-import dev.busbooking.services.IAuthService.Principal;
+import dev.busbooking.domain.consts.ServiceFailure;
+import dev.busbooking.domain.services.ServiceException;
+import dev.busbooking.domain.services.IAuthService.Principal;
 import io.javalin.http.Context;
 
 public class APIUtils {

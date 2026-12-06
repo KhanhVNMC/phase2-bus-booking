@@ -5,29 +5,29 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import dev.busbooking.bootstrap.ApplicationConfig;
-import dev.busbooking.consts.ActiveStatus;
-import dev.busbooking.consts.SeatsType;
-import dev.busbooking.consts.TripStatus;
-import dev.busbooking.consts.VehicleStatus;
-import dev.busbooking.models.Route;
-import dev.busbooking.models.SeatSet;
-import dev.busbooking.models.Trip;
-import dev.busbooking.models.TripPublicView;
-import dev.busbooking.models.Vehicle;
-import dev.busbooking.repos.IRouteRepository;
-import dev.busbooking.repos.ITripPublicViewRepository;
-import dev.busbooking.repos.ITripRepository;
-import dev.busbooking.repos.IVehicleRepository;
-import dev.busbooking.services.ITripService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.settings.ITripSettings;
+import dev.busbooking.domain.consts.ActiveStatus;
+import dev.busbooking.domain.consts.SeatsType;
+import dev.busbooking.domain.consts.TripStatus;
+import dev.busbooking.domain.consts.VehicleStatus;
+import dev.busbooking.domain.entities.Route;
+import dev.busbooking.domain.entities.SeatSet;
+import dev.busbooking.domain.entities.Trip;
+import dev.busbooking.domain.entities.TripPublicView;
+import dev.busbooking.domain.entities.Vehicle;
+import dev.busbooking.domain.repos.durable.IRouteRepository;
+import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
+import dev.busbooking.domain.repos.durable.ITripRepository;
+import dev.busbooking.domain.repos.durable.IVehicleRepository;
+import dev.busbooking.domain.services.ITripService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 
 // a trip is one-shot: one bus, one route, one departure. a CANCELLED trip is dead, no editing, no reopening
 public class TripService implements ITripService {
 	private static final int MAX_BOOKING_CUTOFF_MINUTES = 24 * 60; // a day before departure is already plenty
-
+	
 	private final ITripRepository tripRepo;
 	private final ITripPublicViewRepository tripViewRepo;
 	private final IRouteRepository routeRepo;
@@ -35,20 +35,20 @@ public class TripService implements ITripService {
 	private final int defaultBookingCutoffMinutes;
 	private final int minBookingCutoffMinutes;
 	private final int minSellableSeats;
-
+	
 	public TripService(
-		ITripRepository tripRepo, ITripPublicViewRepository tripViewRepo,
-		IRouteRepository routeRepo, IVehicleRepository vehicleRepo, ApplicationConfig config
+		ITripSettings settings, ITripRepository tripRepo, ITripPublicViewRepository tripViewRepo,
+		IRouteRepository routeRepo, IVehicleRepository vehicleRepo
 	) {
 		this.tripRepo = tripRepo;
 		this.tripViewRepo = tripViewRepo;
 		this.routeRepo = routeRepo;
 		this.vehicleRepo = vehicleRepo;
-		this.defaultBookingCutoffMinutes = config.getDefaultBookingCutoffMinutes();
-		this.minBookingCutoffMinutes = config.getMinBookingCutoffMinutes();
-		this.minSellableSeats = config.getMinSellableSeats();
+		this.defaultBookingCutoffMinutes = settings.getDefaultBookingCutoffMinutes();
+		this.minBookingCutoffMinutes = settings.getMinBookingCutoffMinutes();
+		this.minSellableSeats = settings.getMinSellableSeats();
 	}
-
+	
 	@Override
 	public TripPublicView getPublic(long tripId) {
 		List<TripPublicView> views = tripViewRepo.getMany(List.of(tripId));
@@ -57,19 +57,19 @@ public class TripService implements ITripService {
 		}
 		return views.getFirst();
 	}
-
+	
 	@Override
 	public List<TripPublicView> searchPublic(Long originId, Long destinationId, Long departureFrom, Long departureTo) {
 		// which trips match is always fresh from the db, only their contents come from the cache
 		List<Long> tripIds = tripViewRepo.searchIds(originId, destinationId, departureFrom, departureTo);
 		return tripViewRepo.getMany(tripIds);
 	}
-
-    @Override
-    public List<TripPublicView> getPublicMany(List<Long> tripIds) {
-        return tripViewRepo.getMany(tripIds);
-    }
-
+	
+	@Override
+	public List<TripPublicView> getPublicMany(List<Long> tripIds) {
+		return tripViewRepo.getMany(tripIds);
+	}
+	
 	@Override
 	public Trip get(long tripId) {
 		var trip = tripRepo.get(tripId);
@@ -78,12 +78,12 @@ public class TripService implements ITripService {
 		}
 		return trip.get();
 	}
-
+	
 	@Override
 	public List<Trip> adminSearch(Long routeId, TripStatus status, Long departureFrom, Long departureTo) {
 		return tripRepo.adminSearch(routeId, status, departureFrom, departureTo);
 	}
-
+	
 	@Override
 	public Trip create(
 		long routeId, long vehicleId, Long departureTime, Long arrivalTime, Long price,
@@ -130,7 +130,7 @@ public class TripService implements ITripService {
 		);
 		return tripRepo.create(trip);
 	}
-
+	
 	@Override
 	public Trip update(
 		long tripId, long routeId, long vehicleId, Long departureTime, Long arrivalTime, Long price,
@@ -155,7 +155,7 @@ public class TripService implements ITripService {
 		}
 		boolean vehicleSwapped = vehicleId != current.vehicleId();
 		Vehicle vehicle = vehicleSwapped ? this.requireActiveVehicle(vehicleId) : this.requireVehicle(vehicleId);
-
+		
 		int sellableSeats = current.totalSeats();
 		List<String> seatNames = current.assignedSeatNames();
 		if (current.seatsType() == SeatsType.ASSIGNED_SEATING) {
@@ -195,7 +195,7 @@ public class TripService implements ITripService {
 		}
 		return this.get(tripId);
 	}
-
+	
 	@Override
 	public Trip cancel(long tripId) {
 		this.get(tripId);
@@ -206,7 +206,7 @@ public class TripService implements ITripService {
 		}
 		return this.get(tripId);
 	}
-
+	
 	private void requireEditable(Trip trip, long now) {
 		if (trip.status() != TripStatus.SCHEDULED) {
 			throw ServiceException.conflict("Only SCHEDULED trips can be changed, this one is " + trip.status());
@@ -215,7 +215,7 @@ public class TripService implements ITripService {
 			throw ServiceException.conflict("The trip has already departed");
 		}
 	}
-
+	
 	private static void requireSchedule(Long departureTime, Long arrivalTime, long now) {
 		if (departureTime == null) {
 			throw ServiceException.invalid("departureTime is required");
@@ -230,7 +230,7 @@ public class TripService implements ITripService {
 			throw ServiceException.invalid("arrivalTime must be after departureTime");
 		}
 	}
-
+	
 	private static long requirePrice(Long price) {
 		if (price == null) {
 			throw ServiceException.invalid("price is required");
@@ -240,7 +240,7 @@ public class TripService implements ITripService {
 		}
 		return price;
 	}
-
+	
 	private Route requireActiveRoute(long routeId) {
 		var route = routeRepo.get(routeId);
 		if (route.isEmpty()) {
@@ -252,7 +252,7 @@ public class TripService implements ITripService {
 		}
 		return found;
 	}
-
+	
 	private Vehicle requireVehicle(long vehicleId) {
 		var vehicle = vehicleRepo.get(vehicleId);
 		if (vehicle.isEmpty()) {
@@ -260,7 +260,7 @@ public class TripService implements ITripService {
 		}
 		return vehicle.get();
 	}
-
+	
 	// only ACTIVE vehicles get trips, MAINTENANCE / INACTIVE are off the road
 	private Vehicle requireActiveVehicle(long vehicleId) {
 		Vehicle vehicle = this.requireVehicle(vehicleId);
@@ -269,7 +269,7 @@ public class TripService implements ITripService {
 		}
 		return vehicle;
 	}
-
+	
 	// the vehicle layout minus the masked seats, in layout order; masked seats do not exist in the trip's eyes
 	// masked names match case insensitively, like bookings do
 	// this sounds kinda low level, but trust me, it works

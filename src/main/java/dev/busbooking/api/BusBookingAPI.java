@@ -5,8 +5,8 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 
 import dev.busbooking.api.dto.outbound.ErrorResponse;
-import dev.busbooking.consts.ServiceFailure;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.consts.ServiceFailure;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Sputnik;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;

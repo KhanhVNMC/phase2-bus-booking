@@ -6,15 +6,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-import dev.busbooking.consts.ActiveStatus;
-import dev.busbooking.consts.VehicleStatus;
-import dev.busbooking.models.Operator;
-import dev.busbooking.models.SeatSet;
-import dev.busbooking.models.Vehicle;
-import dev.busbooking.repos.IOperatorRepository;
-import dev.busbooking.repos.IVehicleRepository;
-import dev.busbooking.services.IVehicleService;
-import dev.busbooking.services.ServiceException;
+import dev.busbooking.domain.consts.ActiveStatus;
+import dev.busbooking.domain.consts.VehicleStatus;
+import dev.busbooking.domain.entities.Operator;
+import dev.busbooking.domain.entities.SeatSet;
+import dev.busbooking.domain.entities.Vehicle;
+import dev.busbooking.domain.repos.durable.IOperatorRepository;
+import dev.busbooking.domain.repos.durable.IVehicleRepository;
+import dev.busbooking.domain.services.IVehicleService;
+import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 

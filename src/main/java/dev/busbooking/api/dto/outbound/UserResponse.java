@@ -1,6 +1,6 @@
 package dev.busbooking.api.dto.outbound;
 
-import dev.busbooking.consts.UserRole;
+import dev.busbooking.domain.consts.UserRole;
 
 public record UserResponse(
 	String id,

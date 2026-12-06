@@ -7,6 +7,6 @@ public record CreateVehicleRequest(
 	String licensePlate,
 	String vehicleType,
 	Integer seatCapacity,
-	// ours, not in the phase 1 contract
+	// == PHASE 2 EXCLUSIVE FIELDS BEGIN ==
 	List<String> seatLabels // optional layout; null = open seating only
 ) {}

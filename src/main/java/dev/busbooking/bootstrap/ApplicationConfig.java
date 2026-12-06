@@ -1,15 +1,18 @@
 package dev.busbooking.bootstrap;
 
+import dev.busbooking.domain.settings.IAuthSettings;
+import dev.busbooking.domain.settings.IBookingSettings;
+import dev.busbooking.domain.settings.ITripCacheSettings;
+import dev.busbooking.domain.settings.ITripSettings;
 import lombok.Getter;
-import lombok.Setter;
 
 /**
  * (C) 2026 gkvndev, All rights reserved.
  * Originally from Patchouli Engine (dev.gkvn.patchouli), the author's personal project.
  * Do not use, copy or redistribute outside of this project without permission.
  */
-@Getter @Setter
-public class ApplicationConfig {
+@Getter
+public class ApplicationConfig implements IAuthSettings, IBookingSettings, ITripSettings, ITripCacheSettings {
 	public static final String ENGINE_FRIENDLY_NAME = "Janitor";
 	public static final String ENGINE_VERSION = "1.0.0";
 
@@ -69,7 +72,6 @@ public class ApplicationConfig {
 	// BOOKING HOLDS
 	private int paymentHoldTtlSeconds = envInt("PAYMENT_HOLD_TTL_SECONDS", 10 * 60);
 	private int holdSweepIntervalSeconds = envInt("HOLD_SWEEP_INTERVAL_SECONDS", 30);
-	private int holdSweepBatchSize = envInt("HOLD_SWEEP_BATCH_SIZE", 500);
 
 	// TRIP CACHE
 	private boolean tripCacheEnabled = envBoolean("TRIP_CACHE_ENABLED", true); // false = straight to the db (benchmark baseline)
@@ -152,7 +154,7 @@ public class ApplicationConfig {
 
 	public static String verboseGetEnv(String name) {
 		String env = System.getenv(name);
-		System.out.printf("[env-config] %s = %s\n", name, (env == null ? "DEFAULT" : env));
+		//System.out.printf("[env-config] %s = %s\n", name, (env == null ? "DEFAULT" : env));
 		return env;
 	}
 }

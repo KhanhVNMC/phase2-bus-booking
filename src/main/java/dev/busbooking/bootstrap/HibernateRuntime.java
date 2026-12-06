@@ -8,14 +8,14 @@ import jakarta.persistence.PersistenceUnitTransactionType;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
-import dev.busbooking.impl.durable.entities.BookingEntity;
-import dev.busbooking.impl.durable.entities.LocationEntity;
-import dev.busbooking.impl.durable.entities.OperatorEntity;
-import dev.busbooking.impl.durable.entities.RefundEntity;
-import dev.busbooking.impl.durable.entities.RouteEntity;
-import dev.busbooking.impl.durable.entities.TripEntity;
-import dev.busbooking.impl.durable.entities.UserEntity;
-import dev.busbooking.impl.durable.entities.VehicleEntity;
+import dev.busbooking.impl.entities.durable.BookingEntity;
+import dev.busbooking.impl.entities.durable.LocationEntity;
+import dev.busbooking.impl.entities.durable.OperatorEntity;
+import dev.busbooking.impl.entities.durable.RefundEntity;
+import dev.busbooking.impl.entities.durable.RouteEntity;
+import dev.busbooking.impl.entities.durable.TripEntity;
+import dev.busbooking.impl.entities.durable.UserEntity;
+import dev.busbooking.impl.entities.durable.VehicleEntity;
 
 import java.util.function.Function;
 
