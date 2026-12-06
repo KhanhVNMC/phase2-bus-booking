@@ -1,4 +1,12 @@
-# Kết quả kiểm thử tải Pha 1
+# Kiểm thử tải BusBooking
+
+## Chạy kiểm thử Pha 2
+
+Dùng [notebook Kaggle cho Java 25/Javalin](./notebook/busbooking-javalin-kaggle-cpu.ipynb) và [hướng dẫn chạy](./scripts/load_testing.md). Notebook kiểm tra giữ ghế chỉ định, xung đột khi hai người chọn cùng ghế và khả năng đặt lại sau khi hủy. Phần đo tải ghi riêng kết quả đọc chuyến, tạo giữ chỗ và hủy giữ chỗ.
+
+## Kết quả đã lưu của Pha 1
+
+> **Lưu ý tương thích:** Các số liệu và notebook lịch sử bên dưới thuộc một artifact Spring Boot/Java 21. Repository hiện tại là Javalin/Java 25; không dùng các kết quả này làm baseline trực tiếp. Để chạy benchmark hiện tại, xem [notebook Kaggle Javalin](./notebook/busbooking-javalin-kaggle-cpu.ipynb) và [hướng dẫn](./scripts/load_testing.md).
 
 **Ngày kiểm thử:** 27/10/2026  
 **Môi trường:** Kaggle Notebook - CPU, không sử dụng GPU  
@@ -6,7 +14,7 @@
 **Công cụ:** Locust (Python), `psutil`; output notebook ghi `psutil 5.9.5` dù cell cài yêu cầu `>=6,<9` — nguyên nhân khác biệt phiên bản chưa xác minh.  
 **Mục đích:** ghi nhận hiệu năng gốc (*baseline*) để nhóm Pha 2 đối chiếu sau khi cải tiến kiến trúc.
 
-> Đây là kết quả các lượt kiểm thử đã thực hiện, không phải giới hạn chịu tải tối đa hay cam kết hiệu năng. Xem [hướng dẫn chạy kiểm thử tải](./scripts/load_testing.md) để tái lập.
+> Các số liệu dưới đây đến từ [notebook Pha 1](./notebook/busbooking-kaggle-cpu-test.ipynb) và mô tả các lượt chạy trên artifact Spring Boot.
 
 ## 1. Thiết lập kiểm thử
 
