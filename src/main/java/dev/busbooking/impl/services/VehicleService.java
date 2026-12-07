@@ -1,5 +1,6 @@
 package dev.busbooking.impl.services;
 
+import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -48,7 +49,7 @@ public class VehicleService implements IVehicleService {
 		this.requireActiveOperator(operatorId);
 		String plate = normalizePlate(licensePlate);
 		if (vehicleRepo.existsByPlate(plate)) {
-			throw ServiceException.conflict("A vehicle with this license plate already exists");
+			throw ServiceException.failed(ServiceFailure.VEHICLE_ALREADY_EXISTS, "A vehicle with this license plate already exists");
 		}
 		int capacity = Sputnik.requireRange(seatCapacity, "seatCapacity", 1, SeatSet.CAPACITY);
 		List<String> labels = normalizeSeatLabels(seatLabels, capacity);
@@ -78,23 +79,23 @@ public class VehicleService implements IVehicleService {
 		// nilly change the vehicle plate (this one is a crime? no idea) or seat capacity
 		// if you buy a new bus, make a new bus, dont mutate old ones
 		if (!normalizePlate(licensePlate).equals(current.licensePlate())) {
-			throw ServiceException.conflict("licensePlate cannot be changed");
+			throw ServiceException.failed(ServiceFailure.VEHICLE_IDENTITY_LOCKED, "licensePlate cannot be changed");
 		}
 		if (!Sputnik.requireText(vehicleType, "vehicleType", 50).equals(current.vehicleType())) {
-			throw ServiceException.conflict("vehicleType cannot be changed");
+			throw ServiceException.failed(ServiceFailure.VEHICLE_IDENTITY_LOCKED, "vehicleType cannot be changed");
 		}
 		if (seatCapacity == null || seatCapacity != current.seatCapacity()) {
-			throw ServiceException.conflict("seatCapacity cannot be changed");
+			throw ServiceException.failed(ServiceFailure.VEHICLE_IDENTITY_LOCKED, "seatCapacity cannot be changed");
 		}
 		if (seatLabels != null && !normalizeSeatLabels(seatLabels, current.seatCapacity()).equals(current.seatLabels())) {
-			throw ServiceException.conflict("seatLabels cannot be changed");
+			throw ServiceException.failed(ServiceFailure.VEHICLE_IDENTITY_LOCKED, "seatLabels cannot be changed");
 		}
 		
 		boolean operatorChanged = current.operatorId() != operatorId;
 		boolean leavingActive = current.status() == VehicleStatus.ACTIVE && status != VehicleStatus.ACTIVE;
 		// you cannot retire or "sell your bus" to another operator while its on duty (scheduled to go or goin)
 		if ((operatorChanged || leavingActive) && vehicleRepo.isOnDuty(vehicleId)) {
-			throw ServiceException.conflict("Vehicle has SCHEDULED or IN_PROGRESS trips");
+			throw ServiceException.failed(ServiceFailure.VEHICLE_IN_USE, "Vehicle has SCHEDULED or IN_PROGRESS trips");
 		}
 		// a retired bus can sit under a retired operator, anything else needs a live one
 		if (operatorChanged || status != VehicleStatus.INACTIVE) {
@@ -114,7 +115,7 @@ public class VehicleService implements IVehicleService {
 		}
 		Operator found = operator.get();
 		if (found.status() != ActiveStatus.ACTIVE) {
-			throw ServiceException.conflict("Operator is INACTIVE");
+			throw ServiceException.failed(ServiceFailure.OPERATOR_INACTIVE, "Operator is INACTIVE");
 		}
 	}
 	

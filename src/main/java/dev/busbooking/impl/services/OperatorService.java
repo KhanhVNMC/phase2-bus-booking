@@ -1,5 +1,6 @@
 package dev.busbooking.impl.services;
 
+import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.List;
 
 import dev.busbooking.domain.consts.ActiveStatus;
@@ -67,17 +68,17 @@ public class OperatorService implements IOperatorService {
 		// basically if you flip ACTIVE -> INACTIVE operators (nha xe) that still owns active vehicle
 		// -> refuse, because an inactive operator cannot operate in service vehicles ffs
 		if (retiring && operatorRepo.ownsInServiceVehicles(operatorId)) {
-			throw ServiceException.conflict("Operator still owns ACTIVE or MAINTENANCE vehicles");
+			throw ServiceException.failed(ServiceFailure.OPERATOR_IN_USE, "Operator still owns ACTIVE or MAINTENANCE vehicles");
 		}
 		return operatorRepo.update(operator);
 	}
 	
 	private void requireUnique(Operator operator) {
 		if (operatorRepo.existsByName(operator.name(), operator.id())) {
-			throw ServiceException.conflict("An operator with this name already exists");
+			throw ServiceException.failed(ServiceFailure.OPERATOR_ALREADY_EXISTS, "An operator with this name already exists");
 		}
 		if (operatorRepo.existsByEmail(operator.email(), operator.id())) {
-			throw ServiceException.conflict("An operator with this email already exists");
+			throw ServiceException.failed(ServiceFailure.OPERATOR_ALREADY_EXISTS, "An operator with this email already exists");
 		}
 	}
 }

@@ -51,7 +51,8 @@ public final class Snowflake {
 		if (timestamp < lastTimestamp) {
 			// the clock went backwards (ntp step, vm pause): handing out ids now could repeat old ones
 			throw new IllegalStateException(
-				"Clock moved backwards by " + (lastTimestamp - timestamp) + " ms, refusing to generate ids"
+				"禁弾「過去を刻む時計」: Clock moved backwards by " + (lastTimestamp - timestamp) + 
+				" ms, refusing to generate ids"
 			);
 		}
 		if (timestamp == lastTimestamp) {

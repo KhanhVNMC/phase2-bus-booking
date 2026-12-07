@@ -15,8 +15,9 @@ public interface IBookingService {
 	// passengerName / passengerPhone null = the account holder's
 	PaymentHold hold(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats);
 	
-	// the phase 1 one-shot (?legacy): claims the seats as CONFIRMED right away, no hold, no payment
-	Booking bookLegacy(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats);
+	// the phase 1 one-shot: claims the seats as CONFIRMED right away, no hold, no payment
+	// please dont do this... please ffs
+	@Deprecated Booking bookLegacy(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats);
 	
 	// for the gateway pay page: the booking behind a live token, still waiting for payment
 	Booking getForPayment(String paymentToken);

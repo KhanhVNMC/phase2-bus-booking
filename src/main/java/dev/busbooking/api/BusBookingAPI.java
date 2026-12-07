@@ -39,21 +39,21 @@ public class BusBookingAPI {
 		if (Files.isDirectory(Path.of("playground"))) {
 			config.staticFiles.add("playground", Location.EXTERNAL);
 		}
-        config.routes.before("/api/*", this.authentication.handler());
-        config.routes.get("/api/health", this::handleHealth);
+        config.routes.beforeMatched("/api/*", this.authentication.handler());
+        config.routes.get("/api/health", this::handleHealth, Access.PUBLIC);
         config.routes.exception(Exception.class, (e, ctx) -> {
             System.err.println("ERROR: " + ctx.method() + " " + ctx.path() + " failed:");
             e.printStackTrace();
-            this.writeError(ctx, HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
+            this.writeError(ctx, HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Internal Server Error");
         });
         config.routes.error(404, ctx -> {
             String contentType = ctx.res().getContentType();
             if (contentType == null || !contentType.contains("json")) {
-                this.writeError(ctx, HttpStatus.NOT_FOUND, "Endpoint not found");
+                this.writeError(ctx, HttpStatus.NOT_FOUND, "NOT_FOUND", "Endpoint not found");
             }
         });
         config.routes.exception(ServiceException.class, (e, ctx) -> {
-            this.writeError(ctx, createStatusFrom(e.failure), e.getMessage());
+            this.writeError(ctx, createStatusFrom(e.failure), e.failure.name(), e.getMessage());
         });
         this.authController.registerRoutes(config.routes);
         this.catalogController.registerRoutes(config.routes);
@@ -71,21 +71,39 @@ public class BusBookingAPI {
         return app.start(host, port);
     }
 
-    public void writeError(Context ctx, HttpStatus status, String message) {
+    public void writeError(Context ctx, HttpStatus status, String error, String message) {
         ctx.status(status);
-        ctx.json(new ErrorResponse(LocalDateTime.now(Sputnik.VIETNAM).withNano(0).toString(), status.getCode(), status.getMessage(), message, ctx.path(), null));
+        ctx.json(new ErrorResponse(LocalDateTime.now(Sputnik.VIETNAM).withNano(0).toString(), status.getCode(), error, message, ctx.path(), null));
     }
 
-    public static HttpStatus createStatusFrom(ServiceFailure failure) {
-        switch (failure) {
-            case INVALID_INPUT: return HttpStatus.BAD_REQUEST;
-            case UNAUTHENTICATED: return HttpStatus.UNAUTHORIZED;
-            case FORBIDDEN: return HttpStatus.FORBIDDEN;
-            case NOT_FOUND: return HttpStatus.NOT_FOUND;
-            case CONFLICT: return HttpStatus.CONFLICT;
-            case TOO_MANY_REQUESTS: return HttpStatus.TOO_MANY_REQUESTS;
-            case UNAVAILABLE: return HttpStatus.SERVICE_UNAVAILABLE;
-            default: return HttpStatus.INTERNAL_SERVER_ERROR;
-        }
-    }
+	public static HttpStatus createStatusFrom(ServiceFailure failure) {
+		switch (failure) {
+			case BUSINESS_ERROR:
+			case INVALID_VERIFICATION_CODE:
+			case INVALID_REQUEST:
+			case VALIDATION_ERROR: return HttpStatus.BAD_REQUEST;
+			case UNAUTHORIZED: return HttpStatus.UNAUTHORIZED;
+			case FORBIDDEN: return HttpStatus.FORBIDDEN;
+			case NOT_FOUND: return HttpStatus.NOT_FOUND;
+			case ROUTE_IN_USE:
+			case ROUTE_ALREADY_EXISTS:
+			case ROUTE_ENDPOINTS_LOCKED:
+			case OPERATOR_IN_USE:
+			case OPERATOR_ALREADY_EXISTS:
+			case OPERATOR_INACTIVE:
+			case VEHICLE_IN_USE:
+			case VEHICLE_ALREADY_EXISTS:
+			case VEHICLE_IDENTITY_LOCKED:
+			case LOCATION_ALREADY_EXISTS:
+			case EMAIL_ALREADY_EXISTS:
+			case ACCOUNT_NOT_ELIGIBLE:
+			case TRIP_CONFLICT:
+			case INSUFFICIENT_SEATS:
+			case CONFLICT: return HttpStatus.CONFLICT;
+			case GONE: return HttpStatus.GONE;
+			case RATE_LIMITED: return HttpStatus.TOO_MANY_REQUESTS;
+			case UNAVAILABLE: return HttpStatus.SERVICE_UNAVAILABLE;
+			default: return HttpStatus.INTERNAL_SERVER_ERROR;
+		}
+	}
 }

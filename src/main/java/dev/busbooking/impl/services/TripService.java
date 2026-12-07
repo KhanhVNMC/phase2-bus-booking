@@ -1,5 +1,6 @@
 package dev.busbooking.impl.services;
 
+import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -142,11 +143,11 @@ public class TripService implements ITripService {
 		// frozen at creation: a trip does not switch seating, you cant just throw a person who
 		// paid to seat with their family to seat in a chicken pen with a stinky random
 		if (seatsType != null && seatsType != current.seatsType()) {
-			throw ServiceException.conflict("seatsType cannot be changed");
+			throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "seatsType cannot be changed");
 		}
 		// the cutoff is a promise to the buyers, you cant just willy nilly fiddle with this
 		if (bookingCutoffMinutes != null && bookingCutoffMinutes != current.bookingCutoffMinutes()) {
-			throw ServiceException.conflict("bookingCutoffMinutes cannot be changed");
+			throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "bookingCutoffMinutes cannot be changed");
 		}
 		requireSchedule(departureTime, arrivalTime, now);
 		long unitPrice = requirePrice(price);
@@ -165,9 +166,7 @@ public class TripService implements ITripService {
 				seatNames = this.maskSeatLayout(vehicle, maskedSeatNames);
 				sellableSeats = seatNames.size();
 				if (sellableSeats < current.totalSeats()) {
-					throw ServiceException.conflict(
-						"The new vehicle has " + sellableSeats + " sellable seats, the trip already sells " + current.totalSeats()
-					);
+					throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "The new vehicle has " + sellableSeats + " sellable seats, the trip already sells " + current.totalSeats());
 				}
 			}
 		} else if (totalSeats != null) {
@@ -191,28 +190,33 @@ public class TripService implements ITripService {
 		if (!tripRepo.update(trip, now)) {
 			Trip latest = this.get(tripId);
 			this.requireEditable(latest, now); // the trip could be departed right as we change this
-			throw ServiceException.conflict("The new seats cannot hold the seats already booked");
+			throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "The new seats cannot hold the seats already booked");
 		}
 		return this.get(tripId);
 	}
 	
 	@Override
 	public Trip cancel(long tripId) {
-		this.get(tripId);
 		// admins can kill a trip at any point, even 8/10 into the journey: everyone who paid gets everything back
 		// this one put strain on the operators themselves, so dont fuck with it
-		if (!tripRepo.cancel(tripId, System.currentTimeMillis(), Snowflake.supplier())) {
-			throw ServiceException.conflict("Trip is already " + this.get(tripId).status());
+		if (!tripRepo.cancel(tripId, System.currentTimeMillis(), Snowflake.supplier())) { // if not found, this returns false too
+			Trip trip = this.get(tripId); // which execute this block, and this one throws
+			// phase 1: cancelling twice returns the trip as it is
+			// this looks idempotent, but their implementation of this is nonsensical and inconsistent
+			if (trip.status() == TripStatus.CANCELLED) {
+				return trip;
+			}
+			throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "Trip is already " + trip.status());
 		}
 		return this.get(tripId);
 	}
 	
 	private void requireEditable(Trip trip, long now) {
 		if (trip.status() != TripStatus.SCHEDULED) {
-			throw ServiceException.conflict("Only SCHEDULED trips can be changed, this one is " + trip.status());
+			throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "Only SCHEDULED trips can be changed, this one is " + trip.status());
 		}
 		if (trip.departureTime() <= now) {
-			throw ServiceException.conflict("The trip has already departed");
+			throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "The trip has already departed");
 		}
 	}
 	

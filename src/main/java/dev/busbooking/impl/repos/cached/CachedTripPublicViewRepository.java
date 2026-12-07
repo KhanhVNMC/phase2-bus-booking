@@ -86,7 +86,7 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			// because if those are being built already by other callers, chances are, they will land here
 			// eventually..., otherwise throw it at the user
 			if (System.currentTimeMillis() >= giveupTimestamp) {
-				throw new ServiceException(ServiceFailure.UNAVAILABLE, "Trip data is being rebuilt, try again");
+				throw ServiceException.failed(ServiceFailure.UNAVAILABLE, "Trip data is being rebuilt, try again");
 			}
 			this.sleepPoll();
 		} while (true);
@@ -157,7 +157,7 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			Thread.sleep(waitPollMs);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new ServiceException(ServiceFailure.UNAVAILABLE, "Interrupted while waiting for trip data");
+			throw ServiceException.failed(ServiceFailure.UNAVAILABLE, "Interrupted while waiting for trip data");
 		}
 	}
 	

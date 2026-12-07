@@ -21,13 +21,13 @@ public class TripController {
     }
 
     public void registerRoutes(JavalinDefaultRoutingApi router) {
-        router.get("/api/trips", this::search);
-        router.get("/api/trips/{tripId}", this::get);
+        router.get("/api/trips", this::search, Access.PUBLIC);
+        router.get("/api/trips/{tripId}", this::get, Access.PUBLIC);
 
-        router.get("/api/admin/trips", this::adminList);
-        router.post("/api/admin/trips", this::create);
-        router.put("/api/admin/trips/{tripId}", this::update);
-        router.delete("/api/admin/trips/{tripId}", this::cancel);
+        router.get("/api/admin/trips", this::adminList, Access.ADMIN);
+        router.post("/api/admin/trips", this::create, Access.ADMIN);
+        router.put("/api/admin/trips/{tripId}", this::update, Access.ADMIN);
+        router.delete("/api/admin/trips/{tripId}", this::cancel, Access.ADMIN);
     }
 
     // ?originId=&destinationId=&departureDate=yyyy-MM-dd, all optional like phase 1
@@ -48,7 +48,6 @@ public class TripController {
     // Which trips match comes from the database; they are rendered through the views like the public side,
     // admin edits pass through the cache right away, so this is never stale on them
     public void adminList(Context ctx) {
-        APIUtils.admin(ctx);
         long[] window = Sputnik.dayWindow(ctx.queryParam("departureDate"), "departureDate");
         List<Trip> trips = tripService.adminSearch(
             APIUtils.queryId(ctx, "routeId"),
@@ -64,7 +63,6 @@ public class TripController {
     }
 
     public void create(Context ctx) {
-        APIUtils.admin(ctx);
         TripRequest request = APIUtils.body(ctx, TripRequest.class);
         Trip trip = tripService.create(
             APIUtils.parseId(request.routeId(), "routeId"),
@@ -82,7 +80,6 @@ public class TripController {
     }
 
     public void update(Context ctx) {
-        APIUtils.admin(ctx);
         long tripId = APIUtils.pathId(ctx, "tripId");
         TripRequest request = APIUtils.body(ctx, TripRequest.class);
         tripService.update(
@@ -101,7 +98,6 @@ public class TripController {
 
     // P1 DELETE is a cancel, the trip stays (as CANCELLED) for history and refunds
     public void cancel(Context ctx) {
-        APIUtils.admin(ctx);
         long tripId = APIUtils.pathId(ctx, "tripId");
         tripService.cancel(tripId);
         ctx.json(ResponseMapper.trip(tripService.getPublic(tripId)));

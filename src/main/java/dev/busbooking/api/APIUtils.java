@@ -28,19 +28,11 @@ public class APIUtils {
         return parseId(ctx.pathParam(name), name);
     }
 
-    // Set by the middleware for every request that carried a valid token
+    // Set by the middleware on every non-PUBLIC route
     public static Principal principal(Context ctx) {
         Principal principal = ctx.attribute(PRINCIPAL);
         if (principal == null) {
-            throw new ServiceException(ServiceFailure.UNAUTHENTICATED, "Authentication required");
-        }
-        return principal;
-    }
-
-    public static Principal admin(Context ctx) {
-        Principal principal = principal(ctx);
-        if (!principal.isAdmin()) {
-            throw new ServiceException(ServiceFailure.FORBIDDEN, "Admins only");
+            throw ServiceException.failed(ServiceFailure.UNAUTHORIZED, "Authentication required");
         }
         return principal;
     }
@@ -48,14 +40,14 @@ public class APIUtils {
     // A body that is not json, or has a field of the wrong type, is an client error
     public static <T> T body(Context ctx, Class<T> bodyClass) {
         T parsed;
-        try {
-            parsed = ctx.bodyAsClass(bodyClass);
-        } catch (Exception e) {
-            throw ServiceException.invalid("Malformed request body");
-        }
-        if (parsed == null) {
-            throw ServiceException.invalid("Request body is required");
-        }
+		try {
+			parsed = ctx.bodyAsClass(bodyClass);
+		} catch (Exception e) {
+			throw ServiceException.failed(ServiceFailure.INVALID_REQUEST, "Malformed request body");
+		}
+		if (parsed == null) {
+			throw ServiceException.failed(ServiceFailure.INVALID_REQUEST, "Request body is required");
+		}
         return parsed;
     }
 

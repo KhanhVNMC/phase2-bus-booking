@@ -1,5 +1,6 @@
 package dev.busbooking.bootstrap;
 
+import dev.busbooking.domain.settings.IApiSettings;
 import dev.busbooking.domain.settings.IAuthSettings;
 import dev.busbooking.domain.settings.IBookingSettings;
 import dev.busbooking.domain.settings.IMailSettings;
@@ -13,7 +14,7 @@ import lombok.Getter;
  * Do not use, copy or redistribute outside of this project without permission.
  */
 @Getter
-public class ApplicationConfig implements IAuthSettings, IBookingSettings, IMailSettings, ITripSettings, ITripCacheSettings {
+public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingSettings, IMailSettings, ITripSettings, ITripCacheSettings {
 	public static final String ENGINE_FRIENDLY_NAME = "Janitor";
 	public static final String ENGINE_VERSION = "1.0.0";
 
@@ -112,15 +113,11 @@ public class ApplicationConfig implements IAuthSettings, IBookingSettings, IMail
 	private boolean smtpAuth = envBoolean("SMTP_AUTH", false);
 	private boolean smtpStarttls = envBoolean("SMTP_STARTTLS", false);
 	private int smtpTimeoutMs = envInt("SMTP_TIMEOUT_MS", 5_000);
-
-	// FAKE PAYMENT
-	private boolean paymentBenchmarkMode = envBoolean("PAYMENT_BENCHMARK_MODE", false); // always succeed, no delay
-	private int paymentMinDelayMs = envInt("PAYMENT_MIN_DELAY_MS", 200);
-	private int paymentMaxDelayMs = envInt("PAYMENT_MAX_DELAY_MS", 1_500);
-	private int paymentDeclinePercent = envInt("PAYMENT_DECLINE_PERCENT", 7);
-	private int paymentTimeoutPercent = envInt("PAYMENT_TIMEOUT_PERCENT", 3);
-	private int paymentTimeoutMs = envInt("PAYMENT_TIMEOUT_MS", 5_000);
-
+	
+	// LEGACY COMPATIBLITY & BENCHMARKING
+	private boolean instantPayPathEnabled = envBoolean("BENCHMARK_ALLOW_INSTANT_PAY", true); // allows ?instantly
+	private boolean apiV1Enabled = envBoolean("LEGACY_ENABLE_PHASE_1_API", true); // dont turn this on in REAl production (not going to happen anyway)
+	
 	// FAKE BANK REFUNDS (one at a time, retried with backoff, FAILED for a human after max attempts)
 	private int refundIssueIntervalMs = envInt("REFUND_ISSUE_INTERVAL_MS", 2_000);
 	private int refundMinDelayMs = envInt("REFUND_MIN_DELAY_MS", 1_000);
@@ -128,7 +125,7 @@ public class ApplicationConfig implements IAuthSettings, IBookingSettings, IMail
 	private int refundFailurePercent = envInt("REFUND_FAILURE_PERCENT", 5);
 	private int refundMaxAttempts = envInt("REFUND_MAX_ATTEMPTS", 5);
 	private int refundFirstRetrySeconds = envInt("REFUND_FIRST_RETRY_SECONDS", 30); // x4 every attempt
-
+	
 	public void validateMailConfig() {
 		if (!this.smtpEnabled) {
 			return;

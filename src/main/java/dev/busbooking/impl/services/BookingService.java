@@ -63,7 +63,7 @@ public class BookingService implements IBookingService {
 		return new PaymentHold(booking, paymentToken);
 	}
 	
-	@Override
+	@Deprecated(since = "Phase 2") @Override
 	public Booking bookLegacy(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats) {
 		// basically, its phase 1, the fucking thing is born as CONFIRMED, no payment needed
 		// unrealistic? ABSOLUTELY, fast to compared to phase 1? definitely
@@ -153,11 +153,11 @@ public class BookingService implements IBookingService {
 				now, Snowflake.get().nextId()
 			);
 		} else {
-			throw ServiceException.conflict("Booking is already " + booking.status());
+			throw ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "Booking is already " + booking.status());
 		}
 		if (!released) {
 			// paid, expired or cancelled by someone else between our read and the flip
-			throw ServiceException.conflict("Booking changed meanwhile, it is now " + this.requireBooking(bookingId).status());
+			throw ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "Booking changed meanwhile, it is now " + this.requireBooking(bookingId).status());
 		}
 		return this.requireBooking(bookingId);
 	}
@@ -197,7 +197,7 @@ public class BookingService implements IBookingService {
 		long now = System.currentTimeMillis();
 		Trip trip = this.requireTrip(tripId);
 		if (trip.status() != TripStatus.SCHEDULED) {
-			throw ServiceException.conflict("Trip is " + trip.status() + ", not open for booking");
+			throw ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "Trip is " + trip.status() + ", not open for booking");
 		}
 		requireBeforeCutoff(trip, now);
 		
@@ -234,13 +234,13 @@ public class BookingService implements IBookingService {
 			if (trip.seatsType() == SeatsType.ASSIGNED_SEATING) {
 				throw ServiceException.conflict("Some of these seats are already taken");
 			}
-			throw ServiceException.conflict("Not enough seats left");
+			throw ServiceException.failed(ServiceFailure.INSUFFICIENT_SEATS, "Not enough seats left");
 		}
 		return booking;
 	}
 	
 	// names -> bits of the trip's seat map. trimmed, case insensitive, every name must exist, no repeats
-	// the names are whatever the operator called them ("TH-36"), so no pattern checks, only the map
+	// the names are whatever the operator called them ("TH-36", "ND-18"), so no pattern checks, only the map
 	private SeatSet toSeatSet(Trip trip, List<String> seats) {
 		if (seats == null || seats.isEmpty()) {
 			throw ServiceException.invalid("seats is required for this trip");
@@ -279,7 +279,7 @@ public class BookingService implements IBookingService {
 	
 	private static void requireAccess(long userId, boolean admin, Booking booking) {
 		if (!admin && booking.userId() != userId) {
-			throw new ServiceException(ServiceFailure.FORBIDDEN, "You do not have access to this booking");
+			throw ServiceException.failed(ServiceFailure.FORBIDDEN, "You do not have access to this booking");
 		}
 	}
 	

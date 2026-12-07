@@ -141,7 +141,7 @@ public class Main {
 				new AuthenticationMiddleware(authService),
 				new AuthController(authService, userService),
 				new TripController(tripService),
-				new BookingController(bookingService, mapper),
+				new BookingController(config, bookingService, mapper),
 				new AdminResourceController(locationService, operatorService, routeService, vehicleService, mapper)
 			);
 			Javalin application = api.start(config.getServerHost(), config.getServerPort());

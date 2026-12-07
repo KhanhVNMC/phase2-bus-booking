@@ -1,5 +1,6 @@
 package dev.busbooking.impl.services;
 
+import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.List;
 
 import dev.busbooking.domain.entities.Location;
@@ -58,7 +59,7 @@ public class LocationService implements ILocationService {
 	
 	private void requireUnique(Location location) {
 		if (locationRepo.existsByIdentity(location.name(), location.province(), location.address(), location.id())) {
-			throw ServiceException.conflict("A location with the same name, province and address already exists");
+			throw ServiceException.failed(ServiceFailure.LOCATION_ALREADY_EXISTS, "A location with the same name, province and address already exists");
 		}
 	}
 }

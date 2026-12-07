@@ -48,19 +48,19 @@ public class AdminResourceController {
     }
 
     public void registerRoutes(JavalinDefaultRoutingApi router) {
-        router.get("/api/locations", this::listLocations);
-        router.get("/api/admin/locations", this::adminListLocations);
-        router.post("/api/admin/locations", this::createLocation);
-        router.put("/api/admin/locations/{locationId}", this::updateLocation);
-        router.get("/api/admin/vehicles", this::listVehicles);
-        router.post("/api/admin/vehicles", this::createVehicle);
-        router.put("/api/admin/vehicles/{vehicleId}", this::updateVehicle);
-        router.get("/api/admin/operators", this::listOperators);
-        router.post("/api/admin/operators", this::createOperator);
-        router.put("/api/admin/operators/{operatorId}", this::updateOperator);
-        router.get("/api/admin/routes", this::listRoutes);
-        router.post("/api/admin/routes", this::createRoute);
-        router.put("/api/admin/routes/{routeId}", this::updateRoute);
+        router.get("/api/locations", this::listLocations, Access.PUBLIC);
+        router.get("/api/admin/locations", this::adminListLocations, Access.ADMIN);
+        router.post("/api/admin/locations", this::createLocation, Access.ADMIN);
+        router.put("/api/admin/locations/{locationId}", this::updateLocation, Access.ADMIN);
+        router.get("/api/admin/vehicles", this::listVehicles, Access.ADMIN);
+        router.post("/api/admin/vehicles", this::createVehicle, Access.ADMIN);
+        router.put("/api/admin/vehicles/{vehicleId}", this::updateVehicle, Access.ADMIN);
+        router.get("/api/admin/operators", this::listOperators, Access.ADMIN);
+        router.post("/api/admin/operators", this::createOperator, Access.ADMIN);
+        router.put("/api/admin/operators/{operatorId}", this::updateOperator, Access.ADMIN);
+        router.get("/api/admin/routes", this::listRoutes, Access.ADMIN);
+        router.post("/api/admin/routes", this::createRoute, Access.ADMIN);
+        router.put("/api/admin/routes/{routeId}", this::updateRoute, Access.ADMIN);
     }
 
     // PUBLIC. The search box on the booking page
@@ -69,12 +69,10 @@ public class AdminResourceController {
     }
 
     public void adminListLocations(Context ctx) {
-        APIUtils.admin(ctx);
         ctx.json(locations(locationService.search(ctx.queryParam("q"))));
     }
 
     public void createLocation(Context ctx) {
-        APIUtils.admin(ctx);
         LocationRequest request = APIUtils.body(ctx, LocationRequest.class);
         ctx.status(HttpStatus.CREATED);
         ctx.json(ResponseMapper.location(locationService.create(
@@ -83,7 +81,6 @@ public class AdminResourceController {
     }
 
     public void updateLocation(Context ctx) {
-        APIUtils.admin(ctx);
         long locationId = APIUtils.pathId(ctx, "locationId");
         LocationRequest request = APIUtils.body(ctx, LocationRequest.class);
         ctx.json(ResponseMapper.location(locationService.update(
@@ -100,7 +97,6 @@ public class AdminResourceController {
     }
 
     public void listVehicles(Context ctx) {
-        APIUtils.admin(ctx);
         Long operatorId = APIUtils.queryId(ctx, "operatorId");
         VehicleStatus status = APIUtils.queryEnum(ctx, "status", VehicleStatus.class);
         List<VehicleResponse> responses = new ArrayList<>();
@@ -111,7 +107,6 @@ public class AdminResourceController {
     }
 
     public void createVehicle(Context ctx) {
-        APIUtils.admin(ctx);
         CreateVehicleRequest request = APIUtils.body(ctx, CreateVehicleRequest.class);
         Vehicle vehicle = vehicleService.create(
             APIUtils.parseId(request.operatorId(), "operatorId"),
@@ -124,7 +119,6 @@ public class AdminResourceController {
 
     /* Cap nhat phuong tien */
     public void updateVehicle(Context ctx) {
-        APIUtils.admin(ctx);
         long vehicleId = APIUtils.pathId(ctx, "vehicleId");
         VehicleRequest request = APIUtils.body(ctx, VehicleRequest.class);
         Vehicle vehicle = vehicleService.update(
@@ -139,7 +133,6 @@ public class AdminResourceController {
 
     // Hien thi cac nha xe voi trang thai hoat dong request yeu cau
     public void listOperators(Context ctx) {
-        APIUtils.admin(ctx);
         ActiveStatus status = APIUtils.queryEnum(ctx, "status", ActiveStatus.class);
         List<OperatorResponse> responses = new ArrayList<>();
         // Tim tat ca cac nha xe yeu cau roi tra ve
@@ -151,7 +144,6 @@ public class AdminResourceController {
 
     // Tao nha xe (chi admin moi dc lam)
     public void createOperator(Context ctx) {
-        APIUtils.admin(ctx);
         CreateOperatorRequest request = APIUtils.body(ctx, CreateOperatorRequest.class);
         ctx.status(HttpStatus.CREATED);
         ctx.json(ResponseMapper.operator(operatorService.create(
@@ -162,7 +154,6 @@ public class AdminResourceController {
 
     // cap nhat thong tin nha xe, chi admin, giong pha 1
     public void updateOperator(Context ctx) {
-        APIUtils.admin(ctx);
         long operatorId = APIUtils.pathId(ctx, "operatorId");
         OperatorRequest request = APIUtils.body(ctx, OperatorRequest.class);
         ctx.json(ResponseMapper.operator(operatorService.update(
@@ -172,7 +163,6 @@ public class AdminResourceController {
 
     // hien thi danh sach cac chang voi active status tu reqest
     public void listRoutes(Context ctx) {
-        APIUtils.admin(ctx);
         Long originId = APIUtils.queryId(ctx, "originId");
         Long destinationId = APIUtils.queryId(ctx, "destinationId");
         ActiveStatus status = APIUtils.queryEnum(ctx, "status", ActiveStatus.class);
@@ -185,7 +175,6 @@ public class AdminResourceController {
 
     // khoi tao chang (admin only)
     public void createRoute(Context ctx) {
-        APIUtils.admin(ctx);
         CreateRouteRequest request = APIUtils.body(ctx, CreateRouteRequest.class);
         Route route = routeService.create(
             APIUtils.parseId(request.originId(), "originId"),
@@ -198,7 +187,6 @@ public class AdminResourceController {
 
     // cap nhat chang (admin only)
     public void updateRoute(Context ctx) {
-        APIUtils.admin(ctx);
         long routeId = APIUtils.pathId(ctx, "routeId");
         RouteRequest request = APIUtils.body(ctx, RouteRequest.class);
         Route route = routeService.update(

@@ -1,5 +1,6 @@
 package dev.busbooking.impl.services;
 
+import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.List;
 
 import dev.busbooking.domain.consts.ActiveStatus;
@@ -62,7 +63,7 @@ public class RouteService implements IRouteService {
 		if (endpointsChanged) {
 			this.requireEndpoints(originId, destinationId);
 			if (routeRepo.hasAnyTrips(routeId)) {
-				throw ServiceException.conflict("Origin and destination are frozen once the route has trips");
+				throw ServiceException.failed(ServiceFailure.ROUTE_ENDPOINTS_LOCKED, "Origin and destination are frozen once the route has trips");
 			}
 		}
 		Route route = new Route(
@@ -76,7 +77,7 @@ public class RouteService implements IRouteService {
 		boolean retiring = current.status() == ActiveStatus.ACTIVE && status == ActiveStatus.INACTIVE;
 		// a route cannot be retired if people are still scheduled OR is still ON IT 
 		if (retiring && routeRepo.hasActiveTrips(routeId)) {
-			throw ServiceException.conflict("Route still has SCHEDULED or IN_PROGRESS trips");
+			throw ServiceException.failed(ServiceFailure.ROUTE_IN_USE, "Route still has SCHEDULED or IN_PROGRESS trips");
 		}
 		return routeRepo.update(route);
 	}
@@ -95,7 +96,7 @@ public class RouteService implements IRouteService {
 	
 	private void requireUnique(Route route) {
 		if (routeRepo.existsByEndpoints(route.originId(), route.destinationId(), route.id())) {
-			throw ServiceException.conflict("A route with this origin and destination already exists");
+			throw ServiceException.failed(ServiceFailure.ROUTE_ALREADY_EXISTS, "A route with this origin and destination already exists");
 		}
 	}
 }

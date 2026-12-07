@@ -27,15 +27,15 @@ public class AuthController {
     }
 
     public void registerRoutes(JavalinDefaultRoutingApi router) {
-        router.post("/api/auth/register", this::register);
-        router.post("/api/auth/login", this::login);
-        router.get("/api/auth/me", this::me);
-        router.get("/api/users/me", this::me);
-        router.put("/api/users/me", this::updateMe);
-        router.put("/api/admin/users/{userId}/role", this::changeRole);
+        router.post("/api/auth/register", this::register, Access.PUBLIC);
+        router.post("/api/auth/login", this::login, Access.PUBLIC);
+        router.get("/api/auth/me", this::me, Access.LOGGED_IN);
+        router.get("/api/users/me", this::me, Access.LOGGED_IN);
+        router.put("/api/users/me", this::updateMe, Access.LOGGED_IN);
+        router.put("/api/admin/users/{userId}/role", this::changeRole, Access.SUPER_ADMIN);
         // Email
-        router.post("/api/auth/resend-verification", this::resendVerification);
-        router.post("/api/auth/verify-email", this::verifyEmail);
+        router.post("/api/auth/resend-verification", this::resendVerification, Access.PUBLIC);
+        router.post("/api/auth/verify-email", this::verifyEmail, Access.PUBLIC);
     }
 
     public void register(Context ctx) {
@@ -68,7 +68,7 @@ public class AuthController {
 
     /* cai token chi de dua qua buoc dau, buoc sau van check db binh thuong */
     public void changeRole(Context ctx) {
-        Principal principal = APIUtils.admin(ctx);
+        Principal principal = APIUtils.principal(ctx);
         long targetUserId = APIUtils.pathId(ctx, "userId");
         ChangeRoleRequest request = APIUtils.body(ctx, ChangeRoleRequest.class);
         ctx.json(ResponseMapper.user(userService.changeRole(principal.userId(), targetUserId, request.role())));

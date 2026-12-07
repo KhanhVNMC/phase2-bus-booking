@@ -63,7 +63,7 @@ public class AuthService implements IAuthService {
         requirePassword(password);
         // The unique email column is the real guard, this check is for the friendly error code.code
         if (userRepo.getByEmail(normalizedEmail).isPresent()) {
-            throw ServiceException.conflict("An account with this email already exists");
+            throw ServiceException.failed(ServiceFailure.EMAIL_ALREADY_EXISTS, "An account with this email already exists");
         }
         long now = System.currentTimeMillis();
         User user = new User(
@@ -88,22 +88,22 @@ public class AuthService implements IAuthService {
         String normalizedEmail = Sputnik.requireEmail(email, "email");
         String trimmedCode = Sputnik.trimToNull(code);
         if (trimmedCode == null || !trimmedCode.matches("[0-9]{6}")) {
-            throw ServiceException.invalid(BAD_CODE);
+            throw ServiceException.failed(ServiceFailure.INVALID_VERIFICATION_CODE, BAD_CODE);
         }
         var pending = pendingVerifications.get(normalizedEmail);
         if (pending.isEmpty()) {
-            throw ServiceException.invalid(BAD_CODE);
+            throw ServiceException.failed(ServiceFailure.INVALID_VERIFICATION_CODE, BAD_CODE);
         }
 		// count the attempt BEFORE comparing: INCR is atomic, so it wont race the shit out of it
 		long attempt = pendingVerifications.recordFailedAttempt(normalizedEmail, codeTtlMs); // ++attempt;
 		if (attempt > maxCodeAttempts) {
 			pendingVerifications.delete(normalizedEmail);
-			throw new ServiceException(ServiceFailure.TOO_MANY_REQUESTS, "Too many wrong codes, request a new one");
+			throw ServiceException.failed(ServiceFailure.RATE_LIMITED, "Too many wrong codes, request a new one");
 		}
 		byte expectedDigest[] = pending.get().codeDigest().getBytes(StandardCharsets.US_ASCII);
 		byte actualDigest[] = verificationCodes.digest(normalizedEmail, trimmedCode).getBytes(StandardCharsets.US_ASCII);
 		if (!MessageDigest.isEqual(expectedDigest, actualDigest)) {
-			throw ServiceException.invalid(BAD_CODE);
+			throw ServiceException.failed(ServiceFailure.INVALID_VERIFICATION_CODE, BAD_CODE);
 		}
 		userRepo.markEmailVerified(pending.get().userId(), System.currentTimeMillis());
 		pendingVerifications.delete(normalizedEmail);
@@ -113,7 +113,7 @@ public class AuthService implements IAuthService {
     public void resendVerification(String email) {
         String normalizedEmail = Sputnik.requireEmail(email, "email");
         if (!pendingVerifications.tryStartResendCooldown(normalizedEmail, resendCooldownMs)) {
-            throw new ServiceException(ServiceFailure.TOO_MANY_REQUESTS, "Wait a minute before asking for another code");
+            throw ServiceException.failed(ServiceFailure.RATE_LIMITED, "Wait a minute before asking for another code");
         }
         var user = userRepo.getByEmail(normalizedEmail);
         if (user.isEmpty() || user.get().emailVerified() || user.get().status() != ActiveStatus.ACTIVE) {
@@ -126,21 +126,21 @@ public class AuthService implements IAuthService {
     public LoginResult login(String email, String password) {
         String normalizedEmail = Sputnik.trimToNull(email);
         if (normalizedEmail == null || password == null) {
-            throw new ServiceException(ServiceFailure.UNAUTHENTICATED, BAD_CREDENTIALS);
+            throw ServiceException.failed(ServiceFailure.UNAUTHORIZED, BAD_CREDENTIALS);
         }
         var user = userRepo.getByEmail(Sputnik.toLower(normalizedEmail));
         String storedHash = user.isPresent() ? user.get().passwordHash() : dummyPasswordHash;
         boolean passwordMatches = passwordHasher.matches(password, storedHash);
         if (user.isEmpty() || !passwordMatches) {
-            throw new ServiceException(ServiceFailure.UNAUTHENTICATED, BAD_CREDENTIALS);
+            throw ServiceException.failed(ServiceFailure.UNAUTHORIZED, BAD_CREDENTIALS);
         }
         User found = user.get();
-        if (found.status() != ActiveStatus.ACTIVE) {
-            throw new ServiceException(ServiceFailure.FORBIDDEN, "This account is disabled");
-        }
-        if (!found.emailVerified()) {
-            throw new ServiceException(ServiceFailure.FORBIDDEN, "Verify your email before logging in");
-        }
+		// phase 1 parity: disabled or unverified looks exactly like a wrong password
+		// even though phase 1 code is pretty much ALL vibecoded, i have to admit, pretty 
+		// pretty clever ngl
+		if (found.status() != ActiveStatus.ACTIVE || !found.emailVerified()) {
+			throw ServiceException.failed(ServiceFailure.UNAUTHORIZED, BAD_CREDENTIALS);
+		}
         String token = accessTokens.issue(found.id(), found.role());
         return new LoginResult(token, accessTokens.ttlSeconds(), found);
     }
@@ -149,7 +149,7 @@ public class AuthService implements IAuthService {
     public Principal authenticate(String bearerToken) {
         var claims = accessTokens.verify(Sputnik.trimToNull(bearerToken));
         if (claims.isEmpty()) {
-            throw new ServiceException(ServiceFailure.UNAUTHENTICATED, "Missing, invalid or expired token");
+			throw ServiceException.failed(ServiceFailure.UNAUTHORIZED, "Missing, invalid or expired token");
         }
         return new Principal(claims.get().userId(), claims.get().role());
     }

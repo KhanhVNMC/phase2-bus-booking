@@ -13,8 +13,12 @@ public class ServiceException extends RuntimeException {
 		this.failure = failure;
 	}
 	
+	public static ServiceException failed(ServiceFailure failure, String message) {
+		return new ServiceException(failure, message);
+	}
+	
 	public static ServiceException invalid(String message) {
-		return new ServiceException(ServiceFailure.INVALID_INPUT, message);
+		return new ServiceException(ServiceFailure.VALIDATION_ERROR, message);
 	}
 	
 	public static ServiceException notFound(String message) {
