@@ -2,8 +2,10 @@ package dev.busbooking.api;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import dev.busbooking.api.dto.outbound.BookingHistoryResponse;
 import dev.busbooking.api.dto.outbound.BookingResponse;
@@ -128,9 +130,18 @@ public class ResponseMapper {
 	
 	public List<BookingHistoryResponse> history(List<Booking> bookings) {
 		Map<Long, Trip> tripsById = new HashMap<>();
+		Set<Long> tripIds = new HashSet<>();
+		for (Booking booking : bookings) tripIds.add(booking.id());
+		// this fetches trips in batches (tbf it fetches trip VIEW, TripView encapsulates Trip anyway)
+		// all of the trips here will rehydrated in cache (maybe even served from cache)
+		// if some of those trips are hot, we killed two birds with one stone
+		for (TripPublicView tpv : this.tripService.getPublicMany(new ArrayList<>(tripIds))) {
+			tripsById.put(tpv.trip().id(), tpv.trip());
+		}
 		List<BookingHistoryResponse> responses = new ArrayList<>();
 		for (Booking booking : bookings) {
-			Trip trip = this.tripOf(booking, tripsById);
+			// if SOMEHOW we missed some, this takes care of it, fresh from the db
+			Trip trip = this.fetchIfAbsentTripOf(booking, tripsById);
 			responses.add(new BookingHistoryResponse(
 				Sputnik.i64ToString(booking.id()), booking.bookingCode(),
 				Sputnik.i64ToString(booking.tripId()),
@@ -147,7 +158,7 @@ public class ResponseMapper {
 	}
 	
 	private BookingResponse booking(Booking booking, String paymentUrl, Map<Long, Trip> tripsById) {
-		Trip trip = this.tripOf(booking, tripsById);
+		Trip trip = this.fetchIfAbsentTripOf(booking, tripsById);
 		return new BookingResponse(
 			Sputnik.i64ToString(booking.id()), booking.bookingCode(),
 			Sputnik.i64ToString(booking.tripId()),
@@ -165,7 +176,8 @@ public class ResponseMapper {
 	
 	// a page of history is mostly the same few trips, one lookup each per request
 	// boy i hope this doesnt blow perf th fuck up
-	private Trip tripOf(Booking booking, Map<Long, Trip> tripsById) {
+	// use this sparingly on huge read paths, find from the cache
+	private Trip fetchIfAbsentTripOf(Booking booking, Map<Long, Trip> tripsById) {
 		Trip trip = tripsById.get(booking.tripId());
 		if (trip == null) {
 			trip = this.tripService.get(booking.tripId());
