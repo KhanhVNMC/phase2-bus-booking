@@ -1,69 +1,43 @@
 services:
   postgres:
     image: postgres:16
-    container_name: busbooking-db
-    restart: unless-stopped
-
     environment:
-      POSTGRES_DB: busbooking_dev_fresh
+      POSTGRES_DB: busbooking
       POSTGRES_USER: busbooking_user
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD_required}
-
-    ports:
-      - "5435:5432"
-
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     volumes:
-      - busbooking_data:/var/lib/postgresql/data
-
+      - phase2_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U busbooking_user -d busbooking_dev_fresh"]
+      test: ["CMD", "pg_isready", "-U", "busbooking_user", "-d", "busbooking"]
       interval: 5s
-      timeout: 5s
-      retries: 10
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-
-    container_name: busbooking-backend
-    restart: unless-stopped
-
+    build: .
     ports:
-      - "8086:8085"
-
+      - "127.0.0.1:8086:8080"
     environment:
-      SPRING_PROFILES_ACTIVE: dev
-
-      DB_URL: jdbc:postgresql://postgres:5432/busbooking_dev_fresh
-      DB_USERNAME: busbooking_user
-      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD_required}
-
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET_required}
-      EMAIL_OTP_SECRET: ${EMAIL_OTP_SECRET:?EMAIL_OTP_SECRET_required}
-
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
-      SMTP_AUTH: "false"
-      SMTP_STARTTLS: "false"
-      SMTP_FROM: no-reply@busbooking.local
-
-      BOOTSTRAP_SUPER_ADMIN_ENABLED: "false"
-
-      JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Ho_Chi_Minh"
-
+      DATABASE_URL: jdbc:postgresql://postgres:5432
+      DATABASE_NAME: busbooking
+      DATABASE_USERNAME: busbooking_user
+      DATABASE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      REDIS_HOST: redis
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      EMAIL_OTP_SECRET: ${EMAIL_OTP_SECRET:?Set EMAIL_OTP_SECRET}
     depends_on:
       postgres:
         condition: service_healthy
-      mailpit:
-        condition: service_started
-
-  mailpit:
-    image: axllent/mailpit:latest
-    container_name: busbooking-docker-mailpit
-
-    ports:
-      - "8026:8025"
+      redis:
+        condition: service_healthy
 
 volumes:
-  busbooking_data:
+  phase2_data:
