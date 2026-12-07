@@ -1,19 +1,146 @@
-[2026-12-06 17:53:54,252] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
-[2026-12-06 17:53:54,253] 8fd3b7be4934/INFO/locust.main: Run time limit set to 30 seconds
-[2026-12-06 17:53:54,254] 8fd3b7be4934/INFO/locust.runners: Ramping to 20 users at a rate of 20.00 per second
-[2026-12-06 17:53:54,258] 8fd3b7be4934/INFO/locust.runners: All users spawned: {"P2OS": 20} (20 total users)
-[2026-12-06 17:54:23,665] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
-[2026-12-06 17:54:23,666] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 18:48:06,692] 85acdd0eaa1b/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 18:48:06,693] 85acdd0eaa1b/INFO/locust.main: Run time limit set to 30 seconds
+[2026-12-06 18:48:06,694] 85acdd0eaa1b/INFO/locust.runners: Ramping to 20 users at a rate of 20.00 per second
+[2026-12-06 18:48:06,697] 85acdd0eaa1b/INFO/locust.runners: All users spawned: {"P2OS": 20} (20 total users)
+[2026-12-06 18:48:34,356] 85acdd0eaa1b/ERROR/locust.runners: While stopping users, we encountered a user that didn't have proper args <Greenlet "Greenlet-5" at 0x7d5fb5477600: _run>
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb41267a0: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb56128b0>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126840: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5258c50>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb41268e0: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5265550>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126980: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5612190>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126a20: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb527c370>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126ac0: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5470d50>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126b60: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5278550>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126c00: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5480c00>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126ca0: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb547d6a0>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126d40: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5432c10>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126de0: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb55a3d90>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126e80: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb54805a0>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126f20: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb526a830>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4126fc0: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb526d130>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4127060: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb526a4c0>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4127100: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5435d90>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb41271a0: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb526cb90>>(force=False)> failed with Exception
+
+Traceback (most recent call last):
+  File "src/gevent/greenlet.py", line 900, in gevent._gevent_cgreenlet.Greenlet.run
+  File "/usr/local/lib/python3.13/dist-packages/locust/user/users.py", line 209, in stop
+    raise Exception(f"Tried to stop User in an unexpected state: {self._state}. This should never happen.")
+Exception: Tried to stop User in an unexpected state: stopping. This should never happen.
+2026-12-06T18:48:34Z <Greenlet at 0x7d5fb4127240: <bound method User.stop of <locust_p2_os.P2OS object at 0x7d5fb5265a90>>(force=False)> failed with Exception
+
+[2026-12-06 18:48:36,121] 85acdd0eaa1b/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 18:48:36,122] 85acdd0eaa1b/INFO/locust.main: Shutting down (exit code 0)
 Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
 --------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
-POST     POST /api/bookings?legacy=1                                                    40000     0(0.00%) |     13       5      87     13 | 1362.59        0.00
+POST     POST /api/bookings?legacy=1                                                    40000     0(0.00%) |     12       5      83     12 | 1445.39        0.00
 --------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
-         Aggregated                                                                     40000     0(0.00%) |     13       5      87     13 | 1362.59        0.00
+         Aggregated                                                                     40000     0(0.00%) |     12       5      83     12 | 1445.39        0.00
 
 Response time percentiles (approximated)
 Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
 --------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
-POST     POST /api/bookings?legacy=1                                                            13     14     15     15     17     19     22     24     72     85     87  40000
+POST     POST /api/bookings?legacy=1                                                            12     13     14     15     16     18     20     22     71     80     83  40000
 --------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
-         Aggregated                                                                             13     14     15     15     17     19     22     24     72     85     87  40000
+         Aggregated                                                                             12     13     14     15     16     18     20     22     71     80     83  40000
 

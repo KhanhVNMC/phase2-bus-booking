@@ -1,21 +1,21 @@
-[2026-12-06 17:52:16,524] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
-[2026-12-06 17:52:16,524] 8fd3b7be4934/INFO/locust.main: Run time limit set to 30 seconds
-[2026-12-06 17:52:16,525] 8fd3b7be4934/INFO/locust.runners: Ramping to 10 users at a rate of 10.00 per second
-[2026-12-06 17:52:16,526] 8fd3b7be4934/INFO/locust.runners: All users spawned: {"P2HC": 10} (10 total users)
-[2026-12-06 17:52:45,993] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
-[2026-12-06 17:52:46,048] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 18:46:29,329] 85acdd0eaa1b/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 18:46:29,329] 85acdd0eaa1b/INFO/locust.main: Run time limit set to 30 seconds
+[2026-12-06 18:46:29,330] 85acdd0eaa1b/INFO/locust.runners: Ramping to 10 users at a rate of 10.00 per second
+[2026-12-06 18:46:29,331] 85acdd0eaa1b/INFO/locust.runners: All users spawned: {"P2HC": 10} (10 total users)
+[2026-12-06 18:46:58,782] 85acdd0eaa1b/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 18:46:58,833] 85acdd0eaa1b/INFO/locust.main: Shutting down (exit code 0)
 Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
 --------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
-DELETE   DELETE /api/bookings/{id}                                                       9080     0(0.00%) |     17       6      86     15 |  307.57        0.00
-POST     POST /api/bookings                                                              9080     0(0.00%) |     14       5      63     13 |  307.57        0.00
+DELETE   DELETE /api/bookings/{id}                                                       9652     0(0.00%) |     16       5      79     14 |  327.16        0.00
+POST     POST /api/bookings                                                              9652     0(0.00%) |     13       4      69     12 |  327.16        0.00
 --------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
-         Aggregated                                                                     18160     0(0.00%) |     15       5      86     14 |  615.14        0.00
+         Aggregated                                                                     19304     0(0.00%) |     14       4      79     13 |  654.32        0.00
 
 Response time percentiles (approximated)
 Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
 --------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
-DELETE   DELETE /api/bookings/{id}                                                              15     19     21     23     28     32     40     47     66     87     87   9080
-POST     POST /api/bookings                                                                     13     16     18     19     23     28     34     39     52     63     63   9080
+DELETE   DELETE /api/bookings/{id}                                                              14     17     19     21     26     31     40     45     62     80     80   9652
+POST     POST /api/bookings                                                                     12     15     16     18     22     27     34     38     51     70     70   9652
 --------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
-         Aggregated                                                                             14     17     19     21     26     30     37     43     61     81     87  18160
+         Aggregated                                                                             13     16     18     20     24     29     37     42     58     76     80  19304
 

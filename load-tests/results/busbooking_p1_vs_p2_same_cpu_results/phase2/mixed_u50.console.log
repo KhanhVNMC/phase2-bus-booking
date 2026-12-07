@@ -1,27 +1,27 @@
-[2026-12-06 17:54:59,207] 8fd3b7be4934/INFO/locust.main: Starting Locust 2.38.1
-[2026-12-06 17:54:59,208] 8fd3b7be4934/INFO/locust.main: Run time limit set to 45 seconds
-[2026-12-06 17:54:59,209] 8fd3b7be4934/INFO/locust.runners: Ramping to 50 users at a rate of 25.00 per second
-[2026-12-06 17:55:00,217] 8fd3b7be4934/INFO/locust.runners: All users spawned: {"P2Mix": 50} (50 total users)
-[2026-12-06 17:55:43,675] 8fd3b7be4934/INFO/locust.main: --run-time limit reached, shutting down
-[2026-12-06 17:55:43,778] 8fd3b7be4934/INFO/locust.main: Shutting down (exit code 0)
+[2026-12-06 18:49:11,634] 85acdd0eaa1b/INFO/locust.main: Starting Locust 2.38.1
+[2026-12-06 18:49:11,635] 85acdd0eaa1b/INFO/locust.main: Run time limit set to 45 seconds
+[2026-12-06 18:49:11,636] 85acdd0eaa1b/INFO/locust.runners: Ramping to 50 users at a rate of 25.00 per second
+[2026-12-06 18:49:12,645] 85acdd0eaa1b/INFO/locust.runners: All users spawned: {"P2Mix": 50} (50 total users)
+[2026-12-06 18:49:56,105] 85acdd0eaa1b/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-06 18:49:56,211] 85acdd0eaa1b/INFO/locust.main: Shutting down (exit code 0)
 Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
 --------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
-DELETE   DELETE /api/bookings/{id}                                                       5010     0(0.00%) |     39      11     153     37 |  112.41        0.00
-GET      GET /api/trips/{id}                                                            30961     0(0.00%) |     24       1     181     22 |  694.68        0.00
-GET      GET /api/trips?filtered                                                        10136     0(0.00%) |     33       6     330     28 |  227.42        0.00
-GET      GET /api/users/me/bookings                                                      5212     0(0.00%) |     83       6     468     66 |  116.94        0.00
-POST     POST /api/bookings                                                              5010     0(0.00%) |     37      11     173     33 |  112.41        0.00
+DELETE   DELETE /api/bookings/{id}                                                       5488     0(0.00%) |     38       8     170     34 |  123.12        0.00
+GET      GET /api/trips/{id}                                                            32368     0(0.00%) |     21       1     223     20 |  726.15        0.00
+GET      GET /api/trips?filtered                                                        10796     0(0.00%) |     31       5     352     25 |  242.20        0.00
+GET      GET /api/users/me/bookings                                                      5422     0(0.00%) |     89       2     397     71 |  121.64        0.00
+POST     POST /api/bookings                                                              5488     0(0.00%) |     35      11     267     32 |  123.12        0.00
 --------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
-         Aggregated                                                                     56329     0(0.00%) |     33       1     468     27 | 1263.86        0.00
+         Aggregated                                                                     59562     0(0.00%) |     32       1     397     24 | 1336.22        0.00
 
 Response time percentiles (approximated)
 Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
 --------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
-DELETE   DELETE /api/bookings/{id}                                                              37     42     46     48     58     68     82     92    120    150    150   5010
-GET      GET /api/trips/{id}                                                                    22     26     29     31     37     43     54     66    110    170    180  30961
-GET      GET /api/trips?filtered                                                                28     33     37     40     54     74     97    110    220    310    330  10136
-GET      GET /api/users/me/bookings                                                             66     94    120    130    160    190    220    250    310    470    470   5212
-POST     POST /api/bookings                                                                     33     39     44     47     60     72     90    100    150    170    170   5010
+DELETE   DELETE /api/bookings/{id}                                                              34     39     44     47     56     68     85     98    130    170    170   5488
+GET      GET /api/trips/{id}                                                                    20     23     26     27     32     37     46     58     94    160    220  32368
+GET      GET /api/trips?filtered                                                                25     31     34     38     53     74     96    110    240    310    350  10796
+GET      GET /api/users/me/bookings                                                             71    100    130    140    180    210    240    270    340    400    400   5422
+POST     POST /api/bookings                                                                     32     37     41     44     56     68     87    100    180    270    270   5488
 --------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
-         Aggregated                                                                             27     32     37     41     56     82    130    160    250    330    470  56329
+         Aggregated                                                                             24     30     34     38     55     84    140    180    270    350    400  59562
 
