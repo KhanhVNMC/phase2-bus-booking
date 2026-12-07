@@ -190,22 +190,114 @@ Các cải tiến trên hướng đến chiến thuật giảm overhead, giảm 
 
 ## 6. Cài đặt và chạy local
 
-### Yêu cầu
+Hệ thống hỗ trợ hai phương thức khởi động: sử dụng Docker Compose hoặc chạy trực tiếp bằng Java và Maven. **Docker Compose là phương thức khuyến nghị** vì tự động thiết lập backend, PostgreSQL và Redis.
 
-- JDK 25 và Maven.
-- PostgreSQL đang chạy, có database dành riêng cho Phase 2 và quyền tạo schema/index/extension `unaccent` (hoặc chuẩn bị extension trước).
-- Redis đang chạy, kể cả khi tắt trip cache (Redis vẫn được dùng cho OTP và payment token).
+### 6.1. Chạy bằng Docker Compose (khuyến nghị)
+
+**Yêu cầu:**
+
+- Docker Desktop đã được cài đặt và Docker Engine đang hoạt động.
+- Git để tải mã nguồn dự án.
+
+Clone repository:
 
 ```bash
 git clone https://github.com/KhanhVNMC/phase2-bus-booking.git
 cd phase2-bus-booking
 ```
 
-Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước khi khởi động. Không sử dụng trực tiếp database Phase 1 vì schema và mô hình dữ liệu đã thay đổi.
+**Cấu hình môi trường**
 
-### Cấu hình môi trường
+Sao chép `.env.example` thành `.env` và cấu hình tối thiểu ba biến:
 
-Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng mật khẩu PostgreSQL trên máy của bạn.Hai secret key được tạo ngẫu nhiên và độc lập, mỗi khóa có độ dài 32 byte trước khi mã hóa Base64.
+- `DB_PASSWORD`: Mật khẩu PostgreSQL.
+- `JWT_SECRET`: Khóa bí mật JWT.
+- `EMAIL_OTP_SECRET`: Khóa bí mật dùng cho OTP.
+
+Hai secret key phải được tạo ngẫu nhiên và độc lập, mỗi khóa có độ dài ít nhất 32 byte trước khi mã hóa Base64.
+
+Có thể tạo khóa bằng PowerShell:
+
+```powershell
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+
+$rng.Dispose()
+```
+
+Sao chép hai kết quả vào các biến tương ứng trong `.env`. Không commit file `.env` chứa thông tin bí mật.
+
+**Build và khởi động**
+
+```bash
+docker compose up -d --build
+```
+
+Docker Compose sẽ khởi động ba service:
+
+| Service | Công nghệ | Chức năng |
+|---|---|---|
+| `backend` | Java 25, Javalin | Cung cấp REST API |
+| `postgres` | PostgreSQL 16 | Lưu trữ dữ liệu nghiệp vụ |
+| `redis` | Redis 7 | Lưu trữ dữ liệu tạm thời và hỗ trợ cache |
+
+Kiểm tra trạng thái:
+
+```bash
+docker compose ps
+```
+
+Kiểm tra API:
+
+```powershell
+Invoke-RestMethod http://localhost:8086/api/health
+```
+
+Phản hồi dự kiến:
+
+```json
+{"status":"UP"}
+```
+
+Có thể kiểm tra thêm các endpoint:
+
+- `http://localhost:8086/api/locations`
+- `http://localhost:8086/api/trips`
+
+Xem log:
+
+```bash
+docker compose logs --tail=100
+```
+
+Dừng hệ thống:
+
+```bash
+docker compose down
+```
+
+Dữ liệu PostgreSQL được lưu trong Docker volume `phase2_data` và được giữ lại khi chạy `docker compose down` thông thường. Không sử dụng tùy chọn `-v` nếu muốn giữ dữ liệu.
+
+### 6.2. Chạy trực tiếp bằng Java và Maven
+
+**Yêu cầu:**
+
+- JDK 25 và Maven.
+- PostgreSQL đã khởi động, có database riêng dành cho Phase 2.
+- Redis đang hoạt động.
+- PostgreSQL có quyền tạo schema, index và extension `unaccent`, hoặc extension đã được chuẩn bị trước.
+
+Tạo database mới, ví dụ `busbooking_phase2`. Không sử dụng trực tiếp database Phase 1 vì mô hình dữ liệu đã thay đổi.
+
+**Cấu hình môi trường**
+
+Ví dụ sử dụng PowerShell:
 
 ```powershell
 $env:DATABASE_URL = 'jdbc:postgresql://localhost:5432'
@@ -213,29 +305,40 @@ $env:DATABASE_NAME = 'busbooking_phase2'
 $env:DATABASE_USERNAME = 'postgres'
 $env:DATABASE_PASSWORD = 'YOUR_LOCAL_PASSWORD'
 $env:DATABASE_SCHEMA_MODE = 'update'
+
 $env:REDIS_HOST = 'localhost'
 $env:REDIS_PORT = '6379'
+
 $env:SERVER_HOST = '127.0.0.1'
 $env:SERVER_PORT = '8080'
 $env:INSTANCE_ID = '1'
 $env:TRIP_CACHE_ENABLED = 'true'
-
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$bytes = New-Object byte[] 32
-$rng.GetBytes($bytes)
-$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
-$rng.GetBytes($bytes)
-$env:EMAIL_OTP_SECRET = [Convert]::ToBase64String($bytes)
-$rng.Dispose()
 ```
 
-`DATABASE_URL` chỉ chứa JDBC URL đến máy chủ; ứng dụng tự nối thêm `DATABASE_NAME`. Nếu cần khởi tạo tài khoản quản trị, cấu hình thêm `BOOTSTRAP_SUPER_ADMIN_EMAIL`, `BOOTSTRAP_SUPER_ADMIN_PASSWORD`, `BOOTSTRAP_SUPER_ADMIN_FULL_NAME` và `BOOTSTRAP_SUPER_ADMIN_PHONE` theo môi trường local.
+Đồng thời cấu hình `JWT_SECRET` và `EMAIL_OTP_SECRET` bằng hai khóa được tạo độc lập như hướng dẫn ở mục 6.1.
+
+`DATABASE_URL` chỉ chứa JDBC URL đến máy chủ; ứng dụng tự nối thêm `DATABASE_NAME`.
+
+**Build và khởi động**
+
+```powershell
+mvn clean package
+java -jar target/busbooking-1.0-SNAPSHOT.jar
+```
+
+Kiểm tra:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/health
+```
+
+### 6.3. Các cấu hình bổ sung
 
 | Biến môi trường | Mặc định / ý nghĩa |
 |---|---|
 | `DATABASE_POOL_MAXIMUM_SIZE` | 16 kết nối |
 | `REDIS_POOL_MAXIMUM_TOTAL` | 16 kết nối |
-| `TRIP_CACHE_ENABLED` | `true`; đặt `false` để đối chứng không cache |
+| `TRIP_CACHE_ENABLED` | `true`; đặt `false` để thử nghiệm không có trip cache |
 | `TRIP_CACHE_TTL_SECONDS` | 60 giây |
 | `TRIP_CACHE_FLUSH_WINDOW_MS` | 500 ms |
 | `PAYMENT_HOLD_TTL_SECONDS` | 600 giây |
@@ -244,25 +347,20 @@ $rng.Dispose()
 | `VERIFICATION_RESEND_COOLDOWN_SECONDS` | 60 giây |
 | `JWT_TTL_SECONDS` | 3600 giây |
 
-Xem toàn bộ cấu hình trong [`ApplicationConfig.java`](src/main/java/dev/janitor/busbooking/bootstrap/ApplicationConfig.java).
+Xem thêm cấu hình trong `src/main/java/dev/janitor/busbooking/bootstrap/ApplicationConfig.java`.
 
-### Build và khởi động
+### 6.4. Tích hợp liên tục với GitHub Actions
 
-```powershell
-mvn clean package
-java -jar target/busbooking-1.0-SNAPSHOT.jar
-```
+Dự án sử dụng GitHub Actions để tự động kiểm tra khi có `push` hoặc `pull_request`.
 
-Kiểm tra server:
+Workflow `.github/workflows/ci.yml` thực hiện:
 
-```powershell
-Invoke-RestMethod http://localhost:8080/api/health
-```
+1. Checkout mã nguồn.
+2. Build backend bằng Docker, bao gồm giai đoạn Maven package.
+3. Khởi động backend, PostgreSQL và Redis bằng Docker Compose.
+4. Kiểm tra endpoint `/api/health` trả về trạng thái `UP`.
 
-Phản hồi dự kiến: `{"status":"UP"}`. Endpoint này kiểm tra HTTP server, không phải kiểm tra toàn diện tình trạng các dependency.
-
-> Hướng dẫn trên được suy ra từ `pom.xml`, `Main.java` và cấu hình thực tế; chưa được chạy xác nhận trong lần cập nhật tài liệu này. `compose.yaml` hiện còn cấu hình Phase 1 và tham chiếu Dockerfile không có tại commit khảo sát. Không dùng nó để khởi chạy toàn bộ Phase 2 nếu chưa cập nhật.
-
+Workflow đã chạy thành công trên nhánh `feat/docker-ci`. Đây là kiểm thử build và khởi động cơ bản, chưa thay thế kiểm thử nghiệp vụ hoặc kiểm thử hiệu năng.
 ## 7. Kiểm thử và đánh giá hiệu năng
 
 ## 8. Lịch sử dự án
