@@ -1,26 +1,28 @@
-# Hướng dẫn kiểm thử tải BusBooking trên Kaggle CPU
+# Phase 2 Kaggle CPU load test
 
-## Chuẩn bị
+The current application is a Java 25/Javalin executable, not the Spring Boot application expected by the legacy Phase 1 notebook. Use [the current Kaggle notebook](../notebook/busbooking-javalin-kaggle-cpu.ipynb). The old notebook and recorded results are historical references only.
 
-1. Trên Windows, build backend Spring Boot từ đúng commit cần đo:
-   ```powershell
-   .\mvnw.cmd -DskipTests clean package
-   ```
-   Chọn JAR chạy được trong `target/` (**không chọn `.jar.original`**); lưu Git commit, trạng thái source lúc build và hash JAR/fixture/script. Manifest cũ chỉ ghi hash JAR, chưa đủ xác minh commit source đã đo.
-2. Tạo **Private Kaggle Dataset** chứa JAR và một dataset chứa `busbooking_seed.sql` (chỉ dữ liệu giả lập).
-3. Tạo Kaggle Notebook; chọn **Accelerator: None (CPU)**, **Internet: On**, rồi đính kèm hai dataset.
-4. Import notebook tại `load-tests/notebook/busbooking-kaggle-cpu-test.ipynb` (đường dẫn từ gốc repository).
+## Build and upload
 
-## Thứ tự chạy trong notebook
+From the repository root in PowerShell, install JDK 25 and Apache Maven. Check `java -version` reports Java 25 and `mvn -version` uses that JDK, then build:
 
-1. **Phần 1–5:** Cài Locust/Java/PostgreSQL, chọn JAR, khởi động backend; kiểm tra `GET /api/trips` trả HTTP 200. Kiểm tra phiên bản psutil thực sự được nạp: output cũ ghi `5.9.5` dù cell cài yêu cầu `>=6,<9`; nguyên nhân chưa xác minh, không mặc định chạy lại sẽ dùng cùng phiên bản.
-2. **Phần 6:** Nạp seed SQL vào **database Kaggle riêng**; chỉnh `SEED_SQL_PATH` theo đường dẫn thực tế được tìm thấy dưới `/kaggle/input/`. **Chỉ import một lần** vào database mới.
-3. **Phần 7–8:** Tạo Locust GET rồi đo **1, 5, 10, 20 users × 60 giây/mức**.
-4. **Phần 9:** Lưu thống kê GET và manifest môi trường. Kết quả cũ dùng snapshot CSV khác console cuối lượt ở cả GET/POST; nguyên nhân và mốc chuẩn chưa xác minh. Khi đo lại cần thống nhất mốc thống kê, lưu phiên bản psutil và mẫu CPU/RSS gốc; RAM RSS/1024² là MiB, CPU lấy trực tiếp `Process.cpu_percent()` chưa chia số CPU logic.
-5. **Phần 10:** Đăng ký USER test, xác minh OTP bằng Mailpit, tạo **fixture Booking mới**. Dùng **kịch bản POST cuối** (`booking_clean_locust.py` hoặc `scripts/post_booking_locust.py`), với 1.000 Trip × 4 ghế; chạy **20 users × 60 giây**. **Bỏ qua lượt POST thử 200 Trip/800 ghế nếu chỉ muốn đo baseline chính thức**, vì lượt đó sẽ tạo HTTP 409 khi hết ghế.
-6. **Phần 10.5:** Kiểm tra tính nhất quán số ghế (`Trips with incorrect seat balance: 0`).
-7. **Phần biểu đồ và xuất báo cáo (nếu có trong notebook đã cập nhật):** Tạo PNG, CSV, ZIP cuối và tải từ Kaggle **Output**.
+```powershell
+mvn -DskipTests clean package
+```
 
-> **Không bấm Run All tùy tiện:** các cell seed Trip và POST Booking **thay đổi dữ liệu**. Nếu đã chạy một lượt, tạo fixture mới/khôi phục database thử nghiệm sạch trước khi đo lại. Không bao giờ trỏ Kaggle notebook vào PostgreSQL development hoặc production.
+This repository currently has no `mvnw.cmd`. Upload `target\busbooking-1.0-SNAPSHOT.jar` as a **Private Kaggle Dataset**; it is the Maven Shade executable JAR. Do not upload `original-busbooking-1.0-SNAPSHOT.jar`, `.env` files, secrets, database backups, or real user data.
 
-**Không đưa mật khẩu, JWT, OTP, `.env`, file dữ liệu người dùng thật hoặc JAR chứa cấu hình nhạy cảm lên GitHub công khai.**
+## Run
+
+1. Choose **Accelerator: None (CPU)** and leave **Internet off**. Attach the application JAR and version 2 of the [private offline runtime](https://www.kaggle.com/datasets/lordhaden/busbooking-phase-2-offline-runtime/versions/2). Its `busbooking-runtime.bundle` supplies Python 3.13 Linux wheels, a Java 25 runtime, PostgreSQL 15.10 and Redis 8.4. The Phase 2 trip cache uses Redis 8.4 conditional `SET` and `DELEX` operations.
+2. Import `busbooking-javalin-kaggle-cpu.ipynb` and run all cells in a fresh Kaggle session. Start a fresh session for each benchmark so a previous backend cannot answer the health check.
+3. The notebook installs/starts Java 25, PostgreSQL, and Redis locally in Kaggle; creates an isolated database; and inserts 1,000 synthetic trips using the current schema.
+4. It verifies `/api/health`, `/api/trips`, and a trip detail endpoint, then runs the GET workload at 1, 5, 10, and 20 users for 60 seconds each.
+5. Two verified users check assigned seat A1 on trip 1000. The first holds it, the second receives HTTP 409, and cancellation makes the seat available to the second user. The notebook checks the public trip detail after each change, allowing up to five seconds for the cache to reflect it.
+6. The timed booking test uses 20 verified users for 60 seconds on the 999 open-seating trips. Each user creates a hold and cancels it. Locust reports POST and DELETE separately. The notebook checks PostgreSQL for leftover holds and reservations in both seating modes.
+7. When `RUN_LEGACY_POST_BENCHMARK = True` (default), the notebook also inserts 1,000 fresh open-seating trips (`1001..2000`, 4 seats each) and runs a Phase 1-comparable `POST /api/bookings?legacy=1` workload (20 users, 60 seconds, at most 4 one-seat bookings per trip) followed by a PostgreSQL seat-balance consistency check. You can also toggle `TRIP_CACHE_ENABLED = False` in the backend startup cell to benchmark without Redis trip caching.
+8. Download `busbooking_javalin_kaggle_results.zip` from Kaggle Output. Use `baseline_summary.csv` for read throughput and p95 latency at each user count, `booking_summary.csv` / `booking_manifest.json` for hold and cancellation metrics, `legacy_booking_summary.csv` / `legacy_booking_manifest.json` for the `?legacy=1` confirmation comparison, and the generated PNG charts (`get_throughput.png`, `get_p95_latency.png`, `cpu_comparison.png`, `ram_comparison.png`) for reporting. The assigned-seat check runs outside the timed booking workload.
+
+The native booking workload measures hold creation and cancellation, not payment settlement (the current app has no public payment-settlement endpoint). Use the `?legacy=1` workload when comparing direct `CONFIRMED` booking throughput against Phase 1.
+
+Do not point the notebook at a database outside the Kaggle session. Results are comparable only when the JAR, fixture size, runtime versions, Kaggle CPU class, workload, and measurement duration are recorded and held consistent.

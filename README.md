@@ -362,6 +362,9 @@ Workflow `.github/workflows/ci.yml` thực hiện:
 
 Workflow đã chạy thành công trên nhánh `feat/docker-ci`. Đây là kiểm thử build và khởi động cơ bản, chưa thay thế kiểm thử nghiệp vụ hoặc kiểm thử hiệu năng.
 ## 7. Kiểm thử và đánh giá hiệu năng
+Kiểm thử tải Pha 2 (Java 25/Javalin): Chạy notebook Kaggle Pha 2 theo hướng dẫn để đo API tra cứu chuyến, tạo và hủy giữ chỗ, đồng thời kiểm tra hai người dùng đặt cùng một ghế.
+
+Load test Pha 1 (Kaggle CPU, Locust): tại 20 người dùng ảo, snapshot CSV ghi GET 2.834 request / 48,01 RPS, POST 2.789 / 47,21 RPS; console cuối lượt ghi tương ứng 2.864 / 48,05 RPS và 2.816 / 47,16 RPS. Cả hai nguồn ghi 0 lỗi; nguyên nhân chênh lệch và mốc thống kê chuẩn chưa xác minh. Đây là baseline thử nghiệm, không phải giới hạn hiệu năng của hệ thống. Xem kết quả kiểm thử tải.
 
 ## 8. Lịch sử dự án
 
