@@ -11,7 +11,9 @@ import dev.busbooking.bootstrap.ApplicationConfig;
 import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.bootstrap.RedisRuntime;
 import dev.busbooking.impl.repos.cached.TripCacheInvalidationQueue;
+import dev.busbooking.impl.externals.AsyncVerificationMailer;
 import dev.busbooking.impl.externals.ConsoleVerificationMailer;
+import dev.busbooking.impl.externals.SmtpVerificationMailer;
 import dev.busbooking.impl.repos.cached.CacheTicketingBookingRepository;
 import dev.busbooking.impl.repos.cached.CacheTicketingTripRepository;
 import dev.busbooking.impl.repos.cached.CachedTripPublicViewRepository;
@@ -37,6 +39,7 @@ import dev.busbooking.impl.services.RouteService;
 import dev.busbooking.impl.services.TripService;
 import dev.busbooking.impl.services.UserService;
 import dev.busbooking.impl.services.VehicleService;
+import dev.busbooking.domain.externals.IVerificationMailer;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
 import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
 import dev.busbooking.domain.repos.durable.ITripRepository;
@@ -64,12 +67,14 @@ public class Main {
 		if (config.getInstanceId() < 0 || config.getInstanceId() > Snowflake.MAX_INSTANCE_ID) {
 			throw new IllegalArgumentException("INSTANCE_ID is required, between 0 and " + Snowflake.MAX_INSTANCE_ID);
 		}
+		config.validateMailConfig();
 		System.out.println("[system] Javalin server bind port is: " + config.getServerPort());
 		
 		System.out.println("[system] Starting services...");
 		Snowflake.configureGlobal(new Snowflake(config.getInstanceId()));
 		HibernateRuntime hibernate = HibernateRuntime.configureGlobal(new HibernateRuntime());
 		RedisRuntime redis = null;
+		AsyncVerificationMailer asyncMailer = null;
 		try {
 			redis = new RedisRuntime(config);
 			RedisRuntime.configureGlobal(redis);
@@ -104,12 +109,21 @@ public class Main {
 			var bookingService = new BookingService(
 				config, bookingRepo, tripRepo, userRepo, refundRepo, new PaymentTokenRepository(redisClient)
 			);
+			IVerificationMailer mailer;
+			if (config.isSmtpEnabled()) {
+				asyncMailer = new AsyncVerificationMailer(new SmtpVerificationMailer(config), config);
+				mailer = asyncMailer;
+				System.out.println("[system] Verification mailer is SMTP (" + config.getSmtpHost() + ":" + config.getSmtpPort() + ")");
+			} else {
+				mailer = new ConsoleVerificationMailer();
+				System.out.println("[system] Verification mailer is CONSOLE");
+			}
 			var authService = new AuthService(
 				config,
 				userRepo,
 				new PendingVerificationRepository(redisClient),
 				new HmacVerificationCodes(config.getEmailOtpSecret()),
-				new ConsoleVerificationMailer(),
+				mailer,
 				new Pbkdf2PasswordHasher(config.getPasswordHashIterations()),
 				new HmacJwtTokens(config.getJwtSecret(), config.getJwtIssuer(), config.getJwtTtlSeconds())
 			);
@@ -132,13 +146,14 @@ public class Main {
 			);
 			Javalin application = api.start(config.getServerHost(), config.getServerPort());
 			try {
-				registerShutdownHook(application, cacheInvalidation, redis, hibernate);
+				registerShutdownHook(application, asyncMailer, cacheInvalidation, redis, hibernate);
 			} catch (RuntimeException e) {
 				application.stop();
 				throw e;
 			}
 			System.out.println("[system] Ready! Subsystem and services started in " + (System.currentTimeMillis() - time) + "ms");
 		} catch (Exception e) {
+			if (asyncMailer != null) { asyncMailer.close(); }
 			if (redis != null) { redis.close(); }
 			hibernate.close();
 			throw e;
@@ -146,10 +161,14 @@ public class Main {
 	}
 	
 	static void registerShutdownHook(
-		Javalin application, TripCacheInvalidationQueue cacheInvalidation, RedisRuntime redis, HibernateRuntime hibernate
+		Javalin application, AsyncVerificationMailer asyncMailer, TripCacheInvalidationQueue cacheInvalidation,
+		RedisRuntime redis, HibernateRuntime hibernate
 	) {
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
 			application.stop();
+			if (asyncMailer != null) {
+				asyncMailer.close();
+			}
 			// last flush
 			if (cacheInvalidation != null) {
 				cacheInvalidation.close();
