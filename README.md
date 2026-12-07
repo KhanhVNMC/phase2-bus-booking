@@ -1,4 +1,4 @@
-# Bus Booking System — Phase 2 (Janitor)
+# Bus Booking System — Phase 2 
 
 Hệ thống backend đặt vé xe khách trực tuyến, kế thừa các nghiệp vụ của Phase 1 và tái cấu trúc theo hướng tối ưu truy vấn, hỗ trợ xử lý đồng thời, bổ sung Redis và mở rộng vòng đời đặt vé.
 
@@ -263,14 +263,3 @@ Chưa đưa ra con số cải thiện hiệu năng Phase 2 vì chưa kiểm tra 
 - [Tài liệu Phase 1](https://github.com/KhanhVNMC/phase2-bus-booking/tree/fd6b5f30/docs) — chỉ dùng tham khảo nghiệp vụ và thiết kế cũ, không coi là hướng dẫn triển khai Phase 2.
 - [So sánh Phase 1 và Phase 2](https://github.com/KhanhVNMC/phase2-bus-booking/compare/fd6b5f30...445fabf6)
 - [Mã nguồn Phase 2](src/main/java/dev/janitor/busbooking/)
-
-## 10. Thành viên Phase 2
-
-- haidang
-- KHANH
-- buddiebear
-- trandat
-
----
-
-Không commit mật khẩu, JWT/OTP secret, payment token hoặc dữ liệu cá nhân. Tôn trọng thông báo bản quyền và điều kiện sử dụng trong các file mã nguồn được kế thừa.
