@@ -2,6 +2,7 @@ package dev.busbooking.bootstrap;
 
 import dev.busbooking.domain.settings.IAuthSettings;
 import dev.busbooking.domain.settings.IBookingSettings;
+import dev.busbooking.domain.settings.IMailSettings;
 import dev.busbooking.domain.settings.ITripCacheSettings;
 import dev.busbooking.domain.settings.ITripSettings;
 import lombok.Getter;
@@ -12,7 +13,7 @@ import lombok.Getter;
  * Do not use, copy or redistribute outside of this project without permission.
  */
 @Getter
-public class ApplicationConfig implements IAuthSettings, IBookingSettings, ITripSettings, ITripCacheSettings {
+public class ApplicationConfig implements IAuthSettings, IBookingSettings, IMailSettings, ITripSettings, ITripCacheSettings {
 	public static final String ENGINE_FRIENDLY_NAME = "Janitor";
 	public static final String ENGINE_VERSION = "1.0.0";
 
@@ -99,11 +100,18 @@ public class ApplicationConfig implements IAuthSettings, IBookingSettings, ITrip
 	private int verificationMaxAttempts = envInt("VERIFICATION_MAX_ATTEMPTS", 5);
 	private int verificationResendCooldownSeconds = envInt("VERIFICATION_RESEND_COOLDOWN_SECONDS", 60);
 	private int mailMaxRetries = envInt("MAIL_MAX_RETRIES", 3);
+	private int mailQueueCapacity = envInt("MAIL_QUEUE_CAPACITY", 1_024);
 
 	// SMTP
+	private boolean smtpEnabled = envBoolean("SMTP_ENABLED", false);
 	private String smtpHost = env("SMTP_HOST", "localhost");
 	private int smtpPort = envInt("SMTP_PORT", 1025); // mailpit
 	private String smtpFrom = env("SMTP_FROM", "no-reply@busbooking.local");
+	private String smtpUsername = env("SMTP_USERNAME", "");
+	private String smtpPassword = env("SMTP_PASSWORD", "");
+	private boolean smtpAuth = envBoolean("SMTP_AUTH", false);
+	private boolean smtpStarttls = envBoolean("SMTP_STARTTLS", false);
+	private int smtpTimeoutMs = envInt("SMTP_TIMEOUT_MS", 5_000);
 
 	// FAKE PAYMENT
 	private boolean paymentBenchmarkMode = envBoolean("PAYMENT_BENCHMARK_MODE", false); // always succeed, no delay
@@ -120,6 +128,33 @@ public class ApplicationConfig implements IAuthSettings, IBookingSettings, ITrip
 	private int refundFailurePercent = envInt("REFUND_FAILURE_PERCENT", 5);
 	private int refundMaxAttempts = envInt("REFUND_MAX_ATTEMPTS", 5);
 	private int refundFirstRetrySeconds = envInt("REFUND_FIRST_RETRY_SECONDS", 30); // x4 every attempt
+
+	public void validateMailConfig() {
+		if (!this.smtpEnabled) {
+			return;
+		}
+		if (this.smtpHost.isBlank()) {
+			throw new IllegalArgumentException("SMTP_HOST is required when SMTP_ENABLED is true");
+		}
+		if (this.smtpFrom.isBlank()) {
+			throw new IllegalArgumentException("SMTP_FROM is required when SMTP_ENABLED is true");
+		}
+		if (this.smtpPort < 1 || this.smtpPort > 65_535) {
+			throw new IllegalArgumentException("SMTP_PORT must be between 1 and 65535");
+		}
+		if (this.smtpTimeoutMs <= 0) {
+			throw new IllegalArgumentException("SMTP_TIMEOUT_MS must be positive");
+		}
+		if (this.mailMaxRetries < 0) {
+			throw new IllegalArgumentException("MAIL_MAX_RETRIES cannot be negative");
+		}
+		if (this.mailQueueCapacity <= 0) {
+			throw new IllegalArgumentException("MAIL_QUEUE_CAPACITY must be positive");
+		}
+		if (this.smtpAuth && (this.smtpUsername.isBlank() || this.smtpPassword.isBlank())) {
+			throw new IllegalArgumentException("SMTP_USERNAME and SMTP_PASSWORD are required when SMTP_AUTH is true");
+		}
+	}
 
 	private static String env(String name, String fallback) {
 		String value = verboseGetEnv(name);

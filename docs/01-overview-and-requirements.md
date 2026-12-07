@@ -1,262 +1,202 @@
 # 1. Tổng quan và yêu cầu hệ thống
 
-
 ## 1.1. Mục tiêu hệ thống
 
-**BusBooking** là hệ thống backend phục vụ tra cứu chuyến xe khách và đặt vé qua REST API. Hệ thống hướng tới các mục tiêu:
+**BusBooking** là hệ thống backend phục vụ tra cứu chuyến xe khách và đặt vé qua REST API. Hệ thống tập trung vào các mục tiêu sau:
 
-- Cho phép người dùng đăng ký tài khoản, xác minh email bằng OTP và đăng nhập bằng JWT.
-- Cung cấp dữ liệu địa điểm, tìm kiếm chuyến xe theo điểm đi, điểm đến và ngày khởi hành; xem thông tin chuyến, giá vé và số ghế còn trống.
-- Cho phép người dùng đặt vé, xem lịch sử/chi tiết đặt vé và hủy vé theo quy tắc nghiệp vụ.
-- Cho phép quản trị viên quản lý nhà xe, địa điểm, phương tiện, tuyến đường, chuyến xe và tra cứu booking.
-- Kiểm soát quyền truy cập theo vai trò, kiểm tra quyền sở hữu booking và duy trì tính nhất quán số ghế khi đặt/hủy vé.
-- Cung cấp API dạng HTTP/JSON, có đặc tả OpenAPI để phục vụ kiểm thử, tích hợp và bàn giao cho nhóm Pha 2.
-
-BusBooking Pha 1 tập trung vào **backend và nghiệp vụ cốt lõi**, chưa phải một nền tảng thương mại vận tải đầy đủ.
+- Cho phép người dùng đăng ký tài khoản, xác minh email bằng mã OTP 6 chữ số và đăng nhập bằng JWT.
+- Tra cứu địa điểm (hỗ trợ tìm tiếng Việt không dấu), tìm kiếm chuyến xe theo điểm đi, điểm đến, ngày khởi hành và xem chi tiết giá vé, tình trạng ghế.
+- Hỗ trợ hai kiểu bán ghế trên chuyến: bán theo số lượng (`OPEN_SEATING`) và chọn ghế cụ thể (`ASSIGNED_SEATING`), kết hợp cơ chế giữ chỗ chờ thanh toán (`PAYMENT_HOLDING`) và hạn chốt đặt/hủy vé.
+- Giữ tính nhất quán số ghế và vị trí ghế khi nhiều người đặt hoặc hủy cùng lúc, đồng thời tăng tốc truy vấn đọc chuyến công khai bằng cache trên Redis.
+- Cho phép quản trị viên quản lý nhà xe, địa điểm, phương tiện (kèm sơ đồ ghế), tuyến đường, chuyến xe và tra cứu booking.
+- Phân quyền theo vai trò (`USER`, `ADMIN`, `SUPER_ADMIN`) và kiểm tra quyền sở hữu trên từng booking.
 
 ## 1.2. Phạm vi hệ thống
 
 ### 1.2.1. Trong phạm vi
 
-- **Tài khoản và bảo mật:** đăng ký, xác minh/gửi lại OTP email, đăng nhập, lấy thông tin người dùng, cập nhật hồ sơ, phân quyền `USER` / `ADMIN` / `SUPER_ADMIN`.
-- **Tra cứu công khai:** lấy danh sách địa điểm, tìm kiếm chuyến xe và xem chi tiết chuyến xe.
-- **Đặt vé:** tạo booking, xem booking của mình, xem chi tiết booking, hủy booking và hoàn ghế khi hủy hợp lệ.
-- **Quản trị danh mục:** xem danh sách, tạo và cập nhật nhà xe, địa điểm, phương tiện, tuyến đường; kiểm soát trạng thái và ràng buộc liên quan.
-- **Quản trị vận hành:** xem danh sách, tạo, cập nhật, hủy chuyến xe (đổi trạng thái, không xóa bản ghi) và tra cứu booking toàn hệ thống.
-- **Quản lý vai trò:** chỉ `SUPER_ADMIN` được nâng/hạ vai trò giữa `USER` và `ADMIN` theo điều kiện hệ thống.
-- **Tài liệu và kiểm thử:** Swagger/OpenAPI, kiểm thử chức năng và bộ baseline kiểm thử tải Pha 1.
+- Tài khoản và bảo mật: đăng ký, xác minh/gửi lại OTP email, đăng nhập JWT, xem/cập nhật hồ sơ, bootstrap tài khoản `SUPER_ADMIN` đầu tiên, phân quyền `USER` / `ADMIN` / `SUPER_ADMIN`.
+- Tra cứu công khai: kiểm tra trạng thái hệ thống (`/api/health`), tìm địa điểm, tìm chuyến xe và xem chi tiết chuyến (kèm danh sách ghế trống/ghế đã đặt với chuyến chọn ghế).
+- Đặt vé: tạo booking giữ chỗ (`PAYMENT_HOLDING`) hoặc xác nhận trực tiếp (`?legacy`), xem lịch sử và chi tiết booking, hủy booking trước hạn chốt và giải phóng ghế (tự tạo bản ghi hoàn tiền nếu booking đã `CONFIRMED`).
+- Quản trị danh mục: xem, tạo và cập nhật nhà xe, địa điểm, phương tiện (có tùy chọn sơ đồ ghế `seatLabels`), tuyến đường cùng các ràng buộc trạng thái.
+- Quản trị vận hành: xem, tạo, cập nhật chuyến xe (hỗ trợ đổi phương tiện, khóa ghế không bán `maskedSeatNames`, đặt hạn chốt `bookingCutoffMinutes`), hủy chuyến kèm tự động xử lý booking liên quan và tra cứu booking toàn hệ thống.
+- Quản lý vai trò: chỉ `SUPER_ADMIN` được nâng/hạ vai trò giữa `USER` và `ADMIN`.
 
 ### 1.2.2. Ngoài phạm vi
 
-- Thanh toán trực tuyến, hoàn tiền tự động và đối soát thanh toán.
-- Chọn số ghế/vị trí ghế cụ thể trên sơ đồ xe; hệ thống hiện quản lý **số lượng ghế**.
-- Hệ thống nhân viên (`STAFF`) hoặc tài khoản riêng cho nhân viên nhà xe.
-- Ứng dụng mobile riêng; frontend hoàn chỉnh không phải phạm vi của backend này.
-- Đánh giá nhà xe, khuyến mãi, trò chuyện và thông báo thời gian thực.
-- Xóa vật lý dữ liệu nền tảng như nhà xe, phương tiện, địa điểm, tuyến đường đã có quan hệ nghiệp vụ.
-- API liệt kê toàn bộ người dùng hoặc đổi trạng thái `ACTIVE/INACTIVE` của người dùng bằng chức năng Admin.
-- Các cơ chế vận hành quy mô lớn như phân tán tải, message queue và auto-scaling.
+- Cổng thanh toán trực tuyến, trang thanh toán/webhook xác nhận thanh toán và worker xử lý hoàn tiền hoặc quét hold hết hạn tự động (tầng service/repository đã có sẵn hàm hỗ trợ và bảng `refunds`, chưa nối vào HTTP server và lịch chạy nền).
+- Gửi email qua máy chủ SMTP thật (mã OTP hiện in ra console qua `ConsoleVerificationMailer` để tiện test local).
+- Ứng dụng frontend/mobile hoàn chỉnh.
+- Hệ thống nhân viên nhà xe riêng (`STAFF`), đánh giá, khuyến mãi, trò chuyện và thông báo thời gian thực.
+- Xóa vật lý dữ liệu nền tảng (nhà xe, địa điểm, phương tiện, tuyến đường, chuyến xe) và API quản trị danh sách hoặc khóa/mở tài khoản người dùng.
+- Giới hạn tần suất HTTP theo địa chỉ IP.
 
 ## 1.3. Tác nhân (Actors)
 
 | Actor | Phạm vi sử dụng |
 |---|---|
-| **Khách chưa đăng nhập (Guest)** | Xem địa điểm, tìm kiếm/xem chuyến xe, đăng ký, đăng nhập, xác minh hoặc gửi lại OTP. Đây là trạng thái truy cập, không phải role lưu trong database. |
-| **USER** | Các chức năng công khai; xem/cập nhật hồ sơ, tạo booking, xem lịch sử/chi tiết và hủy booking của chính mình. |
-| **ADMIN** | Các chức năng quản trị nhà xe, địa điểm, phương tiện, tuyến đường, chuyến xe, xem booking và thao tác booking trong phạm vi được phân quyền. Không có quyền thay đổi role. |
-| **SUPER_ADMIN** | Có các quyền quản trị của `ADMIN` và quyền nâng/hạ `USER` ↔ `ADMIN` theo điều kiện hệ thống. |
+| **Khách (Guest)** | Kiểm tra `/api/health`, xem địa điểm, tìm kiếm và xem chi tiết chuyến xe, đăng ký, xác minh/gửi lại OTP, đăng nhập. Đây là trạng thái chưa đăng nhập, không phải role lưu trong database. |
+| **USER** | Các chức năng công khai; xem/cập nhật hồ sơ; tạo booking, xem lịch sử, xem chi tiết và hủy booking của chính mình. |
+| **ADMIN** | Quyền của tài khoản đã đăng nhập cùng toàn bộ API quản trị nhà xe, địa điểm, phương tiện, tuyến đường, chuyến xe, tra cứu booking toàn hệ thống và xem/hủy booking của người dùng khác. Không có quyền đổi role. |
+| **SUPER_ADMIN** | Toàn bộ quyền của `ADMIN` và quyền nâng/hạ vai trò giữa `USER` và `ADMIN`. |
 
-**Lưu ý:** Hệ thống lưu ba vai trò `USER`, `ADMIN`, `SUPER_ADMIN`. Đăng ký công khai chỉ tạo tài khoản `USER`. `SUPER_ADMIN` được khởi tạo qua cơ chế bootstrap có kiểm soát, không có endpoint công khai để tự cấp vai trò này.
+Đăng ký công khai luôn tạo tài khoản `USER`. Tài khoản `SUPER_ADMIN` đầu tiên được khởi tạo khi ứng dụng khởi động nếu cấu hình `BOOTSTRAP_SUPER_ADMIN_EMAIL` và database chưa có `SUPER_ADMIN` nào.
 
 ## 1.4. Yêu cầu chức năng
 
-Các mã **FR** mô tả khả năng nghiệp vụ, **không tương ứng một-một với số endpoint API**.
+Các mã **FR** mô tả khả năng nghiệp vụ, không tương ứng một-một với số endpoint API.
 
 ### 1.4.1. Tài khoản, xác thực và phân quyền
 
-**FR-01 - Đăng ký tài khoản.** Người dùng cung cấp họ tên, email, số điện thoại và mật khẩu. Hệ thống kiểm tra dữ liệu hợp lệ và email không trùng; tài khoản mới có role `USER` và chưa xác minh email.
+**FR-01 - Đăng ký tài khoản.** Người dùng cung cấp họ tên, email, số điện thoại và mật khẩu. Hệ thống kiểm tra dữ liệu hợp lệ và email chưa tồn tại; tài khoản mới có vai trò `USER`, trạng thái `ACTIVE` và chưa xác minh email.
 
-**FR-02 - Xác minh email bằng OTP.** Sau đăng ký, hệ thống gửi mã OTP qua email. Người dùng xác minh bằng email và mã OTP hợp lệ trước khi được đăng nhập. OTP không được trả về trong phản hồi API.
+**FR-02 - Xác minh email bằng OTP.** Sau đăng ký, hệ thống sinh mã OTP 6 chữ số, lưu mã băm HMAC trên Redis và gửi qua mailer. Người dùng gửi email kèm mã OTP để kích hoạt tài khoản; vượt quá số lần thử sai sẽ hủy mã và yêu cầu xin mã mới.
 
-**FR-03 - Gửi lại OTP.** Người dùng chưa xác minh email có thể yêu cầu gửi mã mới. Việc gửi lại chịu giới hạn tần suất; mã mới thay thế mã cũ.
+**FR-03 - Gửi lại OTP.** Tài khoản chưa xác minh có thể yêu cầu mã mới sau khoảng thời gian chờ tối thiểu (mặc định 60 giây). Mã mới thay thế mã cũ và đặt lại bộ đếm thử sai; phản hồi trả về giống nhau cho email không tồn tại hoặc đã xác minh để tránh dò tài khoản.
 
-**FR-04 - Đăng nhập và cấp JWT.** Người dùng đăng nhập bằng email và mật khẩu. Chỉ tài khoản `ACTIVE`, đã xác minh email mới được cấp JWT để truy cập endpoint được bảo vệ.
+**FR-04 - Đăng nhập và cấp JWT.** Chỉ tài khoản `ACTIVE` và đã xác minh email mới được cấp JWT HS256 để truy cập các endpoint cần xác thực.
 
-**FR-05 - Xem/cập nhật hồ sơ.** Người dùng đã đăng nhập có thể xem thông tin tài khoản và cập nhật họ tên, số điện thoại của mình. Không được tự sửa role, trạng thái hoặc cờ xác minh email qua API hồ sơ.
+**FR-05 - Xem và cập nhật hồ sơ.** Người dùng đã đăng nhập xem thông tin cá nhân và chỉ được sửa họ tên, số điện thoại. Không được tự sửa email, vai trò, trạng thái hay cờ xác minh email qua API hồ sơ.
 
-**FR-06 - Kiểm soát truy cập.** Các endpoint yêu cầu đăng nhập phải kiểm tra JWT và vai trò tương ứng. Các tài nguyên gắn với người dùng, đặc biệt booking, phải được kiểm tra quyền sở hữu ở tầng nghiệp vụ.
+**FR-06 - Kiểm soát truy cập.** Middleware xác thực kiểm tra JWT stateless cho các request gửi kèm `Authorization`. Các endpoint quản trị yêu cầu vai trò `ADMIN` hoặc `SUPER_ADMIN`; quyền sở hữu booking được kiểm tra trong tầng nghiệp vụ.
 
-**FR-07 - Quản lý vai trò.** Chỉ `SUPER_ADMIN` có thể chuyển vai trò `USER` ↔ `ADMIN` theo các điều kiện hợp lệ; không cấp hoặc thay thế `SUPER_ADMIN` qua HTTP API.
+**FR-07 - Quản lý vai trò.** Chỉ `SUPER_ADMIN` đang `ACTIVE` (kiểm tra lại từ database) được nâng/hạ tài khoản khác giữa `USER` và `ADMIN`. Không thể thay đổi vai trò của một `SUPER_ADMIN`.
 
 ### 1.4.2. Địa điểm và tra cứu chuyến xe
 
-**FR-08 - Tra cứu địa điểm công khai.** Khách truy cập có thể lấy danh sách địa điểm và sử dụng điều kiện tìm kiếm được hỗ trợ để xác định điểm đi/điểm đến.
+**FR-08 - Tra cứu địa điểm công khai.** Khách truy cập lấy danh sách địa điểm và lọc theo từ khóa không phân biệt hoa thường hay dấu tiếng Việt trên tên, tỉnh/thành và địa chỉ.
 
-**FR-09 - Tìm kiếm chuyến xe.** Khách truy cập có thể lọc chuyến theo điểm đi, điểm đến và ngày khởi hành thông qua API tìm kiếm công khai.
+**FR-09 - Tìm kiếm chuyến xe.** Khách truy cập lọc chuyến theo điểm đi, điểm đến và ngày khởi hành (theo múi giờ Việt Nam); tất cả bộ lọc đều tùy chọn.
 
-**FR-10 - Xem chi tiết chuyến.** Hệ thống cung cấp thông tin chuyến, tuyến đường, nhà xe/phương tiện (theo dữ liệu phản hồi API), giờ khởi hành/đến, giá vé, số ghế còn trống và trạng thái.
+**FR-10 - Xem chi tiết chuyến.** Trả về thông tin tuyến đường, phương tiện, nhà xe, giờ đi/đến, giá vé (VND), trạng thái, kiểu ghế (`OPEN_SEATING` hoặc `ASSIGNED_SEATING`), tổng số ghế mở bán, số ghế còn trống và danh sách ghế đã đặt (nếu chọn ghế).
 
-### 1.4.3. Đặt vé và lịch sử booking
+### 1.4.3. Đặt vé, giữ chỗ và hủy vé
 
-**FR-11 - Tạo booking.** `USER` đã xác thực có thể đặt số lượng vé hợp lệ cho một chuyến, cung cấp thông tin hành khách. Hệ thống lưu giá tại thời điểm đặt, tổng tiền, mã booking và trạng thái.
+**FR-11 - Tạo booking giữ chỗ.** Người dùng đã đăng nhập chọn số lượng ghế (với `OPEN_SEATING`) hoặc danh sách tên ghế (với `ASSIGNED_SEATING`). Nếu bỏ trống tên/số điện thoại hành khách, hệ thống tự điền theo hồ sơ tài khoản. Booking mới có trạng thái `PAYMENT_HOLDING`, lưu kèm `paymentToken` trên Redis và trả về `paymentUrl`.
 
-**FR-12 - Kiểm tra khả năng đặt vé.** Hệ thống phải kiểm tra chuyến có đủ điều kiện phục vụ và đủ số ghế; từ chối khi số lượng yêu cầu vượt số ghế có thể bán. Thao tác đồng thời không được làm phát sinh tình trạng bán vượt sức chứa.
+**FR-12 - Đặt vé trực tiếp (`?legacy`).** Khi truyền tham số query `?legacy`, booking được xác nhận thẳng sang `CONFIRMED` mà không qua bước giữ chỗ, dùng cho chế độ tương thích và đo tải.
 
-**FR-13 - Xem booking.** `USER` xem danh sách booking của mình và thông tin chi tiết booking được phép truy cập. `ADMIN`/`SUPER_ADMIN` được xem booking theo phạm vi quản trị.
+**FR-13 - Kiểm soát ghế đồng thời và giới hạn giữ chỗ.** Hệ thống đảm bảo không bán vượt số ghế trống hoặc bán trùng một ghế chỉ định khi có nhiều yêu cầu đồng thời. Mỗi người dùng chỉ được giữ tối đa một booking `PAYMENT_HOLDING` cùng lúc.
 
-**FR-14 - Hủy booking.** Chủ booking hoặc `ADMIN`/`SUPER_ADMIN` được hủy booking chưa `CANCELLED` khi ghế có thể hoàn mà không vượt capacity xe; cập nhật trạng thái và hoàn ghế trong cùng giao dịch. Hiện chưa có hạn hủy theo giờ khởi hành hoặc trạng thái Trip; hủy lặp trả `400 BUSINESS_ERROR`.
+**FR-14 - Xem booking.** Người dùng xem lịch sử và chi tiết booking của chính mình. `ADMIN` và `SUPER_ADMIN` được tra cứu booking toàn hệ thống theo người dùng, chuyến xe hoặc trạng thái.
+
+**FR-15 - Hủy booking.** Chủ booking hoặc `ADMIN`/`SUPER_ADMIN` được hủy booking trước hạn chốt `bookingCutoffMinutes` của chuyến. Booking `PAYMENT_HOLDING` chuyển thành `ABANDONED_PAYMENT` và nhả ghế ngay; booking `CONFIRMED` chuyển thành `CANCELLED`, nhả ghế và tạo bản ghi hoàn tiền (`Refund` ở trạng thái `PENDING`) trong cùng giao dịch.
 
 ### 1.4.4. Quản trị danh mục và vận hành
 
-**FR-15 - Quản lý nhà xe.** `ADMIN`/`SUPER_ADMIN` xem danh sách, tạo, cập nhật nhà xe; có thể chuyển trạng thái khi đáp ứng điều kiện liên quan. Không hỗ trợ xóa vật lý trong Pha 1.
+**FR-16 - Quản lý địa điểm.** `ADMIN`/`SUPER_ADMIN` xem, tìm, tạo và cập nhật địa điểm; đảm bảo bộ ba `(name, province, address)` không trùng.
 
-**FR-16 - Quản lý địa điểm.** `ADMIN`/`SUPER_ADMIN` xem danh sách, tạo và cập nhật địa điểm. Không có API xóa vật lý hoặc chuyển trạng thái địa điểm trong Pha 1.
+**FR-17 - Quản lý nhà xe.** `ADMIN`/`SUPER_ADMIN` xem, tìm, tạo và cập nhật nhà xe; không cho vô hiệu hóa nhà xe đang sở hữu phương tiện ở trạng thái `ACTIVE` hoặc `MAINTENANCE`.
 
-**FR-17 - Quản lý phương tiện.** `ADMIN`/`SUPER_ADMIN` xem danh sách, tạo và cập nhật phương tiện, gồm nhà xe, biển số, loại xe, sức chứa và trạng thái; các thay đổi phải tôn trọng chuyến xe đang sử dụng phương tiện.
+**FR-18 - Quản lý phương tiện.** `ADMIN`/`SUPER_ADMIN` xem, tìm, tạo (có thể kèm sơ đồ nhãn ghế `seatLabels`) và cập nhật nhà xe/trạng thái phương tiện. Biển số, loại xe, sức chứa và sơ đồ ghế cố định sau khi tạo; không đổi nhà xe hoặc đưa xe khỏi `ACTIVE` khi xe còn chuyến `SCHEDULED`/`IN_PROGRESS`.
 
-**FR-18 - Quản lý tuyến đường.** `ADMIN`/`SUPER_ADMIN` xem danh sách, tạo, cập nhật tuyến đường với điểm đi, điểm đến và thời gian dự kiến; không cho phép thay đổi trái quy tắc khi tuyến đã được chuyến xe tham chiếu.
+**FR-19 - Quản lý tuyến đường.** `ADMIN`/`SUPER_ADMIN` xem, tạo và cập nhật tuyến có hướng `(originId, destinationId)` với thời gian dự kiến. Điểm đầu/cuối bị khóa khi tuyến đã từng có chuyến; không cho chuyển sang `INACTIVE` khi còn chuyến đang chạy hoặc đã lên lịch.
 
-**FR-19 - Quản lý chuyến xe.** `ADMIN`/`SUPER_ADMIN` xem danh sách, tạo và cập nhật chuyến xe. Hủy chuyến thực hiện bằng chuyển trạng thái sang `CANCELLED`, **không xóa vật lý**; việc hủy phải thỏa điều kiện nghiệp vụ.
-
-**FR-20 - Tra cứu booking quản trị.** `ADMIN`/`SUPER_ADMIN` được xem danh sách booking toàn hệ thống và các bộ lọc được hỗ trợ. Thao tác xem/hủy booking cụ thể dùng các API Booking hiện có theo quyền truy cập; không có endpoint Admin để tùy ý thay đổi trạng thái booking.
+**FR-20 - Quản lý chuyến xe.** `ADMIN`/`SUPER_ADMIN` xem, tạo, cập nhật (chỉ khi `SCHEDULED` và chưa khởi hành) và hủy chuyến (`SCHEDULED` hoặc `IN_PROGRESS`). Khi hủy chuyến, hệ thống tự động hủy giữ chỗ/booking liên quan và tạo yêu cầu hoàn tiền cho các booking đã thanh toán.
 
 ## 1.5. Quy tắc nghiệp vụ (Business Rules)
 
 | Mã | Quy tắc |
 |---|---|
-| **BR-01** | Email đăng ký phải hợp lệ, được chuẩn hóa và duy nhất. Mật khẩu không được lưu ở dạng văn bản thuần. |
-| **BR-02** | Chỉ tài khoản `ACTIVE` và đã xác minh email mới được đăng nhập thành công. |
-| **BR-03** | OTP gồm 6 chữ số, có hiệu lực theo cấu hình hiện tại (10 phút), chỉ sử dụng một lần; tối đa 5 lần nhập sai cho một mã và gửi lại có thời gian chờ tối thiểu 60 giây. |
-| **BR-04** | Các API được bảo vệ sử dụng JWT; `ADMIN` không được sử dụng API thay đổi vai trò; chỉ `SUPER_ADMIN` được nâng/hạ `USER` ↔ `ADMIN`. |
-| **BR-05** | `USER` chỉ được xem và hủy booking thuộc về mình. Quyền của quản trị viên được xác định theo API và kiểm tra nghiệp vụ. |
-| **BR-06** | Nhà xe, phương tiện, tuyến đường và chuyến phải tham chiếu dữ liệu hợp lệ; việc đổi trạng thái hoặc định danh có thể bị từ chối khi dữ liệu đang được sử dụng. |
-| **BR-07** | Tuyến đường không được có điểm đi trùng điểm đến; cặp `(điểm đi, điểm đến)` có hướng phải tuân thủ ràng buộc duy nhất của hệ thống. |
-| **BR-08** | Sức chứa phương tiện phải lớn hơn 0; chuyến xe có tuyến đường, phương tiện, thời gian và giá vé hợp lệ. |
-| **BR-09** | Booking chỉ được tạo cho Trip tồn tại, trạng thái `SCHEDULED`, quantity > 0 và đủ ghế; hiện chưa kiểm tra thời điểm khởi hành, nên Trip quá giờ nhưng còn `SCHEDULED` vẫn có thể được đặt. |
-| **BR-10** | Tạo booking và cập nhật số ghế phải nhất quán trong cùng giao dịch, kể cả khi có yêu cầu đồng thời. |
-| **BR-11** | Booking lưu `unitPrice` và `totalAmount` tại thời điểm đặt, không tự động đổi theo giá Trip sau đó. |
-| **BR-12** | Hủy booking phải có quyền truy cập, booking chưa `CANCELLED` và hoàn ghế không vượt capacity; cập nhật trạng thái/ghế nguyên tử. Hủy lặp trả `400 BUSINESS_ERROR`, không hoàn ghế thêm; chưa có cutoff theo thời gian/trạng thái Trip. |
-| **BR-13** | Hủy Trip ở Pha 1 là hủy mềm; chỉ cho hủy Trip `SCHEDULED` không có booking `CONFIRMED`. Không tự động hoàn tiền hoặc hủy hàng loạt booking. |
-| **BR-14** | Không xóa vật lý nhà xe, địa điểm, phương tiện và tuyến đường qua API quản trị Pha 1. |
-| **BR-15** | Chức năng đăng ký công khai không cho phép tự chỉ định role `ADMIN` hay `SUPER_ADMIN`; API quản lý role không cấp `SUPER_ADMIN`. |
-
-> Các quy tắc nêu trên mô tả hợp đồng nghiệp vụ Pha 1 được ghi nhận trong tài liệu dự án. Chi tiết giới hạn field, mã HTTP và trạng thái được chuẩn hóa ở [`04-api-design.md`](04-api-design.md) và đặc tả OpenAPI xuất từ ứng dụng.
+| **BR-01** | Email đăng ký và email nhà xe được trim, chuyển chữ thường, tối đa 100 ký tự và duy nhất. Mật khẩu dài 8-128 ký tự, lưu dạng băm PBKDF2-HMAC-SHA256. |
+| **BR-02** | Chỉ tài khoản `ACTIVE` và đã xác minh email mới được đăng nhập. Tài khoản `SUPER_ADMIN` tạo từ cấu hình bootstrap mặc định đã xác minh email. |
+| **BR-03** | OTP gồm 6 chữ số, hạn 10 phút, dùng một lần, tối đa 5 lần nhập sai và gửi lại cách nhau ít nhất 60 giây. Bản gốc OTP không lưu trong database hay Redis. |
+| **BR-04** | Số điện thoại Việt Nam sau khi bỏ khoảng trắng, dấu chấm, dấu gạch ngang và đổi `+84` sang `0` phải gồm 10 hoặc 11 chữ số bắt đầu bằng `0`. |
+| **BR-05** | Chỉ `SUPER_ADMIN` được đổi role `USER` <-> `ADMIN`. Tài khoản được nâng lên `ADMIN` phải `ACTIVE` và đã xác minh email; không được sửa role của `SUPER_ADMIN`. |
+| **BR-06** | Phương tiện có sức chứa tối đa 128 ghế. Chỉ xe có `seatLabels` mới chạy được chuyến `ASSIGNED_SEATING`; xe không có sơ đồ ghế chỉ chạy `OPEN_SEATING`. |
+| **BR-07** | Biển số, loại xe, sức chứa và `seatLabels` của phương tiện bất biến sau khi tạo. Không đổi nhà xe hoặc rời trạng thái `ACTIVE` khi xe đang có chuyến `SCHEDULED`/`IN_PROGRESS`. |
+| **BR-08** | Tuyến đường có điểm đi khác điểm đến và cặp có hướng `(originId, destinationId)` duy nhất. Không sửa điểm đi/đến khi tuyến đã có chuyến; không đặt `INACTIVE` khi còn chuyến `SCHEDULED`/`IN_PROGRESS`. |
+| **BR-09** | Booking chỉ tạo được cho chuyến `SCHEDULED`, trước hạn chốt `bookingCutoffMinutes` (mặc định 15 phút, tối thiểu 10 phút, tối đa 24 giờ trước giờ đi) và tối đa 6 ghế mỗi đơn (theo cấu hình). |
+| **BR-10** | Mỗi tài khoản chỉ được có tối đa một booking ở trạng thái `PAYMENT_HOLDING` tại cùng một lúc. |
+| **BR-11** | Booking giữ cố định `unitPrice` và `totalAmount` lúc đặt; đổi giá chuyến sau đó không làm đổi giá trị booking cũ. |
+| **BR-12** | Hủy booking chỉ hợp lệ trước `bookingCutoffMinutes` của chuyến. Hủy `PAYMENT_HOLDING` -> `ABANDONED_PAYMENT` (không hoàn tiền); hủy `CONFIRMED` -> `CANCELLED` (tạo bản ghi hoàn tiền toàn phần). Hủy lặp trả `409`. |
+| **BR-13** | Cập nhật chuyến chỉ áp dụng khi `SCHEDULED` và chưa khởi hành; `seatsType` và `bookingCutoffMinutes` bất biến. Đổi xe trên `ASSIGNED_SEATING` không được làm giảm tổng số ghế mở bán; đổi `totalSeats` trên `OPEN_SEATING` không được nhỏ hơn số ghế đã đặt. |
+| **BR-14** | Hủy chuyến áp dụng cho chuyến `SCHEDULED` hoặc `IN_PROGRESS`: chuyển chuyến sang `CANCELLED`, bỏ các booking `PAYMENT_HOLDING` sang `ABANDONED_PAYMENT`, hủy các booking `CONFIRMED` sang `CANCELLED` và tạo bản ghi hoàn tiền cho từng đơn đã thanh toán. |
+| **BR-15** | Tất cả ID thực thể là Snowflake 64-bit, trả về dạng chuỗi trong JSON để tránh sai số trên client JavaScript. |
 
 ## 1.6. Luồng nghiệp vụ chính (Business Flows)
 
 ### BF-01 - Đăng ký, xác minh email và đăng nhập
 
-
 ```mermaid
 flowchart TD
-    A[Nhập thông tin đăng ký] --> B{Dữ liệu hợp lệ, email chưa tồn tại?}
-    B -- Không --> X[Trả lỗi đăng ký]
-    B -- Có --> C[Tạo USER chưa xác minh]
-    C --> D[Gửi OTP qua SMTP]
-    D --> E[Nhập OTP hoặc yêu cầu gửi lại]
-    E --> F{OTP hợp lệ và còn hạn?}
-    F -- Không --> E
-    F -- Có --> G[Đánh dấu email đã xác minh]
-    G --> H[Đăng nhập bằng email và mật khẩu]
-    H --> I{Tài khoản ACTIVE, email đã xác minh?}
-    I -- Không --> Y[Từ chối đăng nhập]
-    I -- Có --> J[Cấp JWT]
+    A["Nhập thông tin đăng ký"] --> B{"Dữ liệu hợp lệ, email chưa tồn tại?"}
+    B -- Không --> X["Trả lỗi 400 hoặc 409"]
+    B -- Có --> C["Tạo USER chưa xác minh"]
+    C --> D["Lưu HMAC OTP lên Redis và in mã ra console"]
+    D --> E["Nhập OTP hoặc yêu cầu gửi lại"]
+    E --> F{"Số lần thử <= 5 và OTP khớp?"}
+    F -- Không --> G["Trả 400 hoặc 429 (hủy mã nếu quá 5 lần)"]
+    F -- Có --> H["Đánh dấu email đã xác minh, trả 204"]
+    H --> I["Đăng nhập bằng email và mật khẩu"]
+    I --> J{"Tài khoản ACTIVE và đã xác minh?"}
+    J -- Không --> Y["Từ chối đăng nhập (401 hoặc 403)"]
+    J -- Có --> K["Cấp JWT HS256"]
 ```
 
-Trường hợp gửi email thất bại, tài khoản có thể đã được tạo nhưng chưa xác minh; người dùng sử dụng chức năng gửi lại OTP theo quy tắc giới hạn tần suất.
+Nếu quá trình gửi OTP gặp lỗi, tài khoản và mã xác minh vẫn đã được lưu; người dùng có thể dùng chức năng gửi lại OTP sau khi hết thời gian chờ.
 
 ### BF-02 - Tìm kiếm chuyến xe
 
-
 ```mermaid
 flowchart TD
-    A([Khách truy cập])
-    B["Lấy/chọn điểm đi, điểm đến"]
-    C["Chọn ngày khởi hành"]
-    D["Gửi yêu cầu tìm kiếm"]
-    E["Xem danh sách chuyến phù hợp"]
-    F{"Muốn xem chi tiết chuyến?"}
-    G["Xem chi tiết chuyến"]
-    H([Kết thúc])
-
-    A --> B
-    B --> C
-    C --> D
-    D --> E
-    E --> F
-    F -->|Có| G
-    F -->|Không| H
-    G --> H
+    A(["Khách truy cập"]) --> B["Chọn điểm đi, điểm đến, ngày khởi hành"]
+    B --> C["Gửi GET /api/trips"]
+    C --> D["Truy vấn danh sách tripId khớp từ PostgreSQL"]
+    D --> E["Đọc chi tiết chuyến qua Redis Trip Cache (miss thì nạp từ DB)"]
+    E --> F["Xem danh sách chuyến phù hợp"]
+    F --> G{"Xem chi tiết một chuyến?"}
+    G -->|Có| H["Gửi GET /api/trips/{tripId}"]
+    G -->|Không| I(["Kết thúc"])
+    H --> I
 ```
 
 ### BF-03 - Tạo booking
 
 ```mermaid
 flowchart TD
-    A[USER đăng nhập bằng JWT] --> B[Chọn Trip và nhập hành khách, số vé]
-    B --> C[Kiểm tra Trip và điều kiện đặt vé]
-    C --> D{Có đủ ghế và hợp lệ?}
-    D -- Không --> E[Từ chối booking]
-    D -- Có --> F[Trong giao dịch: ghi Booking và giảm ghế]
-    F --> G{Ghi dữ liệu thành công?}
-    G -- Không --> H[Rollback và trả lỗi]
-    G -- Có --> I[Trả BookingResponse]
+    A["Người dùng đã đăng nhập bằng JWT"] --> B["Chọn chuyến và nhập số vé hoặc danh sách ghế"]
+    B --> C["Kiểm tra chuyến SCHEDULED và trước hạn cutoff"]
+    C --> D{"Đủ ghế và chưa có hold khác?"}
+    D -- Không --> E["Từ chối booking (409)"]
+    D -- Có --> F["Transaction DB: giữ ghế nguyên tử và lưu Booking"]
+    F --> G{"Dùng chế độ ?legacy?"}
+    G -- Có --> H["Trả 201 BookingResponse (CONFIRMED)"]
+    G -- Không --> I["Lưu paymentToken vào Redis, trả 201 (PAYMENT_HOLDING + paymentUrl)"]
 ```
-
-Việc kiểm tra/cập nhật ghế phải xử lý được các yêu cầu đặt đồng thời; chỉ kiểm tra số ghế một lần trước khi lưu là chưa đủ để bảo đảm an toàn cạnh tranh.
 
 ### BF-04 - Hủy booking
 
 ```mermaid
 flowchart TD
-    A([USER / ADMIN / SUPER_ADMIN])
-    B["Chọn booking cần hủy"]
-    C["Kiểm tra JWT và quyền truy cập"]
-    D{"Có quyền hủy booking?"}
-    E{"Booking đủ điều kiện hủy?"}
-    F["Chuyển trạng thái sang CANCELLED"]
-    G["Hoàn lại số ghế trong cùng giao dịch"]
-    H["Trả kết quả hủy thành công"]
-    I["Từ chối yêu cầu"]
-    J["Trả kết quả hoặc lỗi phù hợp"]
-    K([Kết thúc])
-
-    A --> B --> C --> D
-    D -->|Có| E
-    D -->|Không| I
-    E -->|Có| F --> G --> H --> K
-    E -->|Không| J --> K
-    I --> K
+    A(["Chủ booking / ADMIN / SUPER_ADMIN"]) --> B["Gửi DELETE /api/bookings/{bookingId}"]
+    B --> C{"Có quyền hủy và trước hạn cutoff?"}
+    C -- Không --> X["Trả 403 hoặc 409"]
+    C -- Có --> D{"Trạng thái booking?"}
+    D -- PAYMENT_HOLDING --> E["Đổi ABANDONED_PAYMENT và nhả ghế"]
+    D -- CONFIRMED --> F["Đổi CANCELLED, nhả ghế và tạo Refund PENDING"]
+    D -- Khác --> Y["Trả 409 Conflict"]
+    E --> G["Đưa tripId vào hàng đợi xóa cache, trả 200"]
+    F --> G
 ```
-
 
 ### BF-05 - Quản trị chuyến xe
 
 ```mermaid
 flowchart TD
-    A([ADMIN / SUPER_ADMIN])
-    B["Chọn chức năng quản lý Trip"]
-    C{"Thao tác?"}
-
-    D["Tạo chuyến xe mới"]
-    E["Cập nhật chuyến xe"]
-    F["Yêu cầu hủy chuyến xe"]
-
-    G["Kiểm tra Route, Vehicle, trạng thái, thời gian và giá vé"]
-    H{"Dữ liệu và điều kiện hợp lệ?"}
-    I["Tạo hoặc cập nhật Trip"]
-
-    J["Kiểm tra điều kiện soft-cancel Pha 1"]
-    L{"Được phép hủy?"}
-    M["Chuyển Trip sang CANCELLED"]
-
-    N["Trả TripResponse"]
-    O["Trả lỗi nghiệp vụ"]
-    P([Kết thúc])
-
-    A --> B --> C
-
-    C -->|Tạo mới| D --> G
-    C -->|Cập nhật| E --> G
-    C -->|Hủy| F --> J
-
-    G --> H
-    H -->|Có| I --> N
-    H -->|Không| O
-
-    J --> L
-    L -->|Có| M --> N
-    L -->|Không| O
-
-    N --> P
-    O --> P
+    A(["ADMIN / SUPER_ADMIN"]) --> B{"Thao tác Trip"}
+    B -->|Tạo mới| C["Kiểm tra Route/Vehicle ACTIVE, lịch, giá, sơ đồ ghế"]
+    C --> D["Tạo Trip SCHEDULED, trả 201"]
+    B -->|Cập nhật| E["Kiểm tra SCHEDULED, chưa khởi hành, sức chứa hợp lệ"]
+    E --> F["Cập nhật Trip và xóa cache ngay, trả 200"]
+    B -->|Hủy chuyến| G["Kiểm tra Trip SCHEDULED hoặc IN_PROGRESS"]
+    G --> H["Transaction: Trip -> CANCELLED, bỏ hold, hủy paid + tạo Refund"]
+    H --> I["Xóa cache ngay, trả 200"]
 ```
 
-## 1.7. Yêu cầu chất lượng và giới hạn Pha 1
+## 1.7. Yêu cầu chất lượng
 
-- **Bảo mật:** xác thực JWT, phân quyền theo vai trò và kiểm tra ownership; OTP không được lưu/trả về dưới dạng văn bản thuần; các thao tác xác thực công khai có giới hạn tần suất.
-- **Toàn vẹn dữ liệu:** sử dụng khóa ngoại, ràng buộc database và giao dịch nghiệp vụ để tránh booking vượt ghế hoặc hoàn ghế sai.
-- **Dễ bảo trì:** source được tổ chức thành API, Business, Domain và các Adapter, phù hợp việc sửa đổi/kiểm thử từng phần.
-- **Có thể triển khai:** ứng dụng Spring Boot dùng PostgreSQL, Flyway và được đóng gói để chạy trên môi trường hỗ trợ Docker; cách chạy xem [`06-running-guide.md`](06-running-guide.md).
-- **Đo lường hiệu năng:** kết quả tải Pha 1 trên Kaggle CPU được lưu trong [`../load-tests/README.md`](../load-tests/README.md); đây là **baseline tham khảo**, không phải cam kết SLA hay công suất tối đa của hệ thống.
-
+- Bảo mật: xác thực JWT HS256 stateless, băm mật khẩu PBKDF2-HMAC-SHA256 kèm so sánh giả chống timing attack, OTP lưu bằng HMAC-SHA256 trên Redis và đếm số lần thử nguyên tử trước khi so khớp.
+- Toàn vẹn dữ liệu: cập nhật ghế nguyên tử trong transaction PostgreSQL, ràng buộc 1 hold mỗi user bằng partial unique index và chống hoàn tiền trùng bằng unique `booking_id` trên bảng `refunds`.
+- Hiệu năng đọc: dùng Redis Trip Cache với distributed lease để gom truy vấn rebuild khi cache miss, tránh đọc lặp trên PostgreSQL.
+- Đo lường tải: bộ kịch bản và kết quả chạy Locust trên Kaggle CPU được lưu tại [`../load-tests/README.md`](../load-tests/README.md).
