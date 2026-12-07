@@ -1,0 +1,3 @@
+endpoint,requests,failures,rps,avg_ms,p50_ms,p95_ms,p99_ms,error_pct,java_cpu_avg_pct,java_rss_max_mib
+DELETE /api/bookings/{id},2746,0,46.49318681802024,9.23671473124559,8,15,23,0.0,56.339682539682535,641.24609375
+POST /api/bookings,2747,0,46.51011805866773,8.630748872952832,8,13,21,0.0,56.339682539682535,641.24609375

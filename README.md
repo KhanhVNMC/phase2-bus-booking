@@ -233,7 +233,7 @@ Các path chứa nhóm tài nguyên trong ngoặc nhọn ở bảng trên là k�
 mvn test
 ```
 
-Sử dụng database và Redis thử nghiệm riêng nếu bài test cần tích hợp dữ liệu. Không sử dụng dữ liệu thật.
+
 
 Để đánh giá tác động của Phase 2, đề xuất ba cấu hình đối chứng:
 

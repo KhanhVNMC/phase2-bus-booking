@@ -1,0 +1,15 @@
+{
+  "workload": "POST booking hold then DELETE cancel",
+  "virtual_users": 20,
+  "duration_seconds": 60,
+  "synthetic_users": 20,
+  "payment_settlement_tested": false,
+  "locust_csv_creates": 2747,
+  "db_timed_booking_rows_created": 2764,
+  "stop_timeout_drain_delta": 17,
+  "timed_booking_failures": 0,
+  "assigned_seat_smoke_test": "passed",
+  "active_holds_after_run": 0,
+  "abandoned_holds_after_run": 2766,
+  "trips_with_reserved_seats_after_run": 0
+}
