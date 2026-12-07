@@ -2,309 +2,173 @@
 
 ## 5.1. Tổng quan
 
-BusBooking là một ứng dụng backend Java 21/Spring Boot cung cấp REST API với dữ liệu PostgreSQL. Mã nguồn áp dụng **Kiến trúc phân lớp kết hợp Ports và Adapters**: tầng API tiếp nhận HTTP; tầng Business triển khai use case; tầng Domain định nghĩa khái niệm nghiệp vụ; adapter hạ tầng đảm nhiệm lưu trữ, bảo mật và gửi email.
+BusBooking là ứng dụng backend Java 25/Javalin cung cấp REST API với dữ liệu PostgreSQL và Redis. Mã nguồn tổ chức thành một khối monolithic chia rõ giữa `domain` (hợp đồng và mô hình nghiệp vụ) và `impl` (triển khai lưu trữ, cache, bảo mật và xử lý nghiệp vụ), không phụ thuộc framework DI.
 
-Ứng dụng hiện tổ chức thành **một backend duy nhất với các package nghiệp vụ**, không phải hệ thống microservices. Các thành phần nổi bật gồm:
+Các thành phần chính gồm:
 
-- **REST API:** controller, DTO, mapper và validation đầu vào.
-- **Business:** service, command/result và các port (interface).
-- **Domain:** model, enum trạng thái và exception nghiệp vụ.
-- **Persistence:** JPA entity, Spring Data repository, repository adapter và persistence mapper; adapter OTP/quản lý role còn dùng `JdbcTemplate`.
-- **Security/Notification:** JWT, BCrypt, HMAC cho OTP, xác thực email qua SMTP, giới hạn tần suất request.
-- **Cross-cutting:** cấu hình bean/OpenAPI, xử lý lỗi HTTP, Flyway migration và test.
-
-Mục tiêu thiết kế là tách trách nhiệm, giới hạn sự phụ thuộc của nghiệp vụ vào HTTP/JPA và cho phép kiểm thử các use case qua interface.
+- `api/`: router Javalin, middleware xác thực, 4 controller, `ResponseMapper`, `APIUtils` và DTO inbound/outbound.
+- `domain/`: enum hằng số, domain record, interface repository/security/mailer/service/settings và `ServiceException`.
+- `impl/`: JPA entities, JPA repositories, lớp cache Redis cho chuyến xe, lưu trữ tạm (OTP và payment token), bộ tiện ích Redis, bảo mật, console mailer và 8 service.
+- `bootstrap/`: nạp cấu hình biến môi trường (`ApplicationConfig`) và quản lý vòng đời Hibernate/HikariCP, Jedis.
+- `utils/` và `contracts/`: sinh ID `Snowflake`, tiện ích `Sputnik` và marker interface.
 
 ## 5.2. Cấu trúc mã nguồn
 
-Package gốc: `com.example.busbooking`.
+Package gốc: `dev.busbooking`.
 
 ```text
-src/
-├── main/
-│   ├── java/com/example/busbooking/
-│   │   ├── BusBookingApplication.java
-│   │   ├── api/
-│   │   │   ├── controller/
-│   │   │   ├── dto/            # auth, booking, location, operator, route, trip, user, vehicle
-│   │   │   ├── mapper/
-│   │   │   └── validation/
-│   │   ├── business/
-│   │   │   ├── command/
-│   │   │   ├── port/
-│   │   │   │   ├── notification/
-│   │   │   │   ├── repository/
-│   │   │   │   └── security/
-│   │   │   ├── result/
-│   │   │   └── service/
-│   │   ├── domain/
-│   │   │   ├── enums/
-│   │   │   ├── exception/
-│   │   │   └── model/
-│   │   ├── data/
-│   │   │   ├── adapter/
-│   │   │   ├── entity/
-│   │   │   ├── mapper/
-│   │   │   └── repository/
-│   │   ├── security/
-│   │   │   └── ratelimit/
-│   │   ├── notification/
-│   │   ├── config/
-│   │   └── exception/
-│   └── resources/
-│       ├── application.properties
-│       ├── application-dev.properties
-│       ├── application-test.properties
-│       └── db/migration/       # Flyway V1–V16
-└── test/java/com/example/busbooking/
-    ├── api/
-    ├── business/
-    ├── config/
-    ├── data/
-    ├── integration/
-    ├── notification/
-    └── security/
+src/main/java/dev/busbooking/
+├── Main.java
+├── api/
+│   ├── APIUtils.java
+│   ├── AdminResourceController.java
+│   ├── AuthController.java
+│   ├── AuthenticationMiddleware.java
+│   ├── BookingController.java
+│   ├── BusBookingAPI.java
+│   ├── ResponseMapper.java
+│   ├── TripController.java
+│   └── dto/
+│       ├── inbound/           # 16 request records
+│       └── outbound/          # 15 response records
+├── bootstrap/
+│   ├── ApplicationConfig.java
+│   ├── HibernateRuntime.java
+│   └── RedisRuntime.java
+├── contracts/
+│   ├── DatabaseEntityObject.java
+│   └── RemoteCompatibleObject.java
+├── domain/
+│   ├── consts/                # 10 enums
+│   ├── entities/              # 11 records (SeatSet, TripPublicView, ...)
+│   ├── externals/             # IVerificationMailer
+│   ├── repos/
+│   │   ├── durable/           # 9 durable repository interfaces
+│   │   └── ephemeral/         # IPaymentTokenRepository, IPendingVerificationRepository
+│   ├── security/              # IAccessTokens, IPasswordHasher, IVerificationCodes
+│   ├── services/              # 8 service interfaces + ServiceException
+│   └── settings/              # IAuthSettings, IBookingSettings, ITripSettings, ITripCacheSettings
+├── impl/
+│   ├── entities/durable/      # 8 Hibernate @Entity classes
+│   ├── externals/             # ConsoleVerificationMailer
+│   ├── repos/
+│   │   ├── cached/            # CachedTripPublicViewRepository, CacheTicketing*, TripCacheInvalidationQueue
+│   │   ├── durable/           # 9 JPA repositories
+│   │   └── ephemeral/         # PaymentTokenRepository, PendingVerificationRepository
+│   ├── security/              # HmacJwtTokens, HmacVerificationCodes, Pbkdf2PasswordHasher
+│   ├── services/              # 8 service implementations
+│   └── toolkit/               # RedisCounter, RedisDict, RedisLeaseDispenser
+└── utils/
+    ├── Snowflake.java
+    └── Sputnik.java
 ```
-
-**Lưu ý về tên lớp:** Trong source hiện tại dùng `Operator`/`OperatorEntity`, **không** dùng `BusOperator`/`BusOperatorEntity` như cây thiết kế cũ. Cũng **không có** `AdminController` hoặc `AdminService` tổng hợp; API quản trị được chia thành nhiều controller, còn logic nằm ở các service theo nghiệp vụ.
 
 ## 5.3. API Layer - `api/`
 
-### Controller
+### Router, Middleware và Controller
 
-Controller nhận request, kích hoạt validation, chuyển DTO sang kiểu dữ liệu phù hợp, gọi service và trả về HTTP response. Danh sách controller trong cây source:
+- `BusBookingAPI`: khởi tạo Javalin (bật Virtual Threads), đăng ký `AuthenticationMiddleware` cho `/api/*`, route `/api/health`, ánh xạ `ServiceException` sang `ErrorResponse` và gắn route của 4 controller.
+- `AuthenticationMiddleware`: xác thực JWT từ header `Authorization` và lưu `Principal` vào `ctx.attribute("principal")`.
+- `APIUtils`: parse ID 64-bit, enum query, JSON body và kiểm tra `principal` / `admin`.
 
-| Nhóm | Controller |
-|---|---|
-| Xác thực và tài khoản | `AuthController`, `UserController`, `RoleManagementController` |
-| Truy vấn công khai/đặt vé | `LocationController`, `TripController`, `BookingController` |
-| Quản trị dữ liệu | `AdminLocationController`, `AdminOperatorController`, `AdminVehicleController`, `AdminRouteController` |
-| Quản trị chuyến/đặt vé | `AdminTripController`, `AdminBookingController` |
-
-Controller **không nên** thực hiện truy vấn JPA trực tiếp hoặc chứa logic quan trọng như trừ/hoàn ghế. Bộ endpoint thực tế được công bố qua OpenAPI/Swagger; tên controller không đồng nghĩa với số lượng endpoint.
-
-### DTO, mapper và validation
-
-- `api/dto/`: request/response theo nhóm `auth`, `user`, `location`, `operator`, `vehicle`, `route`, `trip`, `booking`.
-- `api/mapper/`: ánh xạ dữ liệu giữa DTO và domain/use-case, ví dụ `BookingDtoMapper`, `TripDtoMapper`, `AuthDtoMapper`.
-- `api/validation/`: có `AuthField` và `AuthFieldValidator` phục vụ ràng buộc đầu vào của API.
-
-DTO giới hạn những trường có thể nhận/trả, tránh trả thẳng JPA entity hoặc dữ liệu bảo mật như hash mật khẩu, OTP và token ngoài các response được phép.
-
-## 5.4. Business Layer - `business/`
-
-### Service và use case
-
-Các service hiện diện trong cây source:
-
-| Nhóm chức năng | Class tiêu biểu |
-|---|---|
-| Xác thực, tài khoản | `AuthService`, `EmailVerificationService`, `UserService`, `RoleManagementService`, `BootstrapSuperAdminService` |
-| Danh mục vận hành | `LocationService`, `OperatorService`, `VehicleService`, `RouteService` |
-| Chuyến xe và đặt vé | `TripService`, `BookingService` |
-| Chính sách đầu vào | `AuthInputPolicy`, `OperatorInputPolicy` |
-
-`business/command` chứa các thông điệp đầu vào use case như `RegisterCommand`, `VerifyEmailCommand`, `SaveTripCommand`, `SaveVehicleCommand`; `business/result` có `LoginResult`, `IssuedToken`, `AuthenticatedUser`. Những kiểu này giúp hạn chế việc truyền HTTP DTO vào sâu trong nghiệp vụ.
-
-### Outbound Ports
-
-`business/port` định nghĩa **hợp đồng** cho các dịch vụ ở ngoài tầng Business:
-
-| Nhóm port | Interface tiêu biểu | Adapter/hạ tầng liên quan |
+| Nhóm | Controller | Endpoint chính |
 |---|---|---|
-| Repository | `BookingRepository`, `TripRepository`, `UserRepository`, `OperatorRepository`, `EmailVerificationRepository`, `RoleManagementRepository` | Các lớp tại `data/adapter/` |
-| Security | `PasswordHasher`, `TokenProvider`, `VerificationCodeProvider` | `BCryptPasswordHasher`, `JwtService`, `HmacVerificationCodeProvider` |
-| Notification | `EmailVerificationSender` | `SmtpEmailVerificationSender` |
+| Xác thực, hồ sơ và role | `AuthController` | `/api/auth/*`, `/api/users/me`, `/api/admin/users/{userId}/role` |
+| Danh mục địa điểm, nhà xe, xe, tuyến | `AdminResourceController` | `/api/locations`, `/api/admin/{locations,operators,routes,vehicles}` |
+| Chuyến xe | `TripController` | `/api/trips*`, `/api/admin/trips*` |
+| Đặt vé và lịch sử | `BookingController` | `/api/bookings*`, `/api/users/me/bookings`, `/api/admin/bookings` |
 
-Các repository port khác gồm `LocationRepository`, `RouteRepository`, `VehicleRepository`, `RoleRepository`. Không nhầm các **business repository port** với interface **Spring Data repository** tại `data/repository`.
+### DTO và Mapper
 
-## 5.5. Domain Layer - `domain/`
+- `api/dto/inbound/`: `BookingRequest`, `ChangeRoleRequest`, `CreateOperatorRequest`, `CreateRouteRequest`, `CreateVehicleRequest`, `LocationRequest`, `LoginRequest`, `OperatorRequest`, `PaymentCallbackRequest`, `RegisterRequest`, `ResendVerificationRequest`, `RouteRequest`, `TripRequest`, `UpdateProfileRequest`, `VehicleRequest`, `VerifyEmailRequest`.
+- `api/dto/outbound/`: `BookingHistoryResponse`, `BookingResponse`, `ErrorResponse`, `LocationResponse`, `LoginResponse`, `MessageResponse`, `OperatorDetails`, `OperatorResponse`, `PaymentPageResponse`, `RouteDetails`, `RouteResponse`, `TripResponse`, `UserResponse`, `VehicleDetails`, `VehicleResponse`.
+- `ResponseMapper`: chuyển domain record sang DTO (đổi ID 64-bit sang chuỗi, định dạng thời gian sang `Asia/Ho_Chi_Minh`, ánh xạ bitset ghế sang tên ghế và dùng map tạm theo từng request khi dựng danh sách booking/history).
 
-- `domain/model`: `User`, `Role`, `Operator`, `Location`, `Vehicle`, `Route`, `Trip`, `Booking`; có thêm kiểu tổng hợp như `OperatorSummary`, `VehicleSummary`, `RouteSummary`.
-- `domain/enums`: `RoleName`, `UserStatus`, `OperatorStatus`, `VehicleStatus`, `RouteStatus`, `TripStatus`, `BookingStatus`.
-- `domain/exception`: biểu diễn lỗi nghiệp vụ như `InsufficientSeatsException`, `ForbiddenOperationException`, `TripConflictException`, `DuplicateLocationException`, `OperatorInUseException` và các ngoại lệ chuyên biệt khác.
+## 5.4. Domain Layer - `domain/`
 
-Domain model **không đồng nhất** với `data/entity`: model biểu diễn khái niệm nghiệp vụ; entity phục vụ ánh xạ dữ liệu JPA. Danh sách đầy đủ giá trị enum và ràng buộc DB phải lấy từ source và migration hiện hành, không dùng các giá trị “dự kiến” trong tài liệu cũ.
+- `domain/consts`: `ActiveStatus`, `BookingStatus`, `PaymentOutcome`, `RefundStatus`, `ReserveResult`, `SeatsType`, `ServiceFailure`, `TripStatus`, `UserRole`, `VehicleStatus`.
+- `domain/entities`: 11 Java `record` bất biến gồm `Booking`, `Location`, `Operator`, `PendingEmailVerification`, `Refund`, `Route`, `SeatSet` (bitset 128-bit `lo`/`hi` với `of`, `get`, `popcount`, `intersects`, `or`, `andNot`), `Trip`, `TripPublicView` (kèm `availableSeats()` và `bookedSeatNames()`), `User`, `Vehicle`.
+- `domain/repos/durable`: 9 interface repository (`IBookingRepository`, `ILocationRepository`, `IOperatorRepository`, `IRefundRepository`, `IRouteRepository`, `ITripPublicViewRepository`, `ITripRepository`, `IUserRepository`, `IVehicleRepository`).
+- `domain/repos/ephemeral`: `IPaymentTokenRepository`, `IPendingVerificationRepository`.
+- `domain/security` & `domain/externals`: `IAccessTokens`, `IPasswordHasher`, `IVerificationCodes`, `IVerificationMailer`.
+- `domain/settings`: `IAuthSettings`, `IBookingSettings`, `ITripSettings`, `ITripCacheSettings`.
+- `domain/services`: 8 interface `I*Service` và `ServiceException`.
 
-## 5.6. Data Access Layer - `data/`
+## 5.5. Business Services - `impl/services/`
 
-Tầng dữ liệu tách bốn nhiệm vụ:
-
-| Package | Vai trò | Ví dụ |
+| Nhóm | Lớp service | Trách nhiệm chính |
 |---|---|---|
-| `data/entity` | Ánh xạ bảng PostgreSQL qua JPA | `BookingEntity`, `TripEntity`, `OperatorEntity`, `UserEntity` |
-| `data/repository` | Interface truy cập JPA | `SpringDataBookingRepository`, `SpringDataTripRepository` |
-| `data/adapter` | Hiện thực business repository port bằng JPA hoặc JDBC | `BookingRepositoryAdapter`, `TripRepositoryAdapter`, `BusOperatorRepositoryAdapter`; `EmailVerificationRepositoryAdapter`/`RoleManagementRepositoryAdapter` dùng `JdbcTemplate` |
-| `data/mapper` | Chuyển đổi domain ↔ persistence entity | `BookingPersistenceMapper`, `TripPersistenceMapper`, `OperatorPersistenceMapper` |
+| Tài khoản và quyền | `AuthService`, `UserService` | Đăng ký, OTP email, đăng nhập, xác thực token, bootstrap `SUPER_ADMIN`, sửa hồ sơ và đổi role |
+| Danh mục vận hành | `LocationService`, `OperatorService`, `VehicleService`, `RouteService` | CRUD và kiểm tra ràng buộc trạng thái/bất biến cho từng danh mục |
+| Chuyến xe và đặt vé | `TripService`, `BookingService` | Quản lý lịch trình, khóa ghế, đổi xe, giữ chỗ, `?legacy`, hủy vé và hoàn tiền |
 
-Ví dụ đường đi của dữ liệu đặt vé:
+## 5.6. Data Access và Cache - `impl/entities`, `impl/repos`, `impl/toolkit`
+
+### Persistence (PostgreSQL / Hibernate)
+
+- `impl/entities/durable/`: 8 `@Entity` (`BookingEntity`, `LocationEntity`, `OperatorEntity`, `RefundEntity`, `RouteEntity`, `TripEntity`, `UserEntity`, `VehicleEntity`), tất cả cài đặt `DatabaseEntityObject` và có cặp hàm `fromModel()` / `toModel()`. `TripEntity` dùng `@DynamicUpdate` để không ghi đè các cột ghế đã đặt.
+- `impl/repos/durable/`: 9 lớp `JPA*Repository` thao tác qua `HibernateRuntime.openEntityManager()` và `HibernateRuntime.transact(...)`. `JPABookingRepository` và `JPATripRepository` sử dụng native SQL `UPDATE` có điều kiện cho thao tác giữ/nhả ghế và hủy chuyến; `JPATripPublicViewRepository` chia lô 5.000 ID khi truy vấn `IN`.
+
+### Trip Cache và Redis
+
+- `impl/repos/cached/`:
+  - `CachedTripPublicViewRepository`: đọc `MGET`, rebuild cache miss theo lô 500 ID dưới lease phân tán và poll chờ tối đa `TRIP_CACHE_WAIT_TIMEOUT_MS`.
+  - `CacheTicketingBookingRepository` & `CacheTicketingTripRepository`: decorator bao quanh repository JPA để phát vé xóa cache (`economy` khi giữ/nhả ghế, `premium` khi admin sửa/hủy chuyến).
+  - `TripCacheInvalidationQueue`: quản lý tập vé `economy` deduplicated, flush định kỳ mỗi 500 ms dưới lease và xử lý xóa ngay `premium` (hạ cấp sang `economy` nếu bận).
+- `impl/repos/ephemeral/`: `PaymentTokenRepository` và `PendingVerificationRepository`.
+- `impl/toolkit/`: `RedisDict<V>` (serialize JSON bằng Jackson, hỗ trợ `SET ... IFEQ` và `DELEX ... IFEQ`), `RedisCounter` và `RedisLeaseDispenser`.
+
+Đường đi dữ liệu khi đặt vé (khi bật cache):
 
 ```mermaid
 flowchart TD
-    A["BookingService"]
-    B["business.port.repository.BookingRepository"]
-    C["data.adapter.BookingRepositoryAdapter"]
-    D["data.repository.SpringDataBookingRepository"]
-    E["data.mapper.BookingPersistenceMapper"]
-    F["data.entity.BookingEntity"]
-    G[("PostgreSQL")]
-
-    A -->|"Gọi interface"| B
-    C -.->|"implements"| B
-
-    C --> D
-    C --> E
-
-    D --> F
-    E <-->|"Mapping"| F
-    D -->|"Spring Data JPA"| G
+    A["BookingService"] -->|"gọi interface"| B["IBookingRepository"]
+    C["CacheTicketingBookingRepository"] -.->|"decorates"| B
+    C -->|"economy(tripId)"| Q["TripCacheInvalidationQueue -> Redis"]
+    C --> D["JPABookingRepository"]
+    D --> E["BookingEntity"]
+    D -->|"Hibernate / HikariCP"| PG[("PostgreSQL")]
 ```
 
-**Tên đáng lưu ý:** Port nghiệp vụ là `OperatorRepository`, trong khi adapter lưu trữ thực tế mang tên `BusOperatorRepositoryAdapter` và JPA interface là `SpringDataBusOperatorRepository`. Đây là khác biệt cách đặt tên, không phải ba module nghiệp vụ độc lập.
-
-Cấu trúc trên cho phép các use case làm việc với abstraction mà không tham chiếu trực tiếp `JpaRepository`. Nhánh OTP/role dùng JDBC, không đi qua Spring Data repository; `email_verifications` không có JPA Entity riêng. Transaction OTP/role nằm ở adapter, còn giao dịch thay đổi Booking/Trip nằm ở service; SMTP chạy sau khi tài khoản/challenge đã commit.
-
-## 5.7. Security và Notification
-
-### Security — `security/`
+## 5.7. Security và Mailer - `impl/security`, `impl/externals`
 
 | Thành phần | Mục đích |
 |---|---|
-| `SecurityConfig` | Cấu hình các quy tắc bảo vệ request |
-| `JwtAuthenticationFilter`, `JwtService`, `JwtProperties` | Đọc và xác minh JWT, cung cấp thông tin token |
-| `CurrentUserLoader`, `AuthenticatedPrincipal` | Nạp và biểu diễn danh tính hiện tại |
-| `BCryptPasswordHasher`, `HmacVerificationCodeProvider` | Hiện thực port mật khẩu và mã OTP |
-| `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler` | Phản hồi lỗi xác thực/phân quyền |
-| `ApiExceptionBoundaryFilter`, `JsonCorsProcessor` | Xử lý ranh giới lỗi và CORS theo cấu hình |
-| `security/ratelimit/*` | Thành phần giới hạn tần suất yêu cầu xác thực |
+| `HmacJwtTokens` | Ký và xác minh JWT HS256 stateless |
+| `Pbkdf2PasswordHasher` | Băm và kiểm tra mật khẩu bằng `PBKDF2WithHmacSHA256` |
+| `HmacVerificationCodes` | Sinh OTP 6 chữ số và tạo digest `HMAC-SHA256(email:code)` |
+| `ConsoleVerificationMailer` | In mã OTP ra console (`[FAKE MAIL] ...`) phục vụ chạy local |
 
-Luồng tổng quan của request cần JWT:
+## 5.8. Bootstrap và Tiện ích - `bootstrap/`, `utils/`
 
-```mermaid
-flowchart TD
-    A["Client + Bearer Token"]
-    B["Spring Security / JWT Filter"]
-    C{"JWT hợp lệ và đủ quyền truy cập?"}
-    D["Controller"]
-    E["Business Service"]
-    F{"Quyền nghiệp vụ / Ownership hợp lệ?"}
-    G["Xử lý nghiệp vụ"]
-    H["HTTP Response"]
-    I["401 Unauthorized / 403 Forbidden"]
-    J["403 Forbidden hoặc lỗi nghiệp vụ phù hợp"]
-    K([Kết thúc])
-
-    A --> B --> C
-
-    C -->|Có| D
-    C -->|Không| I --> K
-
-    D --> E --> F
-
-    F -->|Có hoặc không cần kiểm tra| G
-    F -->|Không| J
-
-    G --> H --> K
-    J --> K
-```
-
-Với đăng ký/xác minh email, hệ thống còn có `EmailVerificationService`, `VerificationCodeProvider` và `EmailVerificationSender`. `notification/SmtpEmailVerificationSender` gửi email thông qua SMTP; Mailpit có thể dùng làm SMTP thử nghiệm. **OTP và JWT là hai cơ chế khác nhau**: OTP xác minh email, còn JWT xác thực các request sau đăng nhập.
-
-### Phân quyền
-
-Source có `RoleManagementController`/`RoleManagementService` và `BootstrapSuperAdminService`, phản ánh việc hỗ trợ `USER`, `ADMIN` và `SUPER_ADMIN`. Các rule method/path cụ thể phải khớp với `SecurityConfig` và tài liệu [04-api-design.md](04-api-design.md). Kiểm tra quyền truy cập endpoint ở lớp Security không thay thế việc kiểm tra quyền sở hữu booking tại Business.
-
-## 5.8. Cấu hình và xử lý lỗi
-
-- `config/`: `AuthConfig`, `EmailVerificationConfig`, `UserConfig`, `OpenApiConfig`, `TimeConfig`, `BootstrapSuperAdminProperties`.
-- `exception/`: `GlobalExceptionHandler`, `ErrorResponse`, `ApiErrorController`, `ApiErrorWriter`.
-- `resources/`: `application.properties`, `application-dev.properties`, `application-test.properties` và migration Flyway **V1–V16**.
-
-**Hai nhóm exception khác nhau:** `domain/exception` mô tả lỗi nghiệp vụ; `exception/` chuyển lỗi phù hợp thành phản hồi HTTP/JSON. Lỗi bị Spring Security từ chối trước controller được xử lý qua các handler/filter liên quan.
-
-Không đưa giá trị JWT secret, OTP secret, mật khẩu PostgreSQL hoặc tài khoản thật vào tài liệu hay repository.
+- `ApplicationConfig`: đọc biến môi trường qua `System.getenv()`, cài đặt 4 settings interface cho các tầng nghiệp vụ và cache.
+- `HibernateRuntime`: cấu hình HikariCP, `EntityManagerFactory` với 8 entity, tự tạo extension `unaccent` và partial unique index `uq_bookings_one_hold_per_user`.
+- `RedisRuntime`: khởi tạo `RedisClient` kèm connection pool (tên client `janitor-redis`) và kiểm tra `PING` lúc khởi động.
+- `Snowflake`: sinh ID 64-bit phân tán theo `INSTANCE_ID` (`0..1023`), tối đa 4.096 ID/ms mỗi instance.
+- `Sputnik`: cấu hình Jackson `ObjectMapper` dùng chung, hàm bỏ dấu `unaccent`, chuẩn hóa text/email/SĐT Việt Nam và chuyển đổi thời gian theo múi giờ `Asia/Ho_Chi_Minh`.
 
 ## 5.9. Ví dụ luồng xử lý: tạo Booking
 
-Ví dụ ở mức thành phần, không thay thế đặc tả API:
+1. Client gửi `POST /api/bookings` kèm Bearer JWT và JSON `BookingRequest`.
+2. `AuthenticationMiddleware` kiểm tra chữ ký/hạn JWT và gắn `Principal` vào `Context`.
+3. `BookingController` đọc `tripId`, phân nhánh `bookLegacy` (nếu có `?legacy`) hoặc `hold` (mặc định).
+4. `BookingService` lấy thông tin user/trip, kiểm tra trạng thái `SCHEDULED`, hạn chốt `bookingCutoffMinutes` và ánh xạ `quantity` hoặc `seats` sang `SeatSet`.
+5. `JPABookingRepository.reserve` chạy transaction PostgreSQL: cập nhật ghế có điều kiện trên `trips`, chèn `BookingEntity` và bắt vi phạm `uq_bookings_one_hold_per_user`.
+6. Nếu thành công và trip cache đang bật, `CacheTicketingBookingRepository` đưa `tripId` vào hàng đợi xóa cache `economy`; ở chế độ hold, `BookingService` lưu thêm `paymentToken` vào Redis.
+7. `ResponseMapper` chuyển kết quả thành `BookingResponse` (kèm `paymentUrl` nếu là hold) và trả `201 Created`.
 
-1. Client gửi `POST /api/bookings` với JWT và payload đặt vé.
-2. Spring Security xử lý xác thực và quyền truy cập vào endpoint.
-3. `BookingController` tiếp nhận DTO, sau đó chuyển yêu cầu đến `BookingService`.
-4. `BookingService` kiểm tra điều kiện chuyến xe, số lượng vé và quyền nghiệp vụ cần thiết.
-5. Service gọi repository port, adapter sử dụng Spring Data JPA và persistence mapper để đọc/ghi dữ liệu.
-6. Trong `@Transactional`, service khóa Trip bằng `PESSIMISTIC_WRITE`, giảm ghế bằng update có điều kiện không âm rồi lưu Booking; lỗi lưu làm rollback cả phần giảm ghế.
-7. Kết quả được ánh xạ thành `BookingResponse` và trả về client.
-
-Đối với các yêu cầu đồng thời, code kết hợp transaction, khóa bi quan và cập nhật ghế có điều kiện. Hủy Booking khóa Booking rồi Trip, kiểm tra capacity, hoàn ghế rồi cập nhật trạng thái trong cùng giao dịch. `TripBookingIntegrationTest` có test cạnh tranh ghế cuối và rollback; kết quả pass hiện tại chưa xác minh.
-
-## 5.10. Quy tắc phụ thuộc và tổ chức kiểm thử
-
-### Luồng gọi và hướng phụ thuộc
-
-**Luồng gọi khi chạy:** Sơ đồ minh họa nhánh JPA; OTP/quản lý role có nhánh `JdbcTemplate` trực tiếp tại adapter.
+## 5.10. Quy tắc phụ thuộc và kiểm thử
 
 ```mermaid
 flowchart TD
-    A["HTTP Request"]
-    B["Security Filter"]
-    C["Controller"]
-    D["Business Service"]
-    E["Repository Port"]
-    F["Data Adapter"]
-    G["Spring Data JPA"]
-    H[("PostgreSQL")]
-
-    A --> B
-    B --> C
-    C --> D
-    D --> E
-    E --> F
-    F --> G
-    G --> H
+    MAIN["Main"] --> API["api"]
+    MAIN --> IMPL["impl"]
+    MAIN --> BOOT["bootstrap"]
+    API --> DOM["domain"]
+    IMPL --> DOM
+    BOOT -.->|"implements settings"| DOM
 ```
 
-**Hướng phụ thuộc trong thiết kế:**
-
-```mermaid
-flowchart TD
-    API["api/controller"]
-    SERVICE["business/service"]
-    PORT["business/port"]
-    DOMAIN["domain"]
-
-    ADAPTER["data/adapter"]
-    REPO["data/repository"]
-    JPA["Spring Data JPA"]
-
-    SECURITY["security adapters"]
-    NOTIFICATION["notification adapters"]
-
-    API --> SERVICE
-    SERVICE --> PORT
-    SERVICE --> DOMAIN
-
-    ADAPTER -.->|"implements"| PORT
-    ADAPTER --> DOMAIN
-    ADAPTER --> REPO
-
-    REPO --> JPA
-
-    SECURITY -.->|"implements"| PORT
-    NOTIFICATION -.->|"implements"| PORT
-```
-
-Mũi tên adapter trỏ đến port biểu thị **dependency inversion**: Business định nghĩa hợp đồng; hạ tầng phụ thuộc vào hợp đồng để triển khai. Không nên diễn giải sơ đồ gọi lúc chạy thành việc Business import trực tiếp lớp `data/adapter`.
-
-### Test hiện có trong cây `src/test`
-
-| Nhóm | Ví dụ class |
-|---|---|
-| API / HTTP | `AuthHttpIntegrationTest`, `BookingControllerTest`, `AuthRateLimitHttpTest`, `ProfileAndRolesIntegrationTest` |
-| Business | `BookingServiceTest`, `TripServiceTest`, `OperatorServiceTest`, `RoleManagementServiceTest` |
-| Persistence | `AuthPersistenceIntegrationTest`, `TripRepositoryAdapterTest` |
-| Integration | `TripBookingIntegrationTest`, `CoreCatalogWorkflowIntegrationTest`, `AdminManagementIntegrationTest` |
-| Security / Notification | `JwtAuthenticationFilterTest`, `JwtServiceTest`, `AuthRequestRateLimiterTest`, `SmtpEmailVerificationSenderTest` |
-
-Bài kiểm thử tải trên Kaggle CPU được lưu riêng trong `load-tests/`, tránh nhầm với unit/integration test Maven.
-
+- Chạy kiểm thử Maven: `mvn test` (dùng JUnit Jupiter 5.11.0 và Surefire 3.5.4 khai báo trong `pom.xml`).
+- Bộ request thử nghiệm thủ công nằm trong `requests/*.http` (chỉnh `@baseUrl` về `http://localhost:8080` và ID thực tế trước khi chạy).
+- Kịch bản và kết quả kiểm thử tải trên Kaggle CPU nằm trong `load-tests/`.

@@ -1,2440 +1,1363 @@
 {
-    "openapi": "3.1.0",
-    "info": {
-        "title": "Bus Booking API",
-        "description": "Register, verify email OTP, then login and send the access JWT as Bearer",
-        "version": "1.0"
-    },
-    "servers": [
-        {
-            "url": "http://localhost:8085",
-            "description": "Generated server url"
-        }
-    ],
-    "tags": [
-        {
-            "name": "Authentication",
-            "description": "Email OTP registration and JWT access"
-        }
-    ],
-    "paths": {
-        "/api/users/me": {
-            "get": {
-                "tags": [
-                    "User profile"
-                ],
-                "summary": "Read your own profile",
-                "operationId": "profile",
-                "responses": {
-                    "400": {
-                        "description": "Invalid profile fields",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication required",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "put": {
-                "tags": [
-                    "User profile"
-                ],
-                "summary": "Replace your full name and Vietnamese contact phone",
-                "operationId": "update",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UpdateProfileRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "400": {
-                        "description": "Invalid profile fields",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication required",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/vehicles/{vehicleId}": {
-            "put": {
-                "tags": [
-                    "admin-vehicle-controller"
-                ],
-                "summary": "Replace vehicle details and lifecycle status",
-                "operationId": "update_1",
-                "parameters": [
-                    {
-                        "name": "vehicleId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/VehicleRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/VehicleResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/users/{userId}/role": {
-            "put": {
-                "tags": [
-                    "Super admin role management"
-                ],
-                "summary": "SUPER_ADMIN only: assign USER or ADMIN; never change the super admin",
-                "operationId": "changeRole",
-                "parameters": [
-                    {
-                        "name": "userId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ChangeRoleRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "400": {
-                        "description": "Only USER/ADMIN may be assigned",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication required",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Only SUPER_ADMIN may manage roles; the root role is immutable",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Target user not found",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "Promotion requires active verified target",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/trips/{tripId}": {
-            "put": {
-                "tags": [
-                    "admin-trip-controller"
-                ],
-                "summary": "Update a scheduled trip while preserving confirmed booked seats",
-                "operationId": "update_2",
-                "parameters": [
-                    {
-                        "name": "tripId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/TripRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/TripResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "delete": {
-                "tags": [
-                    "admin-trip-controller"
-                ],
-                "summary": "Soft cancel a trip",
-                "description": "Phase 1: confirmed bookings cause 409. No refunds or booking cancellation. Repeated cancellation returns the cancelled trip.",
-                "operationId": "cancel",
-                "parameters": [
-                    {
-                        "name": "tripId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/TripResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/routes/{routeId}": {
-            "put": {
-                "tags": [
-                    "admin-route-controller"
-                ],
-                "summary": "Replace a transport route",
-                "operationId": "update_3",
-                "parameters": [
-                    {
-                        "name": "routeId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/RouteRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/RouteResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/operators/{operatorId}": {
-            "put": {
-                "tags": [
-                    "admin-operator-controller"
-                ],
-                "summary": "Replace a bus operator",
-                "operationId": "update_4",
-                "parameters": [
-                    {
-                        "name": "operatorId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/OperatorRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/OperatorResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/locations/{locationId}": {
-            "put": {
-                "tags": [
-                    "admin-location-controller"
-                ],
-                "summary": "Replace a location",
-                "operationId": "update_5",
-                "parameters": [
-                    {
-                        "name": "locationId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/LocationRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/LocationResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/bookings": {
-            "post": {
-                "tags": [
-                    "booking-controller"
-                ],
-                "operationId": "create",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/BookingRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/BookingResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/auth/verify-email": {
-            "post": {
-                "tags": [
-                    "Authentication"
-                ],
-                "summary": "Verify a six-digit email code; does not issue a JWT",
-                "operationId": "verify",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/VerifyEmailRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "400": {
-                        "description": "Invalid request or verification code",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication failed",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Request limit or resend cooldown",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "204": {
-                        "description": "No Content"
-                    }
-                }
-            }
-        },
-        "/api/auth/resend-verification": {
-            "post": {
-                "tags": [
-                    "Authentication"
-                ],
-                "summary": "Request another code if the account is eligible",
-                "operationId": "resend",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ResendVerificationRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "400": {
-                        "description": "Invalid request or verification code",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication failed",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Request limit or resend cooldown",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "SMTP unavailable",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "202": {
-                        "description": "Accepted",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MessageResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/auth/register": {
-            "post": {
-                "tags": [
-                    "Authentication"
-                ],
-                "summary": "Register a USER and send an email verification code",
-                "operationId": "register",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/RegisterRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "409": {
-                        "description": "Email already registered",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "SMTP unavailable; account remains pending",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request or verification code",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication failed",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Request limit or resend cooldown",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "201": {
-                        "description": "Created",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/UserResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/auth/login": {
-            "post": {
-                "tags": [
-                    "Authentication"
-                ],
-                "summary": "Login after email verification and receive an access JWT",
-                "operationId": "login",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/LoginRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "400": {
-                        "description": "Invalid request or verification code",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication failed",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Request limit or resend cooldown",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/admin/vehicles": {
-            "get": {
-                "tags": [
-                    "admin-vehicle-controller"
-                ],
-                "summary": "List vehicles with optional text, operator and status filters",
-                "operationId": "list",
-                "parameters": [
-                    {
-                        "name": "q",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "operatorId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "status",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "enum": [
-                                "ACTIVE",
-                                "INACTIVE",
-                                "MAINTENANCE"
-                            ]
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/VehicleResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "admin-vehicle-controller"
-                ],
-                "summary": "Create an active vehicle",
-                "operationId": "create_1",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateVehicleRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/VehicleResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/trips": {
-            "get": {
-                "tags": [
-                    "admin-trip-controller"
-                ],
-                "summary": "List trips in all states with optional admin filters",
-                "operationId": "list_1",
-                "parameters": [
-                    {
-                        "name": "routeId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "status",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "enum": [
-                                "SCHEDULED",
-                                "IN_PROGRESS",
-                                "COMPLETED",
-                                "CANCELLED"
-                            ]
-                        }
-                    },
-                    {
-                        "name": "departureDate",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "format": "date"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/TripResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "admin-trip-controller"
-                ],
-                "summary": "Create a scheduled trip using the vehicle capacity",
-                "operationId": "create_2",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/TripRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "201": {
-                        "description": "Scheduled trip created",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/TripResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/routes": {
-            "get": {
-                "tags": [
-                    "admin-route-controller"
-                ],
-                "summary": "List routes with optional endpoint and status filters",
-                "operationId": "list_2",
-                "parameters": [
-                    {
-                        "name": "originId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "destinationId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "status",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "enum": [
-                                "ACTIVE",
-                                "INACTIVE"
-                            ]
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/RouteResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "admin-route-controller"
-                ],
-                "summary": "Create an active transport route",
-                "operationId": "create_3",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateRouteRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/RouteResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/operators": {
-            "get": {
-                "tags": [
-                    "admin-operator-controller"
-                ],
-                "summary": "List bus operators with optional text and status filters",
-                "operationId": "list_3",
-                "parameters": [
-                    {
-                        "name": "q",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "status",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "enum": [
-                                "ACTIVE",
-                                "INACTIVE"
-                            ]
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/OperatorResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "admin-operator-controller"
-                ],
-                "summary": "Create an active bus operator",
-                "operationId": "create_4",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateOperatorRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/OperatorResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/locations": {
-            "get": {
-                "tags": [
-                    "admin-location-controller"
-                ],
-                "summary": "List locations with optional text search",
-                "operationId": "list_4",
-                "parameters": [
-                    {
-                        "name": "q",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/LocationResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "admin-location-controller"
-                ],
-                "summary": "Create a location",
-                "operationId": "create_5",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/LocationRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/LocationResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/users/me/bookings": {
-            "get": {
-                "tags": [
-                    "booking-controller"
-                ],
-                "operationId": "history",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/BookingHistoryResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/trips": {
-            "get": {
-                "tags": [
-                    "trip-controller"
-                ],
-                "operationId": "searchTrips",
-                "parameters": [
-                    {
-                        "name": "originId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "destinationId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "departureDate",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "format": "date"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/TripResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/trips/{tripId}": {
-            "get": {
-                "tags": [
-                    "trip-controller"
-                ],
-                "operationId": "getTripById",
-                "parameters": [
-                    {
-                        "name": "tripId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/TripResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/locations": {
-            "get": {
-                "tags": [
-                    "location-controller"
-                ],
-                "summary": "List locations for trip search",
-                "operationId": "list_5",
-                "parameters": [
-                    {
-                        "name": "q",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/LocationResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/bookings/{bookingId}": {
-            "get": {
-                "tags": [
-                    "booking-controller"
-                ],
-                "operationId": "get",
-                "parameters": [
-                    {
-                        "name": "bookingId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/BookingResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "delete": {
-                "tags": [
-                    "booking-controller"
-                ],
-                "operationId": "cancel_1",
-                "parameters": [
-                    {
-                        "name": "bookingId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/BookingResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/auth/me": {
-            "get": {
-                "tags": [
-                    "Authentication"
-                ],
-                "summary": "Read the current authenticated account",
-                "operationId": "me",
-                "responses": {
-                    "400": {
-                        "description": "Invalid request or verification code",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Authentication failed",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Request limit or resend cooldown",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/bookings": {
-            "get": {
-                "tags": [
-                    "admin-booking-controller"
-                ],
-                "summary": "List bookings across all users with optional filters",
-                "operationId": "list_6",
-                "parameters": [
-                    {
-                        "name": "userId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "tripId",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "status",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "enum": [
-                                "CONFIRMED",
-                                "CANCELLED"
-                            ]
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/BookingResponse"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/error": {
-            "get": {
-                "tags": [
-                    "api-error-controller"
-                ],
-                "operationId": "error",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "put": {
-                "tags": [
-                    "api-error-controller"
-                ],
-                "operationId": "error_2",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "post": {
-                "tags": [
-                    "api-error-controller"
-                ],
-                "operationId": "error_1",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "tags": [
-                    "api-error-controller"
-                ],
-                "operationId": "error_3",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "options": {
-                "tags": [
-                    "api-error-controller"
-                ],
-                "operationId": "error_6",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "head": {
-                "tags": [
-                    "api-error-controller"
-                ],
-                "operationId": "error_5",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "patch": {
-                "tags": [
-                    "api-error-controller"
-                ],
-                "operationId": "error_4",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    },
-    "components": {
-        "schemas": {
-            "UpdateProfileRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "fullName": {
-                        "type": "string"
-                    },
-                    "phone": {
-                        "type": "string"
-                    }
-                }
-            },
-            "ErrorResponse": {
-                "type": "object",
-                "properties": {
-                    "timestamp": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "status": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "error": {
-                        "type": "string"
-                    },
-                    "message": {
-                        "type": "string"
-                    },
-                    "path": {
-                        "type": "string"
-                    },
-                    "details": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "string"
-                        }
-                    }
-                }
-            },
-            "VehicleRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "operatorId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "licensePlate": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "vehicleType": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "seatCapacity": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "ACTIVE",
-                            "INACTIVE",
-                            "MAINTENANCE"
-                        ]
-                    }
-                },
-                "required": [
-                    "licensePlate",
-                    "operatorId",
-                    "seatCapacity",
-                    "status",
-                    "vehicleType"
-                ]
-            },
-            "OperatorDetails": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "name": {
-                        "type": "string"
-                    }
-                }
-            },
-            "VehicleResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "operator": {
-                        "$ref": "#/components/schemas/OperatorDetails"
-                    },
-                    "licensePlate": {
-                        "type": "string"
-                    },
-                    "vehicleType": {
-                        "type": "string"
-                    },
-                    "seatCapacity": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "ACTIVE",
-                            "INACTIVE",
-                            "MAINTENANCE"
-                        ]
-                    },
-                    "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    }
-                }
-            },
-            "ChangeRoleRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "role": {
-                        "type": "string",
-                        "enum": [
-                            "USER",
-                            "ADMIN"
-                        ]
-                    }
-                },
-                "required": [
-                    "role"
-                ]
-            },
-            "TripRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "routeId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "vehicleId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "departureTime": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "arrivalTime": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "price": {
-                        "type": "number",
-                        "minimum": 0
-                    }
-                },
-                "required": [
-                    "arrivalTime",
-                    "departureTime",
-                    "price",
-                    "routeId",
-                    "vehicleId"
-                ]
-            },
-            "RouteDetails": {
-                "type": "object",
-                "properties": {
-                    "origin": {
-                        "type": "string"
-                    },
-                    "destination": {
-                        "type": "string"
-                    },
-                    "estimatedDurationMinutes": {
-                        "type": "integer",
-                        "format": "int32"
-                    }
-                }
-            },
-            "TripResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "routeId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "vehicleId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "route": {
-                        "$ref": "#/components/schemas/RouteDetails"
-                    },
-                    "vehicle": {
-                        "$ref": "#/components/schemas/VehicleDetails"
-                    },
-                    "origin": {
-                        "type": "string"
-                    },
-                    "destination": {
-                        "type": "string"
-                    },
-                    "vehicleType": {
-                        "type": "string"
-                    },
-                    "operatorName": {
-                        "type": "string"
-                    },
-                    "departureTime": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "arrivalTime": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "price": {
-                        "type": "number"
-                    },
-                    "availableSeats": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "SCHEDULED",
-                            "IN_PROGRESS",
-                            "COMPLETED",
-                            "CANCELLED"
-                        ]
-                    }
-                }
-            },
-            "VehicleDetails": {
-                "type": "object",
-                "properties": {
-                    "vehicleType": {
-                        "type": "string"
-                    },
-                    "seatCapacity": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "operatorName": {
-                        "type": "string"
-                    }
-                }
-            },
-            "RouteRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "originId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "destinationId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "estimatedDurationMinutes": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "ACTIVE",
-                            "INACTIVE"
-                        ]
-                    }
-                },
-                "required": [
-                    "destinationId",
-                    "estimatedDurationMinutes",
-                    "originId",
-                    "status"
-                ]
-            },
-            "LocationResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "province": {
-                        "type": "string"
-                    },
-                    "address": {
-                        "type": "string"
-                    }
-                }
-            },
-            "RouteResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "origin": {
-                        "$ref": "#/components/schemas/LocationResponse"
-                    },
-                    "destination": {
-                        "$ref": "#/components/schemas/LocationResponse"
-                    },
-                    "estimatedDurationMinutes": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "ACTIVE",
-                            "INACTIVE"
-                        ]
-                    }
-                }
-            },
-            "OperatorRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "address": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "phone": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "email": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "ACTIVE",
-                            "INACTIVE"
-                        ]
-                    }
-                },
-                "required": [
-                    "address",
-                    "email",
-                    "name",
-                    "phone",
-                    "status"
-                ]
-            },
-            "OperatorResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "address": {
-                        "type": "string"
-                    },
-                    "phone": {
-                        "type": "string"
-                    },
-                    "email": {
-                        "type": "string"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "ACTIVE",
-                            "INACTIVE"
-                        ]
-                    },
-                    "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    }
-                }
-            },
-            "LocationRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "province": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "address": {
-                        "type": "string",
-                        "minLength": 1
-                    }
-                },
-                "required": [
-                    "address",
-                    "name",
-                    "province"
-                ]
-            },
-            "BookingRequest": {
-                "type": "object",
-                "properties": {
-                    "tripId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "passengerName": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "passengerPhone": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "quantity": {
-                        "type": "integer",
-                        "format": "int32",
-                        "minimum": 1
-                    }
-                },
-                "required": [
-                    "passengerName",
-                    "passengerPhone",
-                    "tripId"
-                ]
-            },
-            "BookingResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "bookingCode": {
-                        "type": "string"
-                    },
-                    "tripId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "passengerName": {
-                        "type": "string"
-                    },
-                    "passengerPhone": {
-                        "type": "string"
-                    },
-                    "quantity": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "unitPrice": {
-                        "type": "number"
-                    },
-                    "totalAmount": {
-                        "type": "number"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "CONFIRMED",
-                            "CANCELLED"
-                        ]
-                    },
-                    "bookedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    }
-                }
-            },
-            "VerifyEmailRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "email": {
-                        "type": "string"
-                    },
-                    "code": {
-                        "type": "string",
-                        "pattern": "[0-9]{6}"
-                    }
-                },
-                "required": [
-                    "code"
-                ]
-            },
-            "ResendVerificationRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "email": {
-                        "type": "string"
-                    }
-                }
-            },
-            "MessageResponse": {
-                "type": "object",
-                "properties": {
-                    "message": {
-                        "type": "string"
-                    }
-                }
-            },
-            "RegisterRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "fullName": {
-                        "type": "string"
-                    },
-                    "email": {
-                        "type": "string"
-                    },
-                    "password": {
-                        "type": "string",
-                        "format": "password",
-                        "writeOnly": true
-                    },
-                    "phone": {
-                        "type": "string"
-                    }
-                }
-            },
-            "UserResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "fullName": {
-                        "type": "string"
-                    },
-                    "email": {
-                        "type": "string"
-                    },
-                    "phone": {
-                        "type": "string"
-                    },
-                    "role": {
-                        "type": "string",
-                        "enum": [
-                            "USER",
-                            "ADMIN",
-                            "SUPER_ADMIN"
-                        ]
-                    },
-                    "emailVerified": {
-                        "type": "boolean"
-                    }
-                }
-            },
-            "LoginRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "email": {
-                        "type": "string"
-                    },
-                    "password": {
-                        "type": "string",
-                        "format": "password",
-                        "writeOnly": true
-                    }
-                }
-            },
-            "CreateVehicleRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "operatorId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "licensePlate": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "vehicleType": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "seatCapacity": {
-                        "type": "integer",
-                        "format": "int32"
-                    }
-                },
-                "required": [
-                    "licensePlate",
-                    "operatorId",
-                    "seatCapacity",
-                    "vehicleType"
-                ]
-            },
-            "CreateRouteRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "originId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "destinationId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "estimatedDurationMinutes": {
-                        "type": "integer",
-                        "format": "int32"
-                    }
-                },
-                "required": [
-                    "destinationId",
-                    "estimatedDurationMinutes",
-                    "originId"
-                ]
-            },
-            "CreateOperatorRequest": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "address": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "phone": {
-                        "type": "string",
-                        "minLength": 1
-                    },
-                    "email": {
-                        "type": "string",
-                        "minLength": 1
-                    }
-                },
-                "required": [
-                    "address",
-                    "email",
-                    "name",
-                    "phone"
-                ]
-            },
-            "BookingHistoryResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "bookingCode": {
-                        "type": "string"
-                    },
-                    "tripId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "passengerName": {
-                        "type": "string"
-                    },
-                    "passengerPhone": {
-                        "type": "string"
-                    },
-                    "quantity": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "totalAmount": {
-                        "type": "number"
-                    },
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "CONFIRMED",
-                            "CANCELLED"
-                        ]
-                    },
-                    "bookedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    }
-                }
-            }
-        },
-        "securitySchemes": {
-            "bearerAuth": {
-                "type": "http",
-                "scheme": "bearer",
-                "bearerFormat": "JWT"
-            }
-        }
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Bus Booking API (Phase 2)",
+    "description": "Javalin 7 / Java 25 REST API for BusBooking Phase 2. All entity IDs are 64-bit Snowflake IDs encoded as JSON strings. Local timestamps use Asia/Ho_Chi_Minh (yyyy-MM-dd'T'HH:mm:ss).",
+    "version": "2.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Default local Javalin server (SERVER_PORT=8080)"
     }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health check",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Register a USER account and issue a 6-digit email verification code",
+        "operationId": "register",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created (unverified)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Authenticate with email and password and receive an HS256 Bearer JWT",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Get current authenticated user profile",
+        "operationId": "authMe",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Current user",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Verify email address using 6-digit OTP",
+        "operationId": "verifyEmail",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VerifyEmailRequest" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Email verified" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Resend email verification OTP (subject to per-email cooldown)",
+        "operationId": "resendVerification",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ResendVerificationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MessageResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": ["User Profile"],
+        "summary": "Read own profile",
+        "operationId": "getMyProfile",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Current user profile",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "tags": ["User Profile"],
+        "summary": "Update own fullName and Vietnamese phone number",
+        "operationId": "updateMyProfile",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user profile",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/users/me/bookings": {
+      "get": {
+        "tags": ["Bookings"],
+        "summary": "List booking history for the authenticated user",
+        "operationId": "myBookingHistory",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Booking history ordered by booking ID descending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/BookingHistoryResponse" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/locations": {
+      "get": {
+        "tags": ["Public Catalog"],
+        "summary": "List or search locations (accent- and case-insensitive)",
+        "operationId": "listPublicLocations",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching locations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/LocationResponse" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trips": {
+      "get": {
+        "tags": ["Public Trips"],
+        "summary": "Search trips by optional originId, destinationId, and departureDate (Asia/Ho_Chi_Minh)",
+        "operationId": "searchPublicTrips",
+        "parameters": [
+          {
+            "name": "originId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "destinationId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "departureDate",
+            "in": "query",
+            "required": false,
+            "description": "yyyy-MM-dd in Asia/Ho_Chi_Minh",
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching trips ordered by departureTime",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/TripResponse" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/trips/{tripId}": {
+      "get": {
+        "tags": ["Public Trips"],
+        "summary": "Get public details of a trip",
+        "operationId": "getPublicTrip",
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/bookings": {
+      "post": {
+        "tags": ["Bookings"],
+        "summary": "Create a booking hold (PAYMENT_HOLDING) or direct CONFIRMED booking with ?legacy",
+        "operationId": "createBooking",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "legacy",
+            "in": "query",
+            "required": false,
+            "description": "When present, skips payment hold and creates CONFIRMED booking directly",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BookingRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booking created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookingResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/bookings/{bookingId}": {
+      "get": {
+        "tags": ["Bookings"],
+        "summary": "Get booking details (owner or ADMIN/SUPER_ADMIN)",
+        "operationId": "getBooking",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookingResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "tags": ["Bookings"],
+        "summary": "Cancel a booking or abandon a hold before the trip cutoff",
+        "operationId": "cancelBooking",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated booking (ABANDONED_PAYMENT or CANCELLED)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookingResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/users/{userId}/role": {
+      "put": {
+        "tags": ["Admin Role Management"],
+        "summary": "Change a user's role between USER and ADMIN (SUPER_ADMIN only)",
+        "operationId": "changeUserRole",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ChangeRoleRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/bookings": {
+      "get": {
+        "tags": ["Admin Bookings"],
+        "summary": "List bookings across the system with optional filters",
+        "operationId": "adminListBookings",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "userId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "tripId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/BookingStatus" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/BookingResponse" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/trips": {
+      "get": {
+        "tags": ["Admin Trips"],
+        "summary": "List trips with optional routeId, status, and departureDate filters",
+        "operationId": "adminListTrips",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "routeId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/TripStatus" } },
+          { "name": "departureDate", "in": "query", "required": false, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching trips",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/TripResponse" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Admin Trips"],
+        "summary": "Create a SCHEDULED trip",
+        "operationId": "createTrip",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TripRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Trip created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/trips/{tripId}": {
+      "put": {
+        "tags": ["Admin Trips"],
+        "summary": "Update a SCHEDULED future trip",
+        "operationId": "updateTrip",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "tripId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TripRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trip updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "tags": ["Admin Trips"],
+        "summary": "Cancel a SCHEDULED or IN_PROGRESS trip, abandoning holds and refunding CONFIRMED bookings",
+        "operationId": "cancelTrip",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "tripId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip cancelled",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/locations": {
+      "get": {
+        "tags": ["Admin Locations"],
+        "summary": "List or search locations",
+        "operationId": "adminListLocations",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Locations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/LocationResponse" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Admin Locations"],
+        "summary": "Create a location",
+        "operationId": "createLocation",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LocationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Location created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LocationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/locations/{locationId}": {
+      "put": {
+        "tags": ["Admin Locations"],
+        "summary": "Update a location",
+        "operationId": "updateLocation",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "locationId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LocationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Location updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LocationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/operators": {
+      "get": {
+        "tags": ["Admin Operators"],
+        "summary": "List or filter bus operators",
+        "operationId": "adminListOperators",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/ActiveStatus" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operators",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/OperatorResponse" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Admin Operators"],
+        "summary": "Create an ACTIVE bus operator",
+        "operationId": "createOperator",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateOperatorRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operator created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OperatorResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/operators/{operatorId}": {
+      "put": {
+        "tags": ["Admin Operators"],
+        "summary": "Update a bus operator and its status",
+        "operationId": "updateOperator",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "operatorId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/OperatorRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operator updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OperatorResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/routes": {
+      "get": {
+        "tags": ["Admin Routes"],
+        "summary": "List or filter routes",
+        "operationId": "adminListRoutes",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "originId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "destinationId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/ActiveStatus" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Routes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RouteResponse" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Admin Routes"],
+        "summary": "Create an ACTIVE directed route",
+        "operationId": "createRoute",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateRouteRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Route created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RouteResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/routes/{routeId}": {
+      "put": {
+        "tags": ["Admin Routes"],
+        "summary": "Update a route",
+        "operationId": "updateRoute",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "routeId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RouteRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Route updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RouteResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/vehicles": {
+      "get": {
+        "tags": ["Admin Vehicles"],
+        "summary": "List or filter vehicles",
+        "operationId": "adminListVehicles",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "operatorId", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/VehicleStatus" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/VehicleResponse" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["Admin Vehicles"],
+        "summary": "Create an ACTIVE vehicle with optional assigned seatLabels",
+        "operationId": "createVehicle",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateVehicleRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Vehicle created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VehicleResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/admin/vehicles/{vehicleId}": {
+      "put": {
+        "tags": ["Admin Vehicles"],
+        "summary": "Update a vehicle's operatorId and status (plate, type, capacity, seatLabels are immutable)",
+        "operationId": "updateVehicle",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "vehicleId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VehicleRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Vehicle updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VehicleResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Standard JSON error response",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ActiveStatus": {
+        "type": "string",
+        "enum": ["ACTIVE", "INACTIVE"]
+      },
+      "BookingStatus": {
+        "type": "string",
+        "enum": ["PAYMENT_HOLDING", "CONFIRMED", "ABANDONED_PAYMENT", "CANCELLED"]
+      },
+      "SeatsType": {
+        "type": "string",
+        "enum": ["OPEN_SEATING", "ASSIGNED_SEATING"]
+      },
+      "TripStatus": {
+        "type": "string",
+        "enum": ["SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]
+      },
+      "UserRole": {
+        "type": "string",
+        "enum": ["USER", "ADMIN", "SUPER_ADMIN"]
+      },
+      "VehicleStatus": {
+        "type": "string",
+        "enum": ["ACTIVE", "INACTIVE", "MAINTENANCE"]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "example": "UP" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["timestamp", "status", "error", "message", "path"],
+        "properties": {
+          "timestamp": { "type": "string", "example": "2026-12-07T09:15:30" },
+          "status": { "type": "integer" },
+          "error": { "type": "string" },
+          "message": { "type": "string" },
+          "path": { "type": "string" },
+          "details": { "type": ["object", "null"] }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "message": { "type": "string" }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["fullName", "email", "password", "phone"],
+        "properties": {
+          "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "email": { "type": "string", "maxLength": 100 },
+          "password": { "type": "string", "minLength": 8, "maxLength": 128 },
+          "phone": { "type": "string", "maxLength": 20 }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string" },
+          "password": { "type": "string" }
+        }
+      },
+      "VerifyEmailRequest": {
+        "type": "object",
+        "required": ["email", "code"],
+        "properties": {
+          "email": { "type": "string" },
+          "code": { "type": "string", "pattern": "^[0-9]{6}$" }
+        }
+      },
+      "ResendVerificationRequest": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": { "type": "string" }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "required": ["fullName", "phone"],
+        "properties": {
+          "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "phone": { "type": "string", "maxLength": 20 }
+        }
+      },
+      "ChangeRoleRequest": {
+        "type": "object",
+        "required": ["role"],
+        "properties": {
+          "role": { "type": "string", "enum": ["USER", "ADMIN"] }
+        }
+      },
+      "UserResponse": {
+        "type": "object",
+        "required": ["id", "fullName", "email", "phone", "role", "emailVerified"],
+        "properties": {
+          "id": { "type": "string" },
+          "fullName": { "type": "string" },
+          "email": { "type": "string" },
+          "phone": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/UserRole" },
+          "emailVerified": { "type": "boolean" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": ["token", "tokenType", "expiresIn", "user"],
+        "properties": {
+          "token": { "type": "string" },
+          "tokenType": { "type": "string", "example": "Bearer" },
+          "expiresIn": { "type": "integer", "format": "int64" },
+          "user": { "$ref": "#/components/schemas/UserResponse" }
+        }
+      },
+      "LocationRequest": {
+        "type": "object",
+        "required": ["name", "province", "address"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 100 },
+          "province": { "type": "string", "maxLength": 100 },
+          "address": { "type": "string", "maxLength": 255 }
+        }
+      },
+      "LocationResponse": {
+        "type": "object",
+        "required": ["id", "name", "province", "address"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "province": { "type": "string" },
+          "address": { "type": "string" }
+        }
+      },
+      "CreateOperatorRequest": {
+        "type": "object",
+        "required": ["name", "address", "phone", "email"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 150 },
+          "address": { "type": "string", "maxLength": 255 },
+          "phone": { "type": "string", "maxLength": 20 },
+          "email": { "type": "string", "maxLength": 100 }
+        }
+      },
+      "OperatorRequest": {
+        "type": "object",
+        "required": ["name", "address", "phone", "email", "status"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 150 },
+          "address": { "type": "string", "maxLength": 255 },
+          "phone": { "type": "string", "maxLength": 20 },
+          "email": { "type": "string", "maxLength": 100 },
+          "status": { "$ref": "#/components/schemas/ActiveStatus" }
+        }
+      },
+      "OperatorDetails": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" }
+        }
+      },
+      "OperatorResponse": {
+        "type": "object",
+        "required": ["id", "name", "address", "phone", "email", "status", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "address": { "type": "string" },
+          "phone": { "type": "string" },
+          "email": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/ActiveStatus" },
+          "createdAt": { "type": "string" }
+        }
+      },
+      "CreateRouteRequest": {
+        "type": "object",
+        "required": ["originId", "destinationId", "estimatedDurationMinutes"],
+        "properties": {
+          "originId": { "type": "string" },
+          "destinationId": { "type": "string" },
+          "estimatedDurationMinutes": { "type": "integer", "minimum": 1, "maximum": 10080 }
+        }
+      },
+      "RouteRequest": {
+        "type": "object",
+        "required": ["originId", "destinationId", "estimatedDurationMinutes", "status"],
+        "properties": {
+          "originId": { "type": "string" },
+          "destinationId": { "type": "string" },
+          "estimatedDurationMinutes": { "type": "integer", "minimum": 1, "maximum": 10080 },
+          "status": { "$ref": "#/components/schemas/ActiveStatus" }
+        }
+      },
+      "RouteDetails": {
+        "type": "object",
+        "required": ["origin", "destination", "estimatedDurationMinutes"],
+        "properties": {
+          "origin": { "type": "string" },
+          "destination": { "type": "string" },
+          "estimatedDurationMinutes": { "type": "integer" }
+        }
+      },
+      "RouteResponse": {
+        "type": "object",
+        "required": ["id", "origin", "destination", "estimatedDurationMinutes", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "origin": { "$ref": "#/components/schemas/LocationResponse" },
+          "destination": { "$ref": "#/components/schemas/LocationResponse" },
+          "estimatedDurationMinutes": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/ActiveStatus" }
+        }
+      },
+      "CreateVehicleRequest": {
+        "type": "object",
+        "required": ["operatorId", "licensePlate", "vehicleType", "seatCapacity"],
+        "properties": {
+          "operatorId": { "type": "string" },
+          "licensePlate": { "type": "string", "maxLength": 20 },
+          "vehicleType": { "type": "string", "maxLength": 50 },
+          "seatCapacity": { "type": "integer", "minimum": 1, "maximum": 128 },
+          "seatLabels": {
+            "type": ["array", "null"],
+            "items": { "type": "string", "maxLength": 32 }
+          }
+        }
+      },
+      "VehicleRequest": {
+        "type": "object",
+        "required": ["operatorId", "licensePlate", "vehicleType", "seatCapacity", "status"],
+        "properties": {
+          "operatorId": { "type": "string" },
+          "licensePlate": { "type": "string", "maxLength": 20 },
+          "vehicleType": { "type": "string", "maxLength": 50 },
+          "seatCapacity": { "type": "integer", "minimum": 1, "maximum": 128 },
+          "status": { "$ref": "#/components/schemas/VehicleStatus" },
+          "seatLabels": {
+            "type": ["array", "null"],
+            "items": { "type": "string", "maxLength": 32 }
+          }
+        }
+      },
+      "VehicleDetails": {
+        "type": "object",
+        "required": ["vehicleType", "seatCapacity", "operatorName"],
+        "properties": {
+          "vehicleType": { "type": "string" },
+          "seatCapacity": { "type": "integer" },
+          "operatorName": { "type": "string" }
+        }
+      },
+      "VehicleResponse": {
+        "type": "object",
+        "required": ["id", "operator", "licensePlate", "vehicleType", "seatCapacity", "status", "createdAt", "seatLabels"],
+        "properties": {
+          "id": { "type": "string" },
+          "operator": { "$ref": "#/components/schemas/OperatorDetails" },
+          "licensePlate": { "type": "string" },
+          "vehicleType": { "type": "string" },
+          "seatCapacity": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/VehicleStatus" },
+          "createdAt": { "type": "string" },
+          "seatLabels": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "TripRequest": {
+        "type": "object",
+        "required": ["routeId", "vehicleId", "departureTime", "arrivalTime", "price"],
+        "properties": {
+          "routeId": { "type": "string" },
+          "vehicleId": { "type": "string" },
+          "departureTime": { "type": "string", "example": "2026-12-20T08:00:00" },
+          "arrivalTime": { "type": "string", "example": "2026-12-20T14:00:00" },
+          "price": { "type": "integer", "format": "int64", "minimum": 0 },
+          "seatsType": { "$ref": "#/components/schemas/SeatsType" },
+          "totalSeats": { "type": ["integer", "null"], "minimum": 1 },
+          "maskedSeatNames": {
+            "type": ["array", "null"],
+            "items": { "type": "string", "maxLength": 32 }
+          },
+          "bookingCutoffMinutes": { "type": ["integer", "null"], "minimum": 10, "maximum": 1440 }
+        }
+      },
+      "TripResponse": {
+        "type": "object",
+        "required": [
+          "id", "routeId", "vehicleId", "route", "vehicle",
+          "origin", "destination", "vehicleType", "operatorName",
+          "departureTime", "arrivalTime", "price", "availableSeats",
+          "status", "seatsType", "totalSeats", "assignedSeatNames", "bookedSeatNames"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "routeId": { "type": "string" },
+          "vehicleId": { "type": "string" },
+          "route": { "$ref": "#/components/schemas/RouteDetails" },
+          "vehicle": { "$ref": "#/components/schemas/VehicleDetails" },
+          "origin": { "type": "string" },
+          "destination": { "type": "string" },
+          "vehicleType": { "type": "string" },
+          "operatorName": { "type": "string" },
+          "departureTime": { "type": "string" },
+          "arrivalTime": { "type": "string" },
+          "price": { "type": "integer", "format": "int64" },
+          "availableSeats": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/TripStatus" },
+          "seatsType": { "$ref": "#/components/schemas/SeatsType" },
+          "totalSeats": { "type": "integer" },
+          "assignedSeatNames": { "type": "array", "items": { "type": "string" } },
+          "bookedSeatNames": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "BookingRequest": {
+        "type": "object",
+        "required": ["tripId"],
+        "properties": {
+          "tripId": { "type": "string" },
+          "passengerName": { "type": ["string", "null"], "maxLength": 100 },
+          "passengerPhone": { "type": ["string", "null"], "maxLength": 20 },
+          "quantity": { "type": ["integer", "null"], "minimum": 1, "maximum": 6 },
+          "seats": {
+            "type": ["array", "null"],
+            "items": { "type": "string", "maxLength": 32 }
+          }
+        }
+      },
+      "BookingResponse": {
+        "type": "object",
+        "required": [
+          "id", "bookingCode", "tripId", "passengerName", "passengerPhone",
+          "quantity", "unitPrice", "totalAmount", "status", "seats", "paymentStartTime"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "bookingCode": { "type": "string" },
+          "tripId": { "type": "string" },
+          "passengerName": { "type": "string" },
+          "passengerPhone": { "type": "string" },
+          "quantity": { "type": "integer" },
+          "unitPrice": { "type": "integer", "format": "int64" },
+          "totalAmount": { "type": "integer", "format": "int64" },
+          "status": { "$ref": "#/components/schemas/BookingStatus" },
+          "bookedAt": { "type": ["string", "null"] },
+          "seats": { "type": "array", "items": { "type": "string" } },
+          "paymentStartTime": { "type": "string" },
+          "paymentUrl": { "type": ["string", "null"] }
+        }
+      },
+      "BookingHistoryResponse": {
+        "type": "object",
+        "required": [
+          "id", "bookingCode", "tripId", "passengerName", "passengerPhone",
+          "quantity", "totalAmount", "status", "seats", "paymentStartTime"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "bookingCode": { "type": "string" },
+          "tripId": { "type": "string" },
+          "passengerName": { "type": "string" },
+          "passengerPhone": { "type": "string" },
+          "quantity": { "type": "integer" },
+          "totalAmount": { "type": "integer", "format": "int64" },
+          "status": { "$ref": "#/components/schemas/BookingStatus" },
+          "bookedAt": { "type": ["string", "null"] },
+          "seats": { "type": "array", "items": { "type": "string" } },
+          "paymentStartTime": { "type": "string" }
+        }
+      }
+    }
+  }
 }
