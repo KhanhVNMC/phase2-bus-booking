@@ -82,7 +82,7 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 				SET status = :new_status, updated_at = :updated_at
 				WHERE txn_id = :txn_id AND status = 'PENDING'
 			""")
-			.setParameter("new_status", newStatus)
+			.setParameter("new_status", newStatus.name())
 			.setParameter("updated_at", updatedAt)
 			.setParameter("txn_id", txnId)
 			.executeUpdate();

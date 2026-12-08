@@ -100,7 +100,7 @@ public class BookingService implements IBookingService {
 	public void settlePayment(String txnId, PaymentOutcome outcome) {
 		long now = System.currentTimeMillis();
 		LedgerStatus terminalStatus = (outcome == PaymentOutcome.APPROVED) ? LedgerStatus.SUCCEEDED : LedgerStatus.FAILED;
-		// the psp could call this endpoint all it wantsa, this is handled
+		// the psp could call this endpoint all it wants, this is handled
 		if (!ledgerRepo.finalizeTransaction(txnId, terminalStatus, now)) {
 			return; // already finalized (duplicate webhook) or nonsense txid
 		}
