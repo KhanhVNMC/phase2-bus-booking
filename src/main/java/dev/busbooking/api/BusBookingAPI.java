@@ -21,16 +21,19 @@ public class BusBookingAPI {
     private final AdminResourceController catalogController;
     private final TripController tripController;
     private final BookingController bookingController;
+    private final PaymentController paymentController;
 
     public BusBookingAPI(
         AuthenticationMiddleware authentication, AuthController authController,
-        TripController tripController, BookingController bookingController, AdminResourceController catalogController
+        TripController tripController, BookingController bookingController, AdminResourceController catalogController,
+        PaymentController paymentController
     ) {
         this.authentication = authentication;
         this.authController = authController;
         this.catalogController = catalogController;
         this.tripController = tripController;
         this.bookingController = bookingController;
+        this.paymentController = paymentController;
     }
 
     public void registerRoutes(JavalinConfig config) {
@@ -59,6 +62,7 @@ public class BusBookingAPI {
         this.catalogController.registerRoutes(config.routes);
         this.tripController.registerRoutes(config.routes);
         this.bookingController.registerRoutes(config.routes);
+        this.paymentController.registerRoutes(config.routes);
     }
 
     public void handleHealth(Context ctx) {

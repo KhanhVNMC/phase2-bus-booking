@@ -52,19 +52,25 @@ public class BookingController {
 		BookingRequest request = APIUtils.body(ctx, BookingRequest.class);
 		long tripId = APIUtils.parseId(request.tripId(), "tripId");
 		ctx.status(HttpStatus.CREATED);
-		// keep the payment
+		// skip the gateway, the hold is """"paid"""" on the spot
+		if (this.settings.isInstantPayPathEnabled() && ctx.queryParam("instantly") != null) {
+			// this wont call the PSP, at all
+			PaymentHold hold = this.bookingService.holdWithoutPayment(
+				principal.userId(), tripId, 
+				request.passengerName(), request.passengerPhone(), 
+				request.quantity(), request.seats()
+			);
+			Booking settled = this.bookingService.settleWithoutPayment(hold.booking().id(), PaymentOutcome.APPROVED);
+			ctx.json(this.mapper.booking(settled, null));
+			return;
+		}
+		// the normal paying pipeline
 		PaymentHold hold = this.bookingService.hold(
 			principal.userId(), tripId, 
 			request.passengerName(), request.passengerPhone(), 
 			request.quantity(), request.seats()
 		);
-		if (this.settings.isInstantPayPathEnabled() && ctx.queryParam("instantly") != null) {
-			// skip the gateway, the hold is """"paid"""" on the spot
-			Booking settled = this.bookingService.settlePayment(hold.booking().id(), PaymentOutcome.APPROVED);
-			ctx.json(this.mapper.booking(settled, null));
-			return;
-		}
-		ctx.json(this.mapper.booking(hold.booking(), PAY_PAGE_PREFIX + hold.paymentToken()));
+		ctx.json(this.mapper.booking(hold.booking(), hold.paymentToken()));
 	}
 	
 	// phase 1 behaviour: instant bookin, either ret CONFIRMED or 409

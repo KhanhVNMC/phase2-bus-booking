@@ -9,6 +9,7 @@ import dev.busbooking.domain.repos.durable.IOperatorRepository;
 import dev.busbooking.domain.services.IOperatorService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
+import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // an operator (nha xe) is freely editable; INACTIVE = retired, no new trips, hidden from the public
@@ -37,10 +38,10 @@ public class OperatorService implements IOperatorService {
 	public Operator create(String name, String address, String phone, String email) {
 		Operator operator = new Operator(
 			Snowflake.get().nextId(),
-			Sputnik.requireText(name, "name", 150),
-			Sputnik.requireText(address, "address", 255),
-			Sputnik.requirePhone(phone, "phone"),
-			Sputnik.requireEmail(email, "email"),
+			Venera.requireText(name, "name", 150),
+			Venera.requireText(address, "address", 255),
+			Venera.requirePhone(phone, "phone"),
+			Venera.requireEmail(email, "email"),
 			ActiveStatus.ACTIVE,
 			System.currentTimeMillis()
 		);
@@ -56,10 +57,10 @@ public class OperatorService implements IOperatorService {
 		}
 		Operator operator = new Operator(
 			operatorId,
-			Sputnik.requireText(name, "name", 150),
-			Sputnik.requireText(address, "address", 255),
-			Sputnik.requirePhone(phone, "phone"),
-			Sputnik.requireEmail(email, "email"),
+			Venera.requireText(name, "name", 150),
+			Venera.requireText(address, "address", 255),
+			Venera.requirePhone(phone, "phone"),
+			Venera.requireEmail(email, "email"),
 			status,
 			current.createdAt()
 		);

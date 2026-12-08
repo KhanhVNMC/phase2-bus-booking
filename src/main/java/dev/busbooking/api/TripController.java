@@ -7,7 +7,7 @@ import dev.busbooking.api.dto.inbound.TripRequest;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.services.ITripService;
-import dev.busbooking.utils.Sputnik;
+import dev.busbooking.impl.Venera;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.router.JavalinDefaultRoutingApi;
@@ -32,7 +32,7 @@ public class TripController {
 
     // ?originId=&destinationId=&departureDate=yyyy-MM-dd, all optional like phase 1
     public void search(Context ctx) {
-        long[] window = Sputnik.dayWindow(ctx.queryParam("departureDate"), "departureDate");
+        long[] window = Venera.dayWindow(ctx.queryParam("departureDate"), "departureDate");
         ctx.json(ResponseMapper.trips(tripService.searchPublic(
             APIUtils.queryId(ctx, "originId"),
             APIUtils.queryId(ctx, "destinationId"),
@@ -48,7 +48,7 @@ public class TripController {
     // Which trips match comes from the database; they are rendered through the views like the public side,
     // admin edits pass through the cache right away, so this is never stale on them
     public void adminList(Context ctx) {
-        long[] window = Sputnik.dayWindow(ctx.queryParam("departureDate"), "departureDate");
+        long[] window = Venera.dayWindow(ctx.queryParam("departureDate"), "departureDate");
         List<Trip> trips = tripService.adminSearch(
             APIUtils.queryId(ctx, "routeId"),
             APIUtils.queryEnum(ctx, "status", TripStatus.class),
@@ -67,8 +67,8 @@ public class TripController {
         Trip trip = tripService.create(
             APIUtils.parseId(request.routeId(), "routeId"),
             APIUtils.parseId(request.vehicleId(), "vehicleId"),
-            Sputnik.parseTime(request.departureTime(), "departureTime"),
-            Sputnik.parseTime(request.arrivalTime(), "arrivalTime"),
+            Venera.parseTime(request.departureTime(), "departureTime"),
+            Venera.parseTime(request.arrivalTime(), "arrivalTime"),
             request.price(),
             request.seatsType(),
             request.totalSeats(),
@@ -86,8 +86,8 @@ public class TripController {
             tripId,
             APIUtils.parseId(request.routeId(), "routeId"),
             APIUtils.parseId(request.vehicleId(), "vehicleId"),
-            Sputnik.parseTime(request.departureTime(), "departureTime"),
-            Sputnik.parseTime(request.arrivalTime(), "arrivalTime"),
+            Venera.parseTime(request.departureTime(), "departureTime"),
+            Venera.parseTime(request.arrivalTime(), "arrivalTime"),
             request.price(),
             request.seatsType(), request.totalSeats(),
             request.maskedSeatNames(),

@@ -1,9 +1,10 @@
 package dev.busbooking.domain.repos.durable;
 
 import java.util.List;
-import java.util.function.LongSupplier;
+import java.util.function.BiConsumer;
 
 import dev.busbooking.domain.consts.TripStatus;
+import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.domain.entities.Trip;
 
 import java.util.Optional;
@@ -23,7 +24,7 @@ public interface ITripRepository {
 	
 	// SCHEDULED | IN_PROGRESS -> CANCELLED, holds -> ABANDONED_PAYMENT, paid -> CANCELLED + a full refund each
 	// all or nothing. false = trip gone or already COMPLETED / CANCELLED
-	boolean cancel(long tripId, long cancelledAt, LongSupplier refundIds);
+	boolean cancel(long tripId, long cancelledAt, BiConsumer<Object, List<Booking>> onPaidBookingsCancelled);
 	
 	// any PAYMENT_HOLDING or CONFIRMED booking on it
 	boolean hasActiveBookings(long tripId);

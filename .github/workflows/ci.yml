@@ -14,10 +14,12 @@ jobs:
           DB_PASSWORD: ci-placeholder
           JWT_SECRET: ci-placeholder
           EMAIL_OTP_SECRET: ci-placeholder
+          PSP_WEBHOOK_SECRET: ci-placeholder
       - name: Start services and check the REST API
         run: |
           export DB_PASSWORD="$(openssl rand -hex 24)"
           export JWT_SECRET="$(openssl rand -base64 32)"
           export EMAIL_OTP_SECRET="$(openssl rand -base64 32)"
+          export PSP_WEBHOOK_SECRET="$(openssl rand -base64 32)"
           docker compose up -d --no-build
           curl -fsS --retry 40 --retry-all-errors --retry-delay 2 http://localhost:8086/api/health | jq -e '.status == "UP"'

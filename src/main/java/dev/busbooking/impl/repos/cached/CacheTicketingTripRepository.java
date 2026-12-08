@@ -2,9 +2,11 @@ package dev.busbooking.impl.repos.cached;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 
 import dev.busbooking.domain.consts.TripStatus;
+import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.repos.durable.ITripRepository;
 
@@ -45,10 +47,10 @@ public class CacheTicketingTripRepository implements ITripRepository {
 	}
 	
 	@Override
-	public boolean cancel(long tripId, long cancelledAt, LongSupplier refundIds) {
-		boolean cancelled = trips.cancel(tripId, cancelledAt, refundIds);
+	public boolean cancel(long tripId, long cancelledAt, BiConsumer<Object, List<Booking>> onPaidBookingsCancelled) {
+		boolean cancelled = trips.cancel(tripId, cancelledAt, onPaidBookingsCancelled);
 		if (cancelled) {
-			// cancel too, since it basically makes the trip disappears
+			// cancel will bust too, since it basically makes the trip disappears
 			invalidationQueue.premium(tripId);
 		}
 		return cancelled;

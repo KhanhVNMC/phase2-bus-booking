@@ -17,6 +17,7 @@ import dev.busbooking.domain.repos.durable.IVehicleRepository;
 import dev.busbooking.domain.services.IVehicleService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
+import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // MAINTENANCE = ours but off the road, INACTIVE = retired
@@ -51,13 +52,13 @@ public class VehicleService implements IVehicleService {
 		if (vehicleRepo.existsByPlate(plate)) {
 			throw ServiceException.failed(ServiceFailure.VEHICLE_ALREADY_EXISTS, "A vehicle with this license plate already exists");
 		}
-		int capacity = Sputnik.requireRange(seatCapacity, "seatCapacity", 1, SeatSet.CAPACITY);
+		int capacity = Venera.requireRange(seatCapacity, "seatCapacity", 1, SeatSet.CAPACITY);
 		List<String> labels = normalizeSeatLabels(seatLabels, capacity);
 		Vehicle vehicle = new Vehicle(
 			Snowflake.get().nextId(),
 			operatorId,
 			plate,
-			Sputnik.requireText(vehicleType, "vehicleType", 50),
+			Venera.requireText(vehicleType, "vehicleType", 50),
 			capacity,
 			labels,
 			VehicleStatus.ACTIVE,
@@ -81,7 +82,7 @@ public class VehicleService implements IVehicleService {
 		if (!normalizePlate(licensePlate).equals(current.licensePlate())) {
 			throw ServiceException.failed(ServiceFailure.VEHICLE_IDENTITY_LOCKED, "licensePlate cannot be changed");
 		}
-		if (!Sputnik.requireText(vehicleType, "vehicleType", 50).equals(current.vehicleType())) {
+		if (!Venera.requireText(vehicleType, "vehicleType", 50).equals(current.vehicleType())) {
 			throw ServiceException.failed(ServiceFailure.VEHICLE_IDENTITY_LOCKED, "vehicleType cannot be changed");
 		}
 		if (seatCapacity == null || seatCapacity != current.seatCapacity()) {
@@ -121,7 +122,7 @@ public class VehicleService implements IVehicleService {
 	
 	// trimmed, uppercase, inner whitespace collapsed: "36b  123.45" -> "36B 123.45"
 	private static String normalizePlate(String licensePlate) {
-		String plate = Sputnik.requireText(licensePlate, "licensePlate", 20);
+		String plate = Venera.requireText(licensePlate, "licensePlate", 20);
 		plate = plate.replaceAll("\\s+", " ");
 		return plate.toUpperCase(Locale.ROOT);
 	}
@@ -138,7 +139,7 @@ public class VehicleService implements IVehicleService {
 		}
 		Set<String> seenLabels = new HashSet<>();
 		for (String rawLabel : seatLabels) {
-			String label = Sputnik.requireText(rawLabel, "seat label", 32);
+			String label = Venera.requireText(rawLabel, "seat label", 32);
 			if (!seenLabels.add(Sputnik.toLower(label))) {
 				throw ServiceException.invalid("Duplicate seat label: " + label);
 			}

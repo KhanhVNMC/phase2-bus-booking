@@ -3,18 +3,17 @@ package dev.busbooking.impl.repos.durable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 import org.hibernate.exception.ConstraintViolationException;
+import org.jetbrains.annotations.Nullable;
 
 import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.BookingStatus;
-import dev.busbooking.domain.consts.RefundStatus;
 import dev.busbooking.domain.consts.ReserveResult;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.entities.Booking;
-import dev.busbooking.domain.entities.Refund;
 import dev.busbooking.impl.entities.durable.BookingEntity;
-import dev.busbooking.impl.entities.durable.RefundEntity;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
 
 public class JPABookingRepository implements IBookingRepository {
@@ -95,7 +94,7 @@ public class JPABookingRepository implements IBookingRepository {
 				// every assiggned seating; the desired mask must not be occupied
 				// basically, a "seat map" is just a foking bitset128 (2 longs)
 				// set = reserved, clear = free, basically, all the desired seats must be free:
-				// if (current & desired == 0) { OK! }
+				// if ((current & desired) == 0) { OK! }
 				var claim = man.createNativeQuery("""
 					UPDATE trips SET
 						assigned_seating_booked_lo = assigned_seating_booked_lo | :seats_lo,
@@ -155,8 +154,11 @@ public class JPABookingRepository implements IBookingRepository {
 	}
 	
 	// either the user cancelled their ticket/booking or they abandoned it mid way (skemmer)
+	// onPaidCancelled is invoked only if COFNRIMED -> CANCELLED, ignored otherwise
 	@Override
-	public boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, long refundId) {
+	public boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, 
+		@Nullable BiConsumer<Object, Booking> onPaidCancelled
+	) {
 		boolean abandoningHold = fromStatus == BookingStatus.PAYMENT_HOLDING && toStatus == BookingStatus.ABANDONED_PAYMENT;
 		boolean cancellingPaid = fromStatus == BookingStatus.CONFIRMED && toStatus == BookingStatus.CANCELLED;
 		if (!abandoningHold && !cancellingPaid) {
@@ -201,7 +203,7 @@ public class JPABookingRepository implements IBookingRepository {
 				release.setParameter("seats_hi", booking.desiredAssignedSeats().hi());
 				releasedRows = release.executeUpdate();
 			} else {
-				// a subtraction, thats it
+				// a subtraction, thats it (thats the whole phase 1 btw)
 				var release = man.createNativeQuery("""
 					UPDATE trips SET
 						open_seating_booked = open_seating_booked - :seat_count
@@ -217,13 +219,10 @@ public class JPABookingRepository implements IBookingRepository {
 				// the booking held seats the trip does not have
 				throw new IllegalStateException("Booked seats out of sync for booking " + bookingId);
 			}
-			if (cancellingPaid) {
+			if (cancellingPaid && onPaidCancelled != null) {
 				// same transaction as the flip: a paid cancel without its refund can never be committed
-				var refund = new Refund(
-					refundId, bookingId, booking.totalAmount(), RefundStatus.PENDING,
-					0, invalidatedAt, invalidatedAt, 0
-				);
-				man.persist(RefundEntity.fromModel(refund));
+				onPaidCancelled.accept(man, booking); // jank engineering to prevent layer leaking
+				// i hate my life
 			}
 			return true;
 		});

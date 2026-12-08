@@ -33,6 +33,7 @@ services:
       REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       EMAIL_OTP_SECRET: ${EMAIL_OTP_SECRET:?Set EMAIL_OTP_SECRET}
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:?Set PSP_WEBHOOK_SECRET}
     depends_on:
       postgres:
         condition: service_healthy

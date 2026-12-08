@@ -34,7 +34,7 @@ import dev.busbooking.utils.Sputnik;
 
 // model -> phase 1 shaped dto
 // the lookups here (names behind ids) are admin OR low traffic paths
-// the public ones come from cached so it wont fucking explode
+// the public ones come from cached so it wont phucking explode
 public class ResponseMapper {
 	private final ILocationService locationService;
 	private final IOperatorService operatorService;
@@ -175,7 +175,7 @@ public class ResponseMapper {
 	}
 	
 	// a page of history is mostly the same few trips, one lookup each per request
-	// boy i hope this doesnt blow perf th fuck up
+	// boy i hope this doesnt blow perf the phuck up
 	// use this sparingly on huge read paths, find from the cache
 	private Trip fetchIfAbsentTripOf(Booking booking, Map<Long, Trip> tripsById) {
 		Trip trip = tripsById.get(booking.tripId());

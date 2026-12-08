@@ -2,16 +2,15 @@ package dev.busbooking.impl.repos.durable;
 
 import jakarta.persistence.Query;
 
-import java.util.function.LongSupplier;
+import java.util.function.BiConsumer;
 
 import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.BookingStatus;
-import dev.busbooking.domain.consts.RefundStatus;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.TripStatus;
-import dev.busbooking.domain.entities.Refund;
+import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.domain.entities.Trip;
-import dev.busbooking.impl.entities.durable.RefundEntity;
+import dev.busbooking.impl.entities.durable.BookingEntity;
 import dev.busbooking.impl.entities.durable.TripEntity;
 import dev.busbooking.domain.repos.durable.ITripRepository;
 
@@ -131,8 +130,9 @@ public class JPATripRepository implements ITripRepository {
 		update.setParameter("now", now);
 	}
 	
+	@SuppressWarnings("unchecked")
 	@Override
-	public boolean cancel(long tripId, long cancelledAt, LongSupplier refundIds) {
+	public boolean cancel(long tripId, long cancelledAt, BiConsumer<Object, List<Booking>> onPaidBookingsCancelled) {
 		return runtime.transact(man -> {
 			// takes the trip row lock first: reserve() and update() wait behind it and then see CANCELLED
 			var cancelTrip = man.createNativeQuery("""
@@ -158,20 +158,18 @@ public class JPATripRepository implements ITripRepository {
 			var cancelPaid = man.createNativeQuery("""
 				UPDATE bookings SET status = 'CANCELLED', invalidated_at = :cancelled_at
 				WHERE trip_id = :trip_id AND status = 'CONFIRMED'
-				RETURNING booking_id, total_amount
-			""");
+				RETURNING *
+			""", BookingEntity.class);
 			cancelPaid.setParameter("cancelled_at", cancelledAt);
 			cancelPaid.setParameter("trip_id", tripId);
-			List<?> cancelledBookings = cancelPaid.getResultList();
-			for (Object row : cancelledBookings) {
-				Object[] columns = (Object[]) row;
-				long bookingId = ((Number) columns[0]).longValue();
-				long totalAmount = ((Number) columns[1]).longValue();
-				var refund = new Refund( // hackers' wet dream: poke this table and we bankrupt, but i dont care
-					refundIds.getAsLong(), bookingId, totalAmount, RefundStatus.PENDING,
-					0, cancelledAt, cancelledAt, 0
-				);
-				man.persist(RefundEntity.fromModel(refund));
+			
+			List<BookingEntity> cancelledEntities = cancelPaid.getResultList();
+			if (onPaidBookingsCancelled != null && !cancelledEntities.isEmpty()) {
+				List<Booking> cancelledBookings = new ArrayList<>(cancelledEntities.size());
+				for (BookingEntity entity : cancelledEntities) {
+					cancelledBookings.add(entity.toModel());
+				}
+				onPaidBookingsCancelled.accept(man, cancelledBookings);
 			}
 			return true;
 		});

@@ -16,6 +16,7 @@ import dev.busbooking.domain.entities.SeatSet;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.entities.TripPublicView;
 import dev.busbooking.domain.entities.Vehicle;
+import dev.busbooking.domain.repos.durable.IPaymentLedgerRepository;
 import dev.busbooking.domain.repos.durable.IRouteRepository;
 import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
 import dev.busbooking.domain.repos.durable.ITripRepository;
@@ -23,6 +24,7 @@ import dev.busbooking.domain.repos.durable.IVehicleRepository;
 import dev.busbooking.domain.services.ITripService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
+import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // a trip is one-shot: one bus, one route, one departure. a CANCELLED trip is dead, no editing, no reopening
@@ -33,18 +35,20 @@ public class TripService implements ITripService {
 	private final ITripPublicViewRepository tripViewRepo;
 	private final IRouteRepository routeRepo;
 	private final IVehicleRepository vehicleRepo;
+	private final IPaymentLedgerRepository ledgerRepo;
 	private final int defaultBookingCutoffMinutes;
 	private final int minBookingCutoffMinutes;
 	private final int minSellableSeats;
 	
 	public TripService(
 		ITripSettings settings, ITripRepository tripRepo, ITripPublicViewRepository tripViewRepo,
-		IRouteRepository routeRepo, IVehicleRepository vehicleRepo
+		IRouteRepository routeRepo, IVehicleRepository vehicleRepo, IPaymentLedgerRepository ledgerRepo
 	) {
 		this.tripRepo = tripRepo;
 		this.tripViewRepo = tripViewRepo;
 		this.routeRepo = routeRepo;
 		this.vehicleRepo = vehicleRepo;
+		this.ledgerRepo = ledgerRepo;
 		this.defaultBookingCutoffMinutes = settings.getDefaultBookingCutoffMinutes();
 		this.minBookingCutoffMinutes = settings.getMinBookingCutoffMinutes();
 		this.minSellableSeats = settings.getMinSellableSeats();
@@ -98,7 +102,7 @@ public class TripService implements ITripService {
 		}
 		int cutoffMinutes = this.defaultBookingCutoffMinutes;
 		if (bookingCutoffMinutes != null) {
-			cutoffMinutes = Sputnik.requireRange(
+			cutoffMinutes = Venera.requireRange(
 				bookingCutoffMinutes, "bookingCutoffMinutes", 
 				this.minBookingCutoffMinutes, MAX_BOOKING_CUTOFF_MINUTES
 			);
@@ -117,7 +121,7 @@ public class TripService implements ITripService {
 			sellableSeats = vehicle.seatCapacity();
 		} else {
 			// make sure there are at least one seat left... otherwise who are you selling to
-			sellableSeats = Sputnik.requireRange(totalSeats, "totalSeats", this.minSellableSeats, vehicle.seatCapacity());
+			sellableSeats = Venera.requireRange(totalSeats, "totalSeats", this.minSellableSeats, vehicle.seatCapacity());
 		}
 		Trip trip = new Trip(Snowflake.get().nextId(),
 			routeId,vehicleId,
@@ -170,7 +174,7 @@ public class TripService implements ITripService {
 				}
 			}
 		} else if (totalSeats != null) {
-			sellableSeats = Sputnik.requireRange(totalSeats, "totalSeats", this.minSellableSeats, vehicle.seatCapacity());
+			sellableSeats = Venera.requireRange(totalSeats, "totalSeats", this.minSellableSeats, vehicle.seatCapacity());
 		} else if (current.totalSeats() > vehicle.seatCapacity()) {
 			throw ServiceException.invalid("totalSeats is above the new vehicle's capacity (" + vehicle.seatCapacity() + ")");
 		}
@@ -197,12 +201,14 @@ public class TripService implements ITripService {
 	
 	@Override
 	public Trip cancel(long tripId) {
-		// admins can kill a trip at any point, even 8/10 into the journey: everyone who paid gets everything back
-		// this one put strain on the operators themselves, so dont fuck with it
-		if (!tripRepo.cancel(tripId, System.currentTimeMillis(), Snowflake.supplier())) { // if not found, this returns false too
+		long now = System.currentTimeMillis();
+		// admins can kill a trip at any point, even 3/6 into the journey: everyone who paid gets everything back
+		// this one put strain on the operators themselves, so dont phuck with it
+		// if not found, this returns false too
+		if (!tripRepo.cancel(tripId, now, (eman /*mm enderman*/, cancelleds) -> ledgerRepo.queueRefundsWithTransact(eman, now, cancelleds))) {
 			Trip trip = this.get(tripId); // which execute this block, and this one throws
 			// phase 1: cancelling twice returns the trip as it is
-			// this looks idempotent, but their implementation of this is nonsensical and inconsistent
+			// this looks idempotent, but their implementation is inconsistent
 			if (trip.status() == TripStatus.CANCELLED) {
 				return trip;
 			}
@@ -288,7 +294,7 @@ public class TripService implements ITripService {
 		Set<String> maskedNames = new HashSet<>();
 		if (maskedSeatNames != null) {
 			for (String rawName : maskedSeatNames) {
-				String maskedName = Sputnik.toLower(Sputnik.requireText(rawName, "masked seat name", 32));
+				String maskedName = Sputnik.toLower(Venera.requireText(rawName, "masked seat name", 32));
 				if (!layoutNames.contains(maskedName)) {
 					throw ServiceException.invalid("The vehicle has no seat named " + rawName.trim());
 				}

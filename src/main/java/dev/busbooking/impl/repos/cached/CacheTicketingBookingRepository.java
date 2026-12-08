@@ -2,6 +2,7 @@ package dev.busbooking.impl.repos.cached;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.ReserveResult;
@@ -52,8 +53,8 @@ public class CacheTicketingBookingRepository implements IBookingRepository {
 	}
 	
 	@Override
-	public boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, long refundId) {
-		boolean released = bookings.release(bookingId, fromStatus, toStatus, invalidatedAt, refundId);
+	public boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, BiConsumer<Object, Booking> onPaidCancelled) {
+		boolean released = bookings.release(bookingId, fromStatus, toStatus, invalidatedAt, onPaidCancelled);
 		if (released) {
 			// trip id never changes after creation, a plain read is fine
 			Optional<Booking> booking = bookings.get(bookingId);

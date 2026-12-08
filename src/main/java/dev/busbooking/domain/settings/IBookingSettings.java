@@ -4,4 +4,6 @@ package dev.busbooking.domain.settings;
 public interface IBookingSettings {
 	int getMaxSeatsPerBooking();
 	int getPaymentHoldTtlSeconds();
+	int getPspIntentTtlSeconds();
+	int getHoldSweepIntervalSeconds();
 }

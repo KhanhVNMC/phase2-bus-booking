@@ -10,7 +10,7 @@ import dev.busbooking.domain.repos.durable.IRouteRepository;
 import dev.busbooking.domain.services.IRouteService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.utils.Sputnik;
+import dev.busbooking.impl.Venera;
 
 public class RouteService implements IRouteService {
 	private static final int MAX_DURATION_MINUTES = 7 * 24 * 60; // a week, nothing in vietnam is longer
@@ -44,7 +44,7 @@ public class RouteService implements IRouteService {
 			Snowflake.get().nextId(),
 			originId,
 			destinationId,
-			Sputnik.requireRange(estimatedDurationMinutes, "estimatedDurationMinutes", 1, MAX_DURATION_MINUTES),
+			Venera.requireRange(estimatedDurationMinutes, "estimatedDurationMinutes", 1, MAX_DURATION_MINUTES),
 			ActiveStatus.ACTIVE
 		);
 		this.requireUnique(route);
@@ -70,7 +70,7 @@ public class RouteService implements IRouteService {
 			routeId,
 			originId,
 			destinationId,
-			Sputnik.requireRange(estimatedDurationMinutes, "estimatedDurationMinutes", 1, MAX_DURATION_MINUTES),
+			Venera.requireRange(estimatedDurationMinutes, "estimatedDurationMinutes", 1, MAX_DURATION_MINUTES),
 			status
 		);
 		this.requireUnique(route);

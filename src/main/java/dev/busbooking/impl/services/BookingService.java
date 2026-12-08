@@ -7,23 +7,28 @@ import java.util.UUID;
 
 import dev.busbooking.domain.settings.IBookingSettings;
 import dev.busbooking.domain.consts.BookingStatus;
+import dev.busbooking.domain.consts.LedgerEntryType;
+import dev.busbooking.domain.consts.LedgerStatus;
 import dev.busbooking.domain.consts.PaymentOutcome;
 import dev.busbooking.domain.consts.ReserveResult;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Booking;
+import dev.busbooking.domain.entities.PaymentLedgerEntry;
 import dev.busbooking.domain.entities.SeatSet;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.entities.User;
+import dev.busbooking.domain.externals.IPaymentServiceProvider;
+import dev.busbooking.domain.externals.IPaymentServiceProvider.PaymentIntent;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
-import dev.busbooking.domain.repos.ephemeral.IPaymentTokenRepository;
-import dev.busbooking.domain.repos.durable.IRefundRepository;
 import dev.busbooking.domain.repos.durable.ITripRepository;
 import dev.busbooking.domain.repos.durable.IUserRepository;
 import dev.busbooking.domain.services.IBookingService;
+import dev.busbooking.domain.repos.durable.IPaymentLedgerRepository;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
+import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // a booking is born PAYMENT_HOLDING, then either CONFIRMED (paid) or ABANDONED_PAYMENT (expired, declined, dropped)
@@ -31,87 +36,118 @@ import dev.busbooking.utils.Sputnik;
 // every status change is a guarded UPDATE in the repo, so whoever flips it first wins and the rest see false
 public class BookingService implements IBookingService {
 	private static final int MAX_PASSENGER_NAME_LENGTH = 100;
-	private static final long NO_REFUND = 0; // release() only reads the refund id for CONFIRMED -> CANCELLED
 	
 	private final IBookingRepository bookingRepo;
 	private final ITripRepository tripRepo;
 	private final IUserRepository userRepo;
-	private final IRefundRepository refundRepo;
-	private final IPaymentTokenRepository paymentTokens;
+	private final IPaymentLedgerRepository ledgerRepo;
+	private final IPaymentServiceProvider psp;
 	private final int maxSeatsPerBooking;
 	private final long paymentExpiryMs;
+	private final long pspIntentExpiryMs;
 	
 	public BookingService(
 		IBookingSettings settings, IBookingRepository bookingRepo, ITripRepository tripRepo, IUserRepository userRepo,
-		IRefundRepository refundRepo, IPaymentTokenRepository paymentTokens
+		IPaymentLedgerRepository ledgerRepo, IPaymentServiceProvider psp
 	) {
 		this.bookingRepo = bookingRepo;
 		this.tripRepo = tripRepo;
 		this.userRepo = userRepo;
-		this.refundRepo = refundRepo;
-		this.paymentTokens = paymentTokens;
+		this.ledgerRepo = ledgerRepo;
+		this.psp = psp;
 		this.maxSeatsPerBooking = settings.getMaxSeatsPerBooking();
 		this.paymentExpiryMs = settings.getPaymentHoldTtlSeconds() * 1000L;
+		this.pspIntentExpiryMs = settings.getPspIntentTtlSeconds() * 1000L;
 	}
 	
 	@Override
 	public PaymentHold hold(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats) {
 		Booking booking = this.reserveHold(userId, tripId, passengerName, passengerPhone, quantity, seats, false);
-		String paymentToken = UUID.randomUUID().toString();
-		// the token dies with the hold, a pay page opened after that is just a dead link
-		paymentTokens.put(paymentToken, booking.id(), this.paymentExpiryMs);
-		return new PaymentHold(booking, paymentToken);
+		long now = System.currentTimeMillis();
+		PaymentIntent intent;
+		try {
+			// ask the PSP that we want to get paid, so buckle up
+			intent = this.psp.createPaymentIntent(
+				booking.id(), booking.bookingCode(),
+				booking.totalAmount(), now + this.pspIntentExpiryMs
+			).await();
+		} catch (Throwable t) {
+			// the intent fucking exploded, release the ticket immediately
+			bookingRepo.release(booking.id(), BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, System.currentTimeMillis(), null);
+			throw ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "Failed to initialize payment");
+		}
+		// insert the PENDING ledger, wait for webhook to call back
+		ledgerRepo.create(PaymentLedgerEntry.payIn(Snowflake.get().nextId(), 
+			booking.id(), booking.totalAmount(), intent.txnId(), now
+		));
+		return new PaymentHold(booking, intent.paymentUrl());
+	}
+	
+	@Override
+	public PaymentHold holdWithoutPayment(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats) {
+		Booking booking = this.reserveHold(userId, tripId, passengerName, passengerPhone, quantity, seats, false);
+		return new PaymentHold(booking, null); // nothin to pay
 	}
 	
 	@Deprecated(since = "Phase 2") @Override
 	public Booking bookLegacy(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats) {
-		// basically, its phase 1, the fucking thing is born as CONFIRMED, no payment needed
+		// basically, its phase 1, the phucking thing is born as CONFIRMED, no payment needed
 		// unrealistic? ABSOLUTELY, fast to compared to phase 1? definitely
 		return this.reserveHold(userId, tripId, passengerName, passengerPhone, quantity, seats, true);
 	}
 	
 	@Override
-	public Booking getForPayment(String paymentToken) {
-		String token = Sputnik.trimToNull(paymentToken);
-		if (token == null) {
-			throw ServiceException.notFound("Payment link expired or unknown");
-		}
-		var bookingId = paymentTokens.getBookingId(token);
-		if (bookingId.isEmpty()) {
-			throw ServiceException.notFound("Payment link expired or unknown");
-		}
-		Booking booking = this.requireBooking(bookingId.get());
-		// the token can outlive the hold by a hair, or the user dropped the hold already
-		boolean expired = System.currentTimeMillis() - booking.paymentStartTime() >= this.paymentExpiryMs;
-		if (booking.status() != BookingStatus.PAYMENT_HOLDING || expired) {
-			throw ServiceException.conflict("This booking is not waiting for payment anymore");
-		}
-		return booking;
-	}
-	
-	@Override
-	public Booking settlePayment(long bookingId, PaymentOutcome outcome) {
-		this.requireBooking(bookingId);
+	public void settlePayment(String txnId, PaymentOutcome outcome) {
 		long now = System.currentTimeMillis();
+		LedgerStatus terminalStatus = (outcome == PaymentOutcome.APPROVED) ? LedgerStatus.SUCCEEDED : LedgerStatus.FAILED;
+		// the psp could call this endpoint all it wantsa, this is handled
+		if (!ledgerRepo.finalizeTransaction(txnId, terminalStatus, now)) {
+			return; // already finalized (duplicate webhook) or nonsense txid
+		}
+		PaymentLedgerEntry entry = ledgerRepo.findByTxnId(txnId).orElseThrow(() -> 
+			ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "txnId doesn't exist")
+		);
+		// a REFUND_OUT row is ignored, the finalize above already covers it
+		// refund out is basically the PSP calling the webhook after refunding succeed
+		// the body below is for PAYMENT_IN (money flowing INTO us), to settle tickets payment accordingly
+		if (entry.entryType() == LedgerEntryType.REFUND_OUT) {
+			return;
+		}
+		// inbound money webhook processing
+		long bookingId = entry.bookingId();
 		if (outcome != PaymentOutcome.APPROVED) {
 			// declined or timed out; nothing was paid, the seats go back right away
-			bookingRepo.release(bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, NO_REFUND);
-			return this.requireBooking(bookingId);
+			bookingRepo.release(bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null);
+			return;
 		}
 		// true if paid in time & still PAYMENT_HOLDING, yay, got a ticket
 		if (bookingRepo.confirm(bookingId, now, this.paymentExpiryMs)) {
-			return this.requireBooking(bookingId);
+			return;
 		}
-		Booking latest = this.requireBooking(bookingId);
-		if (latest.status() == BookingStatus.CONFIRMED || latest.status() == BookingStatus.CANCELLED) {
-			return latest; // the gateway told us twice, the first one already did everything
+		// late payment: their money moved to US already, so release right away 
+		// (dont wait for the sweeper), and refund so they wont sue the shit out of us
+		Booking booking = this.requireBooking(bookingId);
+		// immediately release and flip to abandoned (without waiting for the gc)
+		if (booking.status() == BookingStatus.PAYMENT_HOLDING) {
+			bookingRepo.release(bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null);
 		}
-		// late: still holding but expired (surgical gc, the sweeper has not come by yet), or already abandoned
-		// either way the money moved for seats nobody is getting, so it goes back
-		if (latest.status() == BookingStatus.PAYMENT_HOLDING) {
-			bookingRepo.release(bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, NO_REFUND);
+		// when it reaches this point, status is always either HOLDING (about to be swept) or ABANDONED (swept)
+		// but we already took the customer's money, so refund it
+		ledgerRepo.create(PaymentLedgerEntry.refund(
+			Snowflake.get().nextId(), bookingId,
+			entry.amount(), txnId,
+			now
+		));
+	}
+	
+	@Override
+	public Booking settleWithoutPayment(long bookingId, PaymentOutcome outcome) {
+		long now = System.currentTimeMillis();
+		if (outcome == PaymentOutcome.APPROVED) {
+			bookingRepo.confirm(bookingId, now, this.paymentExpiryMs);
+		} else {
+			bookingRepo.release(bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null);
 		}
-		refundRepo.refundLatePayment(Snowflake.get().nextId(), bookingId, now);
 		return this.requireBooking(bookingId);
 	}
 	
@@ -145,12 +181,12 @@ public class BookingService implements IBookingService {
 			// freed right now, the user can hold again immediately
 			released = bookingRepo.release(bookingId, 
 				BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, 
-				now, NO_REFUND
+				now, null
 			);
 		} else if (booking.status() == BookingStatus.CONFIRMED) {
 			released = bookingRepo.release(bookingId, 
 				BookingStatus.CONFIRMED, BookingStatus.CANCELLED,
-				now, Snowflake.get().nextId()
+				now, (eman, latestBooking) -> ledgerRepo.queueRefundWithTransact(eman, now, latestBooking)
 			);
 		} else {
 			throw ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "Booking is already " + booking.status());
@@ -168,7 +204,7 @@ public class BookingService implements IBookingService {
 		int abandonedHolds = 0;
 		for (Booking expired : bookingRepo.findExpiredHolds(now, this.paymentExpiryMs, -1)) {
 			// false = paid or dropped in the meantime, not ours to sweep anymore
-			if (bookingRepo.release(expired.id(), BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, NO_REFUND)) {
+			if (bookingRepo.release(expired.id(), BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null)) {
 				++abandonedHolds;
 			}
 		}
@@ -176,7 +212,7 @@ public class BookingService implements IBookingService {
 	}
 	
 	// reserve but not paid yet; all fate on the payment processor
-	// legacyOneShot is basically phase 1; no hold and no payment at all, fuck it we ball
+	// legacyOneShot is basically phase 1; no hold and no payment at all, phuck it we ball
 	private Booking reserveHold(
 		long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats,
 		boolean legacyOneShot
@@ -187,12 +223,12 @@ public class BookingService implements IBookingService {
 		if (name == null) {
 			name = user.fullName();
 		}
-		name = Sputnik.requireText(name, "passengerName", MAX_PASSENGER_NAME_LENGTH);
+		name = Venera.requireText(name, "passengerName", MAX_PASSENGER_NAME_LENGTH);
 		String phone = Sputnik.trimToNull(passengerPhone);
 		if (phone == null) {
 			phone = user.phone();
 		}
-		phone = Sputnik.requirePhone(phone, "passengerPhone");
+		phone = Venera.requirePhone(phone, "passengerPhone");
 		
 		long now = System.currentTimeMillis();
 		Trip trip = this.requireTrip(tripId);
@@ -209,7 +245,7 @@ public class BookingService implements IBookingService {
 			desiredSeats = this.toSeatSet(trip, seats);
 			seatCount = desiredSeats.popcount();
 		} else {
-			desiredOpenSeats = Sputnik.requireRange(quantity, "quantity", 1, this.maxSeatsPerBooking);
+			desiredOpenSeats = Venera.requireRange(quantity, "quantity", 1, this.maxSeatsPerBooking);
 			seatCount = desiredOpenSeats;
 		}
 		Booking booking = new Booking(Snowflake.get().nextId(),
@@ -217,7 +253,7 @@ public class BookingService implements IBookingService {
 			userId, tripId,
 			name, phone,
 			trip.price(),
-			desiredSeats,desiredOpenSeats,
+			desiredSeats, desiredOpenSeats,
 			trip.price() * seatCount,
 			legacyOneShot ? BookingStatus.CONFIRMED : BookingStatus.PAYMENT_HOLDING, // legacy borns confirmed
 			now, 
@@ -256,7 +292,7 @@ public class BookingService implements IBookingService {
 		int desiredIndexes[] = new int[seats.size()];
 		SeatSet seenSeats = SeatSet.EMPTY;
 		for (int i = 0; i < seats.size(); ++i) {
-			String seatName = Sputnik.requireText(seats.get(i), "seat", 32);
+			String seatName = Venera.requireText(seats.get(i), "seat", 32);
 			Integer seatIndex = seatIndexes.get(Sputnik.toLower(seatName));
 			if (seatIndex == null) {
 				throw ServiceException.invalid("No seat named " + seatName + " on this trip");

@@ -8,6 +8,7 @@ import dev.busbooking.domain.repos.durable.ILocationRepository;
 import dev.busbooking.domain.services.ILocationService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
+import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // locations are freely editable at any time, only the name + province + address must stay unique
@@ -36,9 +37,9 @@ public class LocationService implements ILocationService {
 	public Location create(String name, String province, String address) {
 		Location location = new Location(
 			Snowflake.get().nextId(),
-			Sputnik.requireText(name, "name", 100),
-			Sputnik.requireText(province, "province", 100),
-			Sputnik.requireText(address, "address", 255)
+			Venera.requireText(name, "name", 100),
+			Venera.requireText(province, "province", 100),
+			Venera.requireText(address, "address", 255)
 		);
 		this.requireUnique(location);
 		return locationRepo.create(location);
@@ -49,9 +50,9 @@ public class LocationService implements ILocationService {
 		this.get(locationId);
 		Location location = new Location(
 			locationId,
-			Sputnik.requireText(name, "name", 100),
-			Sputnik.requireText(province, "province", 100),
-			Sputnik.requireText(address, "address", 255)
+			Venera.requireText(name, "name", 100),
+			Venera.requireText(province, "province", 100),
+			Venera.requireText(address, "address", 255)
 		);
 		this.requireUnique(location);
 		return locationRepo.update(location);

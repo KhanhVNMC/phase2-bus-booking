@@ -2,21 +2,33 @@ package dev.busbooking.utils;
 
 import java.text.Normalizer;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import dev.busbooking.domain.services.ServiceException;
 import lombok.Getter;
 
+@SuppressWarnings("deprecation")
+// Sit down, let me tell you the story of Sputnik (Спутник) and how this utilities class came to be.
+// Back in 2021, out of nowhere, I got handed a little gift, known as Spectaculation, from a newly met online friend.
+// Little did I know, that piece of source code changed my life in ways I had not been able to anticipate.
+// In late 2021, SkySim (formerly Skyblock Simulator) officially started development, based on superischroma's Spectaculation engine.
+// We codenamed it "Sputnik" SkySim (companion of SkySim); Sputnik.java started its life as the junk drawer for that project.
+// In early 2022, Spectaculation was showing its age. "Sputnik" had to go, so a new, from-the-ground-up engine (in retrospect: I should've redesigned the architecture, not just rewritten the code) began development,
+// aiming to slowly replace Sputnik as it developed. When it was time to choose the new codename, we settled on "Coral".
+// Sputnik.java almost got replaced by Coral.java, but my muscle memory did not like that change, so Sputnik stayed, to this day.
+// In 2025, the urge to develop something fun for Minecraft rose, again, but Coral, like Sputnik in its era, started to show its cracks.
+// So, SkySim "Scarlet" was born, developed from the ground up, with new architectural designs, new systems, and for Minecraft 1.21.11. Endless possibilities, you know.
+// SkySim "Scarlet" kept Sputnik.java, and so has almost every single Java project of mine from then on.
+// This one is no different.
+// Though, to comply with the Ports & Adapters requirement of this course, Venera was born.
+// Venera 1 literally rode on a satellite, that is why its called Heavy Sputnik (Тяжёлый Спутник), btw.
+// In mid-2022, SkySim "Sputnik" got leaked and has been floating around ever since. Well... There's that.
 public class Sputnik {
 	@Getter
 	private static final ObjectMapper objectMapper = new ObjectMapper();
@@ -27,10 +39,6 @@ public class Sputnik {
 		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 	}
 	
-	private static final Pattern EMAIL_PATTERN = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
-	// vietnamese mobile/landline after +84 -> 0: 0 then 9 or 10 digits
-	private static final Pattern PHONE_PATTERN = Pattern.compile("0[0-9]{9,10}");
-
 	public static String unaccent(String value) {
 		if (value == null) {
 			return null;
@@ -63,50 +71,8 @@ public class Sputnik {
 		return trimmed.isEmpty() ? null : trimmed;
 	}
 	
-	// trimmed, 1..maxLength chars, no control characters
-	public static String requireText(String value, String fieldName, int maxLength) {
-		String trimmed = trimToNull(value);
-		if (trimmed == null) {
-			throw ServiceException.invalid(fieldName + " is required");
-		}
-		if (trimmed.length() > maxLength) {
-			throw ServiceException.invalid(fieldName + " must be at most " + maxLength + " characters");
-		}
-		for (int i = 0; i < trimmed.length(); ++i) {
-			if (Character.isISOControl(trimmed.charAt(i))) {
-				throw ServiceException.invalid(fieldName + " must not contain control characters");
-			}
-		}
-		return trimmed;
-	}
-	
-	// trimmed + lowercased, at most 100 chars
-	public static String requireEmail(String value, String fieldName) {
-		String email = requireText(value, fieldName, 100);
-		email = toLower(email);
-		if (!EMAIL_PATTERN.matcher(email).matches()) {
-			throw ServiceException.invalid(fieldName + " is not a valid email");
-		}
-		return email;
-	}
-	
-	// trimmed, spaces/dots/dashes dropped, +84 -> 0
-	public static String requirePhone(String value, String fieldName) {
-		String phone = requireText(value, fieldName, 20);
-		phone = phone.replace(" ", "");
-		phone = phone.replace(".", "");
-		phone = phone.replace("-", "");
-		if (phone.startsWith("+84")) {
-			phone = "0" + phone.substring(3);
-		}
-		if (!PHONE_PATTERN.matcher(phone).matches()) {
-			throw ServiceException.invalid(fieldName + " is not a valid vietnamese phone number");
-		}
-		return phone;
-	}
-	
 	public static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
-	private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+	public static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 	public static String timeFmtLocal(long epochMs) {
 		if (epochMs == 0) {
 			return null;
@@ -117,36 +83,4 @@ public class Sputnik {
 	public static String i64ToString(long value) {
 		return String.valueOf(value);
 	}
-	
-	public static int requireRange(Integer value, String fieldName, int min, int max) {
-		if (value == null) {
-			throw ServiceException.invalid(fieldName + " is required");
-		}
-		if (value < min || value > max) {
-			throw ServiceException.invalid(fieldName + " must be between " + min + " and " + max);
-		}
-		return value;
-	}
-
-    public static Long parseTime(String value, String fieldName) {
-        if (value == null || value.isBlank()) return null;
-        try {
-            return LocalDateTime.parse(value.trim(), DATE_TIME).atZone(VIETNAM).toInstant().toEpochMilli();
-        } catch (DateTimeParseException e) {
-            throw ServiceException.invalid(fieldName + " must look like 2026-12-31T08:30:00");
-        }
-    }
-
-    public static long[] dayWindow(String date, String fieldName) {
-        if (date == null || date.isBlank()) {
-            return null;
-        }
-        long dayStart;
-        try {
-            dayStart = LocalDate.parse(date.trim()).atStartOfDay(VIETNAM).toInstant().toEpochMilli();
-        } catch (DateTimeParseException e) {
-            throw ServiceException.invalid(fieldName + " must look like 2026-12-31");
-        }
-        return new long[] { dayStart, dayStart + (24L * 60L * 60L * 1000L) };
-    }
 } 

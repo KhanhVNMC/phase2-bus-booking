@@ -72,7 +72,8 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private int minBookingCutoffMinutes = envInt("MIN_BOOKING_CUTOFF_MINUTES", 10);
 
 	// BOOKING HOLDS
-	private int paymentHoldTtlSeconds = envInt("PAYMENT_HOLD_TTL_SECONDS", 10 * 60);
+	private int paymentHoldTtlSeconds = envInt("PAYMENT_HOLD_TTL_SECONDS", 15 * 60);
+	private int pspIntentTtlSeconds = envInt("PSP_INTENT_TTL_SECONDS", 10 * 60); // 5 mins earlier
 	private int holdSweepIntervalSeconds = envInt("HOLD_SWEEP_INTERVAL_SECONDS", 30);
 
 	// TRIP CACHE
@@ -90,6 +91,7 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private String jwtIssuer = env("JWT_ISSUER", "busbooking");
 	private int jwtTtlSeconds = envInt("JWT_TTL_SECONDS", 60 * 60);
 	private String emailOtpSecret = env("EMAIL_OTP_SECRET", "");
+	private String pspWebhookSecret = env("PSP_WEBHOOK_SECRET", ""); // signs the gateway's callbacks
 	private int passwordHashIterations = envInt("PASSWORD_HASH_ITERATIONS", 210_000); //
 	private String bootstrapSuperAdminEmail = env("BOOTSTRAP_SUPER_ADMIN_EMAIL", "");
 	private String bootstrapSuperAdminPassword = env("BOOTSTRAP_SUPER_ADMIN_PASSWORD", "");

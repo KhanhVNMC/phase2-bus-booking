@@ -2,29 +2,34 @@ package dev.busbooking.domain.services;
 
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.PaymentOutcome;
 import dev.busbooking.domain.entities.Booking;
 
 public interface IBookingService {
 	// a fresh hold plus the token the gateway pay page is opened with
-	record PaymentHold(Booking booking, String paymentToken) {}
+	record PaymentHold(Booking booking, @Nullable String paymentToken) {}
 	
 	// claims the seats as PAYMENT_HOLDING, paid later through the gateway. one hold per user
 	// ASSIGNED_SEATING: seats (names) required, quantity ignored. OPEN_SEATING: quantity required, seats ignored
 	// passengerName / passengerPhone null = the account holder's
 	PaymentHold hold(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats);
 	
+	// for the instant path, no payment upstream at all
+	PaymentHold holdWithoutPayment(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats);
+	
 	// the phase 1 one-shot: claims the seats as CONFIRMED right away, no hold, no payment
 	// please dont do this... please ffs
 	@Deprecated Booking bookLegacy(long userId, long tripId, String passengerName, String passengerPhone, Integer quantity, List<String> seats);
 	
-	// for the gateway pay page: the booking behind a live token, still waiting for payment
-	Booking getForPayment(String paymentToken);
-	
 	// the gateway's (signed) verdict. APPROVED confirms; a late one abandons the hold and refunds
 	// DECLINED / TIMED_OUT abandon the hold. safe to call twice
-	Booking settlePayment(long bookingId, PaymentOutcome outcome);
+	void settlePayment(String txnId, PaymentOutcome outcome);
+	
+	// for the instant path, no payment at all
+	Booking settleWithoutPayment(long bookingId, PaymentOutcome outcome);
 	
 	// owner or admin only
 	Booking get(long userId, boolean admin, long bookingId);

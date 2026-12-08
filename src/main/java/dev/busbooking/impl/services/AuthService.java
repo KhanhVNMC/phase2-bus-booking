@@ -18,6 +18,7 @@ import dev.busbooking.domain.security.IVerificationCodes;
 import dev.busbooking.domain.services.IAuthService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
+import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 public class AuthService implements IAuthService {
@@ -57,9 +58,9 @@ public class AuthService implements IAuthService {
 
     @Override
     public User register(String fullName, String email, String password, String phone) {
-        String normalizedEmail = Sputnik.requireEmail(email, "email");
-        String name = Sputnik.requireText(fullName, "fullName", MAX_NAME_LENGTH);
-        String normalizedPhone = Sputnik.requirePhone(phone, "phone");
+        String normalizedEmail = Venera.requireEmail(email, "email");
+        String name = Venera.requireText(fullName, "fullName", MAX_NAME_LENGTH);
+        String normalizedPhone = Venera.requirePhone(phone, "phone");
         requirePassword(password);
         // The unique email column is the real guard, this check is for the friendly error code.code
         if (userRepo.getByEmail(normalizedEmail).isPresent()) {
@@ -85,7 +86,7 @@ public class AuthService implements IAuthService {
 
     @Override
     public void verifyEmail(String email, String code) {
-        String normalizedEmail = Sputnik.requireEmail(email, "email");
+        String normalizedEmail = Venera.requireEmail(email, "email");
         String trimmedCode = Sputnik.trimToNull(code);
         if (trimmedCode == null || !trimmedCode.matches("[0-9]{6}")) {
             throw ServiceException.failed(ServiceFailure.INVALID_VERIFICATION_CODE, BAD_CODE);
@@ -111,7 +112,7 @@ public class AuthService implements IAuthService {
 
     @Override
     public void resendVerification(String email) {
-        String normalizedEmail = Sputnik.requireEmail(email, "email");
+        String normalizedEmail = Venera.requireEmail(email, "email");
         if (!pendingVerifications.tryStartResendCooldown(normalizedEmail, resendCooldownMs)) {
             throw ServiceException.failed(ServiceFailure.RATE_LIMITED, "Wait a minute before asking for another code");
         }
@@ -162,7 +163,7 @@ public class AuthService implements IAuthService {
         if (userRepo.existsByRole(UserRole.SUPER_ADMIN)) {
             return false;
         }
-        String normalizedEmail = Sputnik.requireEmail(email, "BOOTSTRAP_SUPER_ADMIN_EMAIL");
+        String normalizedEmail = Venera.requireEmail(email, "BOOTSTRAP_SUPER_ADMIN_EMAIL");
         if (userRepo.getByEmail(normalizedEmail).isPresent()) {
             throw new IllegalStateException("BOOTSTRAP_SUPER_ADMIN_EMAIL already belongs to an account, refusing to promote it");
         }
@@ -170,10 +171,10 @@ public class AuthService implements IAuthService {
         long now = System.currentTimeMillis();
         User superAdmin = new User(
             Snowflake.get().nextId(),
-            Sputnik.requireText(fullName, "BOOTSTRAP_SUPER_ADMIN_FULL_NAME", MAX_NAME_LENGTH),
+            Venera.requireText(fullName, "BOOTSTRAP_SUPER_ADMIN_FULL_NAME", MAX_NAME_LENGTH),
             normalizedEmail,
             passwordHasher.hash(password),
-            Sputnik.requirePhone(phone, "BOOTSTRAP_SUPER_ADMIN_PHONE"),
+            Venera.requirePhone(phone, "BOOTSTRAP_SUPER_ADMIN_PHONE"),
             UserRole.SUPER_ADMIN,
             ActiveStatus.ACTIVE,
             true, // The operator typed it into the server env, that is proof enough.

@@ -2,6 +2,7 @@ package dev.busbooking.domain.repos.durable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.ReserveResult;
@@ -25,9 +26,9 @@ public interface IBookingRepository {
 	boolean confirm(long bookingId, long now, long paymentExpiryMs);
 	
 	// fromStatus -> toStatus (ABANDONED_PAYMENT | CANCELLED) and gives the seats back, all or nothing
-	// CONFIRMED -> CANCELLED also queues a full refund with refundId (ignored otherwise)
+	// CONFIRMED -> CANCELLED also executes the biconsumer (the Object in there is actually an EntityManager) callback (ignored otherwise)
 	// false = the booking was not in fromStatus anymore (someone else got there first)
-	boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, long refundId);
+	boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, BiConsumer<Object, Booking> onPaidCancelled);
 	
 	// PAYMENT_HOLDING but expired (now - paymentStartTime >= paymentExpiryMs), oldest -> newest
 	List<Booking> findExpiredHolds(long now, long paymentExpiryMs, int limit);

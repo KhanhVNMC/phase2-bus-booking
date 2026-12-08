@@ -7,7 +7,7 @@ import dev.busbooking.domain.entities.User;
 import dev.busbooking.domain.repos.durable.IUserRepository;
 import dev.busbooking.domain.services.IUserService;
 import dev.busbooking.domain.services.ServiceException;
-import dev.busbooking.utils.Sputnik;
+import dev.busbooking.impl.Venera;
 
 public class UserService implements IUserService {
 	private static final int MAX_NAME_LENGTH = 100;
@@ -33,10 +33,10 @@ public class UserService implements IUserService {
 		User current = getProfile(userId);
 		User updated = new User(
 			current.id(),
-			Sputnik.requireText(fullName, "fullName", MAX_NAME_LENGTH),
+			Venera.requireText(fullName, "fullName", MAX_NAME_LENGTH),
 			current.email(),
 			current.passwordHash(),
-			Sputnik.requirePhone(phone, "phone"),
+			Venera.requirePhone(phone, "phone"),
 			current.role(),
 			current.status(),
 			current.emailVerified(),

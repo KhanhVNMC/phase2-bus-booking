@@ -4,7 +4,7 @@ import dev.busbooking.domain.consts.BookingStatus;
 
 public record Booking(
 	long id,
-	String bookingCode,
+	String bookingCode, // BK-...
 	long userId,
 	long tripId,
 	String passengerName,
