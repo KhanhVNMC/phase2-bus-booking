@@ -167,6 +167,16 @@ public class Main {
 					System.out.println("[repeater] refund-issuer handed " + issued + " refund(s) to the PSP");
 				}
 			});
+			if (!config.isPreservePhase1TripStatus()) { // intentionally break the app to fit into phase 1 stupid decisions, f my life
+				repeater.repeatEvery("trip-status", config.getTripStatusTickIntervalSeconds() * 1000L, () -> {
+					int moved[] = tripService.advanceTripStatuses();
+					if (moved[0] > 0 || moved[1] > 0) {
+						System.out.println("[repeater] trip-status started " + moved[0] + ", completed " + moved[1] + " trip(s)");
+					}
+				});
+			} else {
+				System.out.println("[system] Trip status ticker is OFF (phase 1 behaviour)");
+			}
 			
 			try {
 				registerShutdownHook(application, repeater, asyncMailer, cacheInvalidation, redis, hibernate);

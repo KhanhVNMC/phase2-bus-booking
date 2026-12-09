@@ -176,6 +176,36 @@ public class JPATripRepository implements ITripRepository {
 	}
 	
 	@Override
+	public int moveDepartedToInProgress(long now) {
+		return runtime.transact(man -> {
+			var start = man.createNativeQuery("""
+				UPDATE trips SET status = 'IN_PROGRESS'
+				WHERE status = 'SCHEDULED'  
+				  AND departure_time <= :now
+			""");
+			start.setParameter("now", now);
+			return start.executeUpdate();
+		});
+	}
+	
+	@Override
+	public int moveArrivedToCompleted(long now, long bufferMs) {
+		// if you want to know what the buffer time does, search for "bursts into flames"
+		// now >= arrival time + buffer
+		// -> arrival time + buffer <= now
+		return runtime.transact(man -> {
+			var complete = man.createNativeQuery("""
+				UPDATE trips SET status = 'COMPLETED'
+				WHERE status = 'IN_PROGRESS' 
+				  AND arrival_time <= :now - :buffer_ms 
+			""");
+			complete.setParameter("buffer_ms", bufferMs);
+			complete.setParameter("now", now);
+			return complete.executeUpdate();
+		});
+	}
+	
+	@Override
 	public boolean hasActiveBookings(long tripId) {
 		try (var man = runtime.openEntityManager()) {
 			var query = man.createQuery("""

@@ -5,4 +5,5 @@ public interface ITripSettings {
 	int getDefaultBookingCutoffMinutes();
 	int getMinBookingCutoffMinutes();
 	int getMinSellableSeats();
+	int getTripCompletionBufferMinutes();
 }

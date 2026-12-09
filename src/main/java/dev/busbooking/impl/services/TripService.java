@@ -39,6 +39,7 @@ public class TripService implements ITripService {
 	private final int defaultBookingCutoffMinutes;
 	private final int minBookingCutoffMinutes;
 	private final int minSellableSeats;
+	private final long completionBufferMs;
 	
 	public TripService(
 		ITripSettings settings, ITripRepository tripRepo, ITripPublicViewRepository tripViewRepo,
@@ -52,6 +53,7 @@ public class TripService implements ITripService {
 		this.defaultBookingCutoffMinutes = settings.getDefaultBookingCutoffMinutes();
 		this.minBookingCutoffMinutes = settings.getMinBookingCutoffMinutes();
 		this.minSellableSeats = settings.getMinSellableSeats();
+		this.completionBufferMs = settings.getTripCompletionBufferMinutes() * 60_000L;
 	}
 	
 	@Override
@@ -217,6 +219,16 @@ public class TripService implements ITripService {
 		return this.get(tripId);
 	}
 	
+	@Override
+	public int[] advanceTripStatuses() {
+		long now = System.currentTimeMillis();
+		// this moves SCHEDULED -> IN_PROGRESS, given that the time has crossed its departure time
+		int started = tripRepo.moveDepartedToInProgress(now);
+		// this moves IN_PROGRESS -> COMPLETED, given that the time has crossed its arrival time
+		int completed = tripRepo.moveArrivedToCompleted(now, this.completionBufferMs);
+		return new int[] { started, completed };
+	}
+	
 	private void requireEditable(Trip trip, long now) {
 		if (trip.status() != TripStatus.SCHEDULED) {
 			throw ServiceException.failed(ServiceFailure.TRIP_CONFLICT, "Only SCHEDULED trips can be changed, this one is " + trip.status());
@@ -236,7 +248,7 @@ public class TripService implements ITripService {
 		if (departureTime <= now) {
 			throw ServiceException.invalid("departureTime must be in the future");
 		}
-		if (arrivalTime <= departureTime) {
+		if (arrivalTime <= departureTime) { // zooooooooooooop! time travel!!
 			throw ServiceException.invalid("arrivalTime must be after departureTime");
 		}
 	}

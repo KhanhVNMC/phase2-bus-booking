@@ -116,12 +116,17 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private boolean smtpStarttls = envBoolean("SMTP_STARTTLS", false);
 	private int smtpTimeoutMs = envInt("SMTP_TIMEOUT_MS", 5_000);
 	
+	// REFUND ISSUER (unstamped REFUND_OUT rows are retried every tick until the PSP takes them, no give-up)
+	private int refundIssueIntervalMs = envInt("REFUND_ISSUE_INTERVAL_MS", 60_000); // refunds take days to land anyway
+	
 	// LEGACY COMPATIBLITY & BENCHMARKING
 	private boolean instantPayPathEnabled = envBoolean("BENCHMARK_ALLOW_INSTANT_PAY", true); // allows ?instantly
 	private boolean apiV1Enabled = envBoolean("LEGACY_ENABLE_PHASE_1_API", true); // dont turn this on in REAl production (not going to happen anyway)
 	
-	// REFUND ISSUER (unstamped REFUND_OUT rows are retried every tick until the PSP takes them, no give-up)
-	private int refundIssueIntervalMs = envInt("REFUND_ISSUE_INTERVAL_MS", 60_000); // refunds take days to land anyway
+	// TRIP STATUS, phase 1 never moved trip statuses, turn this to true to make it broken like phase 1
+	private boolean preservePhase1TripStatus = envBoolean("LEGACY_PRESERVE_PHASE_1_TRIP_STATUS", false);
+	private int tripStatusTickIntervalSeconds = envInt("TRIP_STATUS_TICK_INTERVAL_SECONDS", 60);
+	private int tripCompletionBufferMinutes = envInt("TRIP_COMPLETION_BUFFER_MINUTES", 60); // buses run late, ig?
 	
 	public void validateMailConfig() {
 		if (!this.smtpEnabled) {

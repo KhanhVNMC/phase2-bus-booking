@@ -3,7 +3,6 @@ package dev.busbooking.impl.repos.cached;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
-import java.util.function.LongSupplier;
 
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Booking;
@@ -54,6 +53,17 @@ public class CacheTicketingTripRepository implements ITripRepository {
 			invalidationQueue.premium(tripId);
 		}
 		return cancelled;
+	}
+	
+	// no tickets: the view goes stale for a TTL at most, and a trip on the road is rarely viewed anyway
+	@Override
+	public int moveDepartedToInProgress(long now) {
+		return trips.moveDepartedToInProgress(now);
+	}
+	
+	@Override
+	public int moveArrivedToCompleted(long now, long bufferMs) {
+		return trips.moveArrivedToCompleted(now, bufferMs);
 	}
 	
 	@Override

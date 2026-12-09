@@ -41,4 +41,7 @@ public interface ITripService {
 	
 	// any time while SCHEDULED / IN_PROGRESS: holds abandoned, paid bookings cancelled with a full refund
 	Trip cancel(long tripId);
+	
+	// departed -> IN_PROGRESS, then arrived + buffer -> COMPLETED; ret how many moved, in that order
+	int[] advanceTripStatuses();
 }
