@@ -21,7 +21,7 @@ public record SeatSet(long lo, long hi) {
 		return seat < 64 ? (lo >>> seat & 1) != 0 : (hi >>> (seat - 64) & 1) != 0;
 	}
 	
-	public int popcount() {
+	public int popcnt() {
 		return Long.bitCount(lo) + Long.bitCount(hi);
 	}
 	

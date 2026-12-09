@@ -20,15 +20,16 @@ public record TripPublicView(
 		if (trip.seatsType() == SeatsType.OPEN_SEATING) {
 			return trip.totalSeats() - trip.openSeatingBooked();
 		}
-		return trip.totalSeats() - trip.assignedSeatingBooked().popcount();
+		return trip.totalSeats() - trip.assignedSeatingBooked().popcnt();
 	}
 	
-	// ASSIGNED_SEATING: names of the taken seats, in seat order. empty for OPEN_SEATING
+	// ASSIGNED_SEATING: names of the taken seats, in seat order
+	// OPEN_SEATING: empty
 	public List<String> bookedSeatNames() {
-		List<String> bookedNames = new ArrayList<>();
 		if (trip.seatsType() != SeatsType.ASSIGNED_SEATING) {
-			return bookedNames;
+			return List.of();
 		}
+		List<String> bookedNames = new ArrayList<>();
 		List<String> seatNames = trip.assignedSeatNames();
 		for (int i = 0; i < seatNames.size(); ++i) {
 			if (trip.assignedSeatingBooked().get(i)) {

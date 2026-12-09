@@ -189,17 +189,17 @@ public class ResponseMapper {
 	// phase 1 quantity thingy, the open count, or how many seats were picked
 	private static int quantity(Booking booking, Trip trip) {
 		if (trip.seatsType() == SeatsType.ASSIGNED_SEATING) {
-			return booking.desiredAssignedSeats().popcount();
+			return booking.desiredAssignedSeats().popcnt();
 		}
 		return booking.desiredOpenSeatsCount();
 	}
 	
 	// names come from the trip's map at read time; after a vehicle swap bit i is the new i-th seat
 	private static List<String> seatNames(Booking booking, Trip trip) {
-		List<String> names = new ArrayList<>();
 		if (trip.seatsType() != SeatsType.ASSIGNED_SEATING) {
-			return names;
+			return List.of();
 		}
+		List<String> names = new ArrayList<>();
 		List<String> seatMap = trip.assignedSeatNames();
 		for (int i = 0; i < seatMap.size(); ++i) {
 			if (booking.desiredAssignedSeats().get(i)) {

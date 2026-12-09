@@ -250,7 +250,7 @@ public class BookingService implements IBookingService {
 		// for assigned set, convert a firendly list into a bitset128
 		if (trip.seatsType() == SeatsType.ASSIGNED_SEATING) {
 			desiredSeats = this.toSeatSet(trip, seats);
-			seatCount = desiredSeats.popcount();
+			seatCount = desiredSeats.popcnt();
 		} else {
 			desiredOpenSeats = Venera.requireRange(quantity, "quantity", 1, this.maxSeatsPerBooking);
 			seatCount = desiredOpenSeats;
@@ -284,11 +284,11 @@ public class BookingService implements IBookingService {
 	
 	// names -> bits of the trip's seat map. trimmed, case insensitive, every name must exist, no repeats
 	// the names are whatever the operator called them ("TH-36", "ND-18"), so no pattern checks, only the map
-	private SeatSet toSeatSet(Trip trip, List<String> seats) {
-		if (seats == null || seats.isEmpty()) {
+	private SeatSet toSeatSet(Trip trip, List<String> desiredSeats) {
+		if (desiredSeats == null || desiredSeats.isEmpty()) {
 			throw ServiceException.invalid("seats is required for this trip");
 		}
-		if (seats.size() > this.maxSeatsPerBooking) {
+		if (desiredSeats.size() > this.maxSeatsPerBooking) {
 			throw ServiceException.invalid("At most " + this.maxSeatsPerBooking + " seats per booking");
 		}
 		Map<String, Integer> seatIndexes = new HashMap<>();
@@ -296,10 +296,10 @@ public class BookingService implements IBookingService {
 		for (int i = 0; i < seatNames.size(); ++i) {
 			seatIndexes.put(Sputnik.toLower(seatNames.get(i)), i);
 		}
-		int desiredIndexes[] = new int[seats.size()];
+		int desiredIndexes[] = new int[desiredSeats.size()];
 		SeatSet seenSeats = SeatSet.EMPTY;
-		for (int i = 0; i < seats.size(); ++i) {
-			String seatName = Venera.requireText(seats.get(i), "seat", 32);
+		for (int i = 0; i < desiredSeats.size(); ++i) {
+			String seatName = Venera.requireText(desiredSeats.get(i), "seat", 32);
 			Integer seatIndex = seatIndexes.get(Sputnik.toLower(seatName));
 			if (seatIndex == null) {
 				throw ServiceException.invalid("No seat named " + seatName + " on this trip");
