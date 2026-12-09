@@ -23,12 +23,20 @@ public interface IBookingRepository {
 	
 	// a hold is expired once now - paymentStartTime >= paymentExpiryMs
 	// PAYMENT_HOLDING -> CONFIRMED (bookedAt = now), only if still holding and not expired
-	boolean confirm(long bookingId, long now, long paymentExpiryMs);
+	boolean confirm(Object existingTx, long bookingId, long now, long paymentExpiryMs);
+	
+	default boolean confirm(long bookingId, long now, long paymentExpiryMs) {
+		return this.confirm(null, bookingId, now, paymentExpiryMs);
+	}
 	
 	// fromStatus -> toStatus (ABANDONED_PAYMENT | CANCELLED) and gives the seats back, all or nothing
 	// CONFIRMED -> CANCELLED also executes the biconsumer (the Object in there is actually an EntityManager) callback (ignored otherwise)
 	// false = the booking was not in fromStatus anymore (someone else got there first)
-	boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, BiConsumer<Object, Booking> onPaidCancelled);
+	boolean release(Object existingTx, long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, BiConsumer<Object, Booking> onPaidCancelled);
+	
+	default boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, BiConsumer<Object, Booking> onPaidCancelled) {
+		return this.release(null, bookingId, fromStatus, toStatus, invalidatedAt, onPaidCancelled);
+	}
 	
 	// PAYMENT_HOLDING but expired (now - paymentStartTime >= paymentExpiryMs), oldest -> newest
 	List<Booking> findExpiredHolds(long now, long paymentExpiryMs, int limit);

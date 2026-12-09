@@ -26,6 +26,7 @@ import dev.busbooking.domain.repos.durable.ITripRepository;
 import dev.busbooking.domain.repos.durable.IUserRepository;
 import dev.busbooking.domain.services.IBookingService;
 import dev.busbooking.domain.repos.durable.IPaymentLedgerRepository;
+import dev.busbooking.domain.repos.durable.ITransactionExecutor;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.impl.Venera;
@@ -37,6 +38,7 @@ import dev.busbooking.utils.Sputnik;
 public class BookingService implements IBookingService {
 	private static final int MAX_PASSENGER_NAME_LENGTH = 100;
 	
+	private final ITransactionExecutor txExec;
 	private final IBookingRepository bookingRepo;
 	private final ITripRepository tripRepo;
 	private final IUserRepository userRepo;
@@ -47,9 +49,10 @@ public class BookingService implements IBookingService {
 	private final long pspIntentExpiryMs;
 	
 	public BookingService(
-		IBookingSettings settings, IBookingRepository bookingRepo, ITripRepository tripRepo, IUserRepository userRepo,
+		IBookingSettings settings, ITransactionExecutor txExec, IBookingRepository bookingRepo, ITripRepository tripRepo, IUserRepository userRepo,
 		IPaymentLedgerRepository ledgerRepo, IPaymentServiceProvider psp
 	) {
+		this.txExec = txExec;
 		this.bookingRepo = bookingRepo;
 		this.tripRepo = tripRepo;
 		this.userRepo = userRepo;
@@ -98,46 +101,48 @@ public class BookingService implements IBookingService {
 	
 	@Override
 	public void settlePayment(String txnId, PaymentOutcome outcome) {
-		long now = System.currentTimeMillis();
-		LedgerStatus terminalStatus = (outcome == PaymentOutcome.APPROVED) ? LedgerStatus.SUCCEEDED : LedgerStatus.FAILED;
-		// the psp could call this endpoint all it wants, this is handled
-		if (!ledgerRepo.finalizeTransaction(txnId, terminalStatus, now)) {
-			return; // already finalized (duplicate webhook) or nonsense txid
-		}
-		PaymentLedgerEntry entry = ledgerRepo.findByTxnId(txnId).orElseThrow(() -> 
-			ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "txnId doesn't exist")
-		);
-		// a REFUND_OUT row is ignored, the finalize above already covers it
-		// refund out is basically the PSP calling the webhook after refunding succeed
-		// the body below is for PAYMENT_IN (money flowing INTO us), to settle tickets payment accordingly
-		if (entry.entryType() == LedgerEntryType.REFUND_OUT) {
-			return;
-		}
-		// inbound money webhook processing
-		long bookingId = entry.bookingId();
-		if (outcome != PaymentOutcome.APPROVED) {
-			// declined or timed out; nothing was paid, the seats go back right away
-			bookingRepo.release(bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null);
-			return;
-		}
-		// true if paid in time & still PAYMENT_HOLDING, yay, got a ticket
-		if (bookingRepo.confirm(bookingId, now, this.paymentExpiryMs)) {
-			return;
-		}
-		// late payment: their money moved to US already, so release right away 
-		// (dont wait for the sweeper), and refund so they wont sue the shit out of us
-		Booking booking = this.requireBooking(bookingId);
-		// immediately release and flip to abandoned (without waiting for the gc)
-		if (booking.status() == BookingStatus.PAYMENT_HOLDING) {
-			bookingRepo.release(bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null);
-		}
-		// when it reaches this point, status is always either HOLDING (about to be swept) or ABANDONED (swept)
-		// but we already took the customer's money, so refund it
-		ledgerRepo.create(PaymentLedgerEntry.refund(
-			Snowflake.get().nextId(), bookingId,
-			entry.amount(), txnId,
-			now
-		));
+		this.txExec.openAtomicTx(transact -> {
+			long now = System.currentTimeMillis();
+			LedgerStatus terminalStatus = (outcome == PaymentOutcome.APPROVED) ? LedgerStatus.SUCCEEDED : LedgerStatus.FAILED;
+			// the psp could call this endpoint all it wants, this is handled
+			if (!ledgerRepo.finalizeTransaction(transact, txnId, terminalStatus, now)) {
+				return; // already finalized (duplicate webhook) or nonsense txid
+			}
+			PaymentLedgerEntry entry = ledgerRepo.findByTxnId(transact, txnId).orElseThrow(() -> 
+				ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "txnId doesn't exist")
+			);
+			// a REFUND_OUT row is ignored, the finalize above already covers it
+			// refund out is basically the PSP calling the webhook after refunding succeed
+			// the body below is for PAYMENT_IN (money flowing INTO us), to settle tickets payment accordingly
+			if (entry.entryType() == LedgerEntryType.REFUND_OUT) {
+				return;
+			}
+			// inbound money webhook processing
+			long bookingId = entry.bookingId();
+			if (outcome != PaymentOutcome.APPROVED) {
+				// declined or timed out; nothing was paid, the seats go back right away
+				bookingRepo.release(transact, bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null);
+				return;
+			}
+			// true if paid in time & still PAYMENT_HOLDING, yay, got a ticket
+			if (bookingRepo.confirm(transact, bookingId, now, this.paymentExpiryMs)) {
+				return;
+			}
+			// late payment: their money moved to US already, so release right away 
+			// (dont wait for the sweeper), and refund so they wont sue the shit out of us
+			Booking booking = this.requireBooking(bookingId);
+			// immediately release and flip to abandoned (without waiting for the gc)
+			if (booking.status() == BookingStatus.PAYMENT_HOLDING) {
+				bookingRepo.release(transact, bookingId, BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, now, null);
+			}
+			// when it reaches this point, status is always either HOLDING (about to be swept) or ABANDONED (swept)
+			// but we already took the customer's money, so refund it
+			ledgerRepo.create(PaymentLedgerEntry.refund(
+				Snowflake.get().nextId(), bookingId,
+				entry.amount(), txnId,
+				now
+			));
+		});
 	}
 	
 	@Override

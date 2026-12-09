@@ -8,6 +8,7 @@ import jakarta.persistence.PersistenceUnitTransactionType;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
+import dev.busbooking.domain.repos.durable.ITransactionExecutor;
 import dev.busbooking.impl.entities.durable.BookingEntity;
 import dev.busbooking.impl.entities.durable.LocationEntity;
 import dev.busbooking.impl.entities.durable.OperatorEntity;
@@ -17,6 +18,7 @@ import dev.busbooking.impl.entities.durable.TripEntity;
 import dev.busbooking.impl.entities.durable.UserEntity;
 import dev.busbooking.impl.entities.durable.VehicleEntity;
 
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.hibernate.cfg.JdbcSettings;
@@ -27,7 +29,7 @@ import org.hibernate.jpa.HibernatePersistenceConfiguration;
  * Originally from Patchouli Engine (dev.gkvn.patchouli), the author's personal project.
  * Do not use, copy or redistribute outside of this project without permission.
  */
-public final class HibernateRuntime implements AutoCloseable {
+public final class HibernateRuntime implements ITransactionExecutor, AutoCloseable {
 	// every @Entity goes here
 	public static final String ONE_HOLD_PER_USER_INDEX = "uq_bookings_one_hold_per_user";
 	
@@ -210,6 +212,32 @@ public final class HibernateRuntime implements AutoCloseable {
 		}
 	}
 	
+	// dont use this for writes, use transact
+	// if you pass in an existingTx, make sure to free it afterwards
+	public <T> T readWith(Object existingTx, Function<EntityManager, T> work) {
+		if (existingTx == null) {
+			// open a new one for this
+			try (var newMan = this.openEntityManager()) {
+				return work.apply(newMan);
+			}
+		}
+		if (existingTx instanceof EntityManager man) {
+			return work.apply(man); // join the existing one
+		}
+		throw new IllegalArgumentException("existingTx must be an EntityManager, got " + existingTx.getClass());
+	}
+	
+	// if existing == null -> create a new one like transact
+	public <T> T transactJoining(Object existingTx, Function<EntityManager, T> work) {
+		if (existingTx == null) {
+			return this.transact(work);
+		}
+		if (existingTx instanceof EntityManager man) {
+			return work.apply(man); // join the existing one
+		}
+		throw new IllegalArgumentException("existingTx must be an EntityManager, got " + existingTx.getClass());
+	}
+	
 	public EntityManager openEntityManager() {
 		return entityManagerFactory.createEntityManager();
 	}
@@ -222,5 +250,18 @@ public final class HibernateRuntime implements AutoCloseable {
 		if (!dataSource.isClosed()) {
 			dataSource.close();
 		}
+	}
+	
+	@Override
+	public <T> T openAtomicTx(Function<Object, T> work) {
+		return this.transact(man -> work.apply(man));
+	}
+	
+	@Override
+	public void openAtomicTx(Consumer<Object> work) {
+		this.transact(man -> {
+			work.accept(man);
+			return null;
+		});
 	}
 }

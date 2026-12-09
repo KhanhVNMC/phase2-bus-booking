@@ -109,7 +109,7 @@ public class Main {
 			var vehicleService = new VehicleService(vehicleRepo, operatorRepo);
 			var tripService = new TripService(config, tripRepo, tripViewRepo, routeRepo, vehicleRepo, ledgerRepo);
 			var bookingService = new BookingService(
-				config, bookingRepo, tripRepo, userRepo, ledgerRepo,
+				config, hibernate, bookingRepo, tripRepo, userRepo, ledgerRepo,
 				new FakePaymentServiceProvider(BookingController.PAY_PAGE_PREFIX)
 			);
 			IVerificationMailer mailer;

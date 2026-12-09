@@ -14,6 +14,7 @@ import dev.busbooking.domain.consts.ReserveResult;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.impl.entities.durable.BookingEntity;
+import jakarta.persistence.EntityManager;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
 
 public class JPABookingRepository implements IBookingRepository {
@@ -137,8 +138,8 @@ public class JPABookingRepository implements IBookingRepository {
 	// basically this flips to CONFIRMED only fi the user current status is paying (ticket is being held)
 	// and the payment deadline has not reached yet (current time is passed via now)
 	@Override
-	public boolean confirm(long bookingId, long now, long paymentExpiryMs) {
-		return runtime.transact(man -> {
+	public boolean confirm(Object existingTx, long bookingId, long now, long paymentExpiryMs) {
+		return runtime.transactJoining(existingTx, man -> {
 			var update = man.createQuery("""
 				UPDATE BookingEntity b SET b.status = :confirmed, b.bookedAt = :now
 				WHERE b.id = :booking_id AND b.status = :holding AND (:now - b.paymentStartTime) < :payment_expiry_ms
@@ -154,9 +155,10 @@ public class JPABookingRepository implements IBookingRepository {
 	}
 	
 	// either the user cancelled their ticket/booking or they abandoned it mid way (skemmer)
-	// onPaidCancelled is invoked only if COFNRIMED -> CANCELLED, ignored otherwise
+	// onPaidCancelled is invoked only if CONFIRMED -> CANCELLED, ignored otherwise
 	@Override
-	public boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, 
+	public boolean release(Object existingTx, 
+		long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, 
 		@Nullable BiConsumer<Object, Booking> onPaidCancelled
 	) {
 		boolean abandoningHold = fromStatus == BookingStatus.PAYMENT_HOLDING && toStatus == BookingStatus.ABANDONED_PAYMENT;
@@ -165,7 +167,7 @@ public class JPABookingRepository implements IBookingRepository {
 			throw new IllegalArgumentException("Release cannot go from " + fromStatus + " to " + toStatus);
 		}
 		
-		return runtime.transact(man -> {
+		return runtime.transactJoining(existingTx, man -> {
 			// the status flip is the gate: n concurrent releasers exactly one sees 1 row
 			var statusFlip = man.createQuery("""
 				UPDATE BookingEntity b SET b.status = :to_status, b.invalidatedAt = :invalidated_at

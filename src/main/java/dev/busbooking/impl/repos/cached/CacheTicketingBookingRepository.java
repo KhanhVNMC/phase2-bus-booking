@@ -48,13 +48,13 @@ public class CacheTicketingBookingRepository implements IBookingRepository {
 	}
 	
 	@Override
-	public boolean confirm(long bookingId, long now, long paymentExpiryMs) {
-		return bookings.confirm(bookingId, now, paymentExpiryMs);
+	public boolean confirm(Object existingTx, long bookingId, long now, long paymentExpiryMs) {
+		return bookings.confirm(existingTx, bookingId, now, paymentExpiryMs);
 	}
 	
 	@Override
-	public boolean release(long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, BiConsumer<Object, Booking> onPaidCancelled) {
-		boolean released = bookings.release(bookingId, fromStatus, toStatus, invalidatedAt, onPaidCancelled);
+	public boolean release(Object existingTx, long bookingId, BookingStatus fromStatus, BookingStatus toStatus, long invalidatedAt, BiConsumer<Object, Booking> onPaidCancelled) {
+		boolean released = bookings.release(existingTx, bookingId, fromStatus, toStatus, invalidatedAt, onPaidCancelled);
 		if (released) {
 			// trip id never changes after creation, a plain read is fine
 			Optional<Booking> booking = bookings.get(bookingId);

@@ -27,11 +27,11 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	}
 	
 	@Override
-	public Optional<PaymentLedgerEntry> findByTxnId(String txnId) {
+	public Optional<PaymentLedgerEntry> findByTxnId(Object existingTx, String txnId) {
 		if (txnId == null) {
 			return Optional.empty();
 		}
-		try (var man = runtime.openEntityManager()) {
+		return runtime.readWith(existingTx, man -> {
 			var query = man.createQuery(
 				"SELECT p FROM PaymentLedgerEntity p WHERE p.txnId = :txnId", 
 				PaymentLedgerEntity.class
@@ -39,7 +39,7 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 			query.setParameter("txnId", txnId);
 			List<PaymentLedgerEntity> matchingTrips = query.getResultList();
 			return matchingTrips.isEmpty() ? Optional.empty() : Optional.of(matchingTrips.getFirst().toModel());
-		}
+		});
 	}
 	
 	@Override
@@ -75,8 +75,8 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	
 	// only allow transitioning from PENDING -> SUCCEEDED or FAILED
 	@Override
-	public boolean finalizeTransaction(String txnId, LedgerStatus newStatus, long updatedAt) {
-		return runtime.transact(man -> {
+	public boolean finalizeTransaction(Object existingTx, String txnId, LedgerStatus newStatus, long updatedAt) {
+		return runtime.transactJoining(existingTx, man -> {
 			int updated = man.createNativeQuery("""
 				UPDATE payment_ledger
 				SET status = :new_status, updated_at = :updated_at
@@ -91,33 +91,36 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	}
 	
 	// txContext is EntityManager, but who am i to say you cant cast it to a fucking Long and explodes?
+	// if you pass nonsense into transactJoining, it'd make a new transact instead
 	@Override
 	public void queueRefundsWithTransact(Object txContext, long now, Collection<Booking> cancelledBookings) {
 		if (cancelledBookings == null || cancelledBookings.isEmpty()) {
 			return;
 		}
-		EntityManager man = (EntityManager) txContext;
-		List<Long> bookingIds = new ArrayList<>(cancelledBookings.size());
-		for (Booking booking : cancelledBookings) {
-			bookingIds.add(booking.id());
-		}
-		
-		var payInTxnByBookingId = this.findSucceededPayInTxnIds(man, bookingIds);
-		for (Booking booking : cancelledBookings) {
-			String paidWithTxnId = payInTxnByBookingId.get(booking.id());
-			if (paidWithTxnId == null) {
-				continue; // got it for free -> nothing to refund
+		runtime.<Void>transactJoining(txContext, man -> {
+			List<Long> bookingIds = new ArrayList<>(cancelledBookings.size());
+			for (Booking booking : cancelledBookings) {
+				bookingIds.add(booking.id());
 			}
-			// write into the ledger, a sweeper will go and pick this up
-			var entry = PaymentLedgerEntry.refund(
-				Snowflake.get().nextId(),
-				booking.id(),
-				booking.totalAmount(),
-				paidWithTxnId,
-				now
-			);
-			man.persist(PaymentLedgerEntity.fromModel(entry));
-		}
+			
+			var payInTxnByBookingId = this.findSucceededPayInTxnIds(man, bookingIds);
+			for (Booking booking : cancelledBookings) {
+				String paidWithTxnId = payInTxnByBookingId.get(booking.id());
+				if (paidWithTxnId == null) {
+					continue; // got it for free -> nothing to refund
+				}
+				// write into the ledger, a sweeper will go and pick this up
+				var entry = PaymentLedgerEntry.refund(
+					Snowflake.get().nextId(),
+					booking.id(),
+					booking.totalAmount(),
+					paidWithTxnId,
+					now
+				);
+				man.persist(PaymentLedgerEntity.fromModel(entry));
+			}
+			return null;
+		});
 	}
 	
 	// batched finds, an id will map to NULL if they somehow got that ticket for FREE

@@ -10,7 +10,7 @@ import dev.busbooking.domain.entities.PaymentLedgerEntry;
 
 public interface IPaymentLedgerRepository {
 	// uh
-	Optional<PaymentLedgerEntry> findByTxnId(String txnId);
+	Optional<PaymentLedgerEntry> findByTxnId(Object existingTx, String txnId);
 	
 	// insert a new ledger entry, return false if unique constraint violated
 	// the ledger is created at the start of a txn with the PSP. 
@@ -24,7 +24,7 @@ public interface IPaymentLedgerRepository {
 	
 	// finalize a transaction by flipping it from PENDING to either SUCCEEDED or
 	// FAILED, ret true if row update is successful
-	boolean finalizeTransaction(String txnId, LedgerStatus newStatus, long updatedAt);
+	boolean finalizeTransaction(Object txContext, String txnId, LedgerStatus newStatus, long updatedAt);
 	
 	// tomatoes (the txContext here is a way for me to smuggle EntityManager around btw)
 	void queueRefundsWithTransact(Object txContext, long now, Collection<Booking> cancelledBookings);
