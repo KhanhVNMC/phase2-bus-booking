@@ -14,5 +14,8 @@ public interface IPaymentServiceProvider {
 	
 	// refundingForTxnId is the same thing in the ledger, only != null for refund requests
 	// refundLedgerId is the row id itself
+	// resolves with the refund's txnId, or rejects
+	// a payment that is ALREADY refunded resolves with that existing refund's txnId 
+	// (we exploded before stamping it last time), it never pays out twice (hopefully)
 	Promise<String> issueRefund(long refundLedgerId, String refundingForTxnId, long amountVnd);
 }

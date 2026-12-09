@@ -14,13 +14,18 @@ public interface IPaymentLedgerRepository {
 	
 	// insert a new ledger entry, return false if unique constraint violated
 	// the ledger is created at the start of a txn with the PSP. 
-	// it spawns with txnId = nil for PAYMENT_IN and populated for REFUND_OUT 
+	// it spawns with txnId != nil for PAYMENT_IN and unpopulated for REFUND_OUT 
 	// (all status = PENDING)
+	// the refundingForTxnId on the other hand, is != ONLY on REFUND_OUT
 	boolean create(PaymentLedgerEntry entry);
 	
 	// stamp the txn id into an ledger entry txn_id column
 	// column needs to be null to get stamped, ret true if populated successfully
 	boolean populateTxnIdFor(long ledgerId, String txnIdFromPsp, long updatedAt);
+	
+	// REFUND_OUT rows not handed to the PSP yet, rows that are:
+	// status = PENDING, txn_id = nil, ret by oldest -> newest
+	List<PaymentLedgerEntry> findUnissuedRefunds(int limit);
 	
 	// finalize a transaction by flipping it from PENDING to either SUCCEEDED or
 	// FAILED, ret true if row update is successful

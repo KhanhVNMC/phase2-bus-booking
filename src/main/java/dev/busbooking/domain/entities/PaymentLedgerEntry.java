@@ -16,10 +16,16 @@ public record PaymentLedgerEntry(
 	long updatedAt
 ) {
 	public static PaymentLedgerEntry payIn(long id, long bookingId, long amount, String txnId, long now) {
-		return new PaymentLedgerEntry(id, bookingId, LedgerEntryType.PAYMENT_IN, Math.abs(amount), LedgerStatus.PENDING, txnId, null, now, now);
+		return new PaymentLedgerEntry(id, bookingId, LedgerEntryType.PAYMENT_IN, Math.abs(amount), LedgerStatus.PENDING, 
+			txnId, null, 
+			now, now
+		);
 	}
 	
 	public static PaymentLedgerEntry refund(long id, long bookingId, long amount, String refundingForTxnId, long now) {
-		return new PaymentLedgerEntry(id, bookingId, LedgerEntryType.REFUND_OUT, -Math.abs(amount), LedgerStatus.PENDING, null, refundingForTxnId, now, now);
+		return new PaymentLedgerEntry(id, bookingId, LedgerEntryType.REFUND_OUT, -Math.abs(amount), LedgerStatus.PENDING, 
+			null, refundingForTxnId, 
+			now, now
+		);
 	}
 }

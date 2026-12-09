@@ -120,13 +120,8 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private boolean instantPayPathEnabled = envBoolean("BENCHMARK_ALLOW_INSTANT_PAY", true); // allows ?instantly
 	private boolean apiV1Enabled = envBoolean("LEGACY_ENABLE_PHASE_1_API", true); // dont turn this on in REAl production (not going to happen anyway)
 	
-	// FAKE BANK REFUNDS (one at a time, retried with backoff, FAILED for a human after max attempts)
-	private int refundIssueIntervalMs = envInt("REFUND_ISSUE_INTERVAL_MS", 2_000);
-	private int refundMinDelayMs = envInt("REFUND_MIN_DELAY_MS", 1_000);
-	private int refundMaxDelayMs = envInt("REFUND_MAX_DELAY_MS", 3_000);
-	private int refundFailurePercent = envInt("REFUND_FAILURE_PERCENT", 5);
-	private int refundMaxAttempts = envInt("REFUND_MAX_ATTEMPTS", 5);
-	private int refundFirstRetrySeconds = envInt("REFUND_FIRST_RETRY_SECONDS", 30); // x4 every attempt
+	// REFUND ISSUER (unstamped REFUND_OUT rows are retried every tick until the PSP takes them, no give-up)
+	private int refundIssueIntervalMs = envInt("REFUND_ISSUE_INTERVAL_MS", 60_000); // refunds take days to land anyway
 	
 	public void validateMailConfig() {
 		if (!this.smtpEnabled) {

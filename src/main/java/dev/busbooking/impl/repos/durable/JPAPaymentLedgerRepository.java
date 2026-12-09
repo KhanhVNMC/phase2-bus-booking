@@ -73,6 +73,27 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 		});
 	}
 	
+	@Override
+	public List<PaymentLedgerEntry> findUnissuedRefunds(int limit) {
+		return runtime.readWith(null, man -> {
+			var query = man.createQuery("""
+				SELECT p FROM PaymentLedgerEntity p
+				WHERE p.entryType = :entryType
+				  AND p.status = :status
+				  AND p.txnId IS NULL
+				ORDER BY p.createdAt ASC
+			""", PaymentLedgerEntity.class);
+			query.setParameter("entryType", LedgerEntryType.REFUND_OUT);
+			query.setParameter("status", LedgerStatus.PENDING);
+			query.setMaxResults(limit);
+			List<PaymentLedgerEntry> refunds = new ArrayList<>();
+			for (PaymentLedgerEntity entity : query.getResultList()) {
+				refunds.add(entity.toModel());
+			}
+			return refunds;
+		});
+	}
+	
 	// only allow transitioning from PENDING -> SUCCEEDED or FAILED
 	@Override
 	public boolean finalizeTransaction(Object existingTx, String txnId, LedgerStatus newStatus, long updatedAt) {
@@ -90,7 +111,7 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 		});
 	}
 	
-	// txContext is EntityManager, but who am i to say you cant cast it to a fucking Long and explodes?
+	// txContext is EntityManager, but who am i to say you cant cast it to a phucking Long and explodes?
 	// if you pass nonsense into transactJoining, it'd make a new transact instead
 	@Override
 	public void queueRefundsWithTransact(Object txContext, long now, Collection<Booking> cancelledBookings) {

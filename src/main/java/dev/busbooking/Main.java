@@ -35,6 +35,7 @@ import dev.busbooking.impl.security.HmacWebhookSignatures;
 import dev.busbooking.impl.security.Pbkdf2PasswordHasher;
 import dev.busbooking.impl.services.AuthService;
 import dev.busbooking.impl.services.BookingService;
+import dev.busbooking.impl.services.RefundIssuer;
 import dev.busbooking.impl.services.LocationService;
 import dev.busbooking.impl.services.OperatorService;
 import dev.busbooking.impl.services.RouteService;
@@ -77,6 +78,7 @@ public class Main {
 		HibernateRuntime hibernate = HibernateRuntime.configureGlobal(new HibernateRuntime());
 		RedisRuntime redis = null;
 		AsyncVerificationMailer asyncMailer = null;
+		Repeater repeater = null;
 		try {
 			redis = new RedisRuntime(config);
 			RedisRuntime.configureGlobal(redis);
@@ -108,10 +110,11 @@ public class Main {
 			var routeService = new RouteService(routeRepo, locationRepo);
 			var vehicleService = new VehicleService(vehicleRepo, operatorRepo);
 			var tripService = new TripService(config, tripRepo, tripViewRepo, routeRepo, vehicleRepo, ledgerRepo);
+			var psp = new FakePaymentServiceProvider(BookingController.PAY_PAGE_PREFIX);
 			var bookingService = new BookingService(
-				config, hibernate, bookingRepo, tripRepo, userRepo, ledgerRepo,
-				new FakePaymentServiceProvider(BookingController.PAY_PAGE_PREFIX)
+				config, hibernate, bookingRepo, tripRepo, userRepo, ledgerRepo, psp
 			);
+			var refundIssuer = new RefundIssuer(ledgerRepo, psp);
 			IVerificationMailer mailer;
 			if (config.isSmtpEnabled()) {
 				asyncMailer = new AsyncVerificationMailer(new SmtpVerificationMailer(config), config);
@@ -149,14 +152,31 @@ public class Main {
 				new PaymentController(bookingService, new HmacWebhookSignatures(config.getPspWebhookSecret()))
 			);
 			Javalin application = api.start(config.getServerHost(), config.getServerPort());
+			
+			// periodic jobs, after the server is up
+			repeater = new Repeater();
+			repeater.repeatEvery("hold-sweeper", config.getHoldSweepIntervalSeconds() * 1000L, () -> {
+				int swept = bookingService.sweepExpiredHolds();
+				if (swept > 0) {
+					System.out.println("[repeater] hold-sweeper released " + swept + " expired hold(s)");
+				}
+			});
+			repeater.repeatEvery("refund-issuer", config.getRefundIssueIntervalMs(), () -> {
+				int issued = refundIssuer.issuePending();
+				if (issued > 0) {
+					System.out.println("[repeater] refund-issuer handed " + issued + " refund(s) to the PSP");
+				}
+			});
+			
 			try {
-				registerShutdownHook(application, asyncMailer, cacheInvalidation, redis, hibernate);
+				registerShutdownHook(application, repeater, asyncMailer, cacheInvalidation, redis, hibernate);
 			} catch (RuntimeException e) {
 				application.stop();
 				throw e;
 			}
 			System.out.println("[system] Ready! Subsystem and services started in " + (System.currentTimeMillis() - time) + "ms");
 		} catch (Exception e) {
+			if (repeater != null) { repeater.close(); }
 			if (asyncMailer != null) { asyncMailer.close(); }
 			if (redis != null) { redis.close(); }
 			hibernate.close();
@@ -165,11 +185,13 @@ public class Main {
 	}
 	
 	static void registerShutdownHook(
-		Javalin application, AsyncVerificationMailer asyncMailer, TripCacheInvalidationQueue cacheInvalidation,
+		Javalin application, Repeater repeater, AsyncVerificationMailer asyncMailer, TripCacheInvalidationQueue cacheInvalidation,
 		RedisRuntime redis, HibernateRuntime hibernate
 	) {
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
 			application.stop();
+			// before the database, a sweep in flight is mid transaction
+			repeater.close();
 			if (asyncMailer != null) {
 				asyncMailer.close();
 			}

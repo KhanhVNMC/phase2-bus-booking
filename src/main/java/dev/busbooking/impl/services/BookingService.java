@@ -75,7 +75,7 @@ public class BookingService implements IBookingService {
 				booking.totalAmount(), now + this.pspIntentExpiryMs
 			).await();
 		} catch (Throwable t) {
-			// the intent fucking exploded, release the ticket immediately
+			// the intent phucking exploded, release the ticket immediately
 			bookingRepo.release(booking.id(), BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, System.currentTimeMillis(), null);
 			throw ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "Failed to initialize payment");
 		}
@@ -104,13 +104,15 @@ public class BookingService implements IBookingService {
 		this.txExec.openAtomicTx(transact -> {
 			long now = System.currentTimeMillis();
 			LedgerStatus terminalStatus = (outcome == PaymentOutcome.APPROVED) ? LedgerStatus.SUCCEEDED : LedgerStatus.FAILED;
+			// for a nonsense (for now) txnId, just blows up so that the PSP knows to send that webhook 
+			// again some time later when hopefully that txnId is not nonsense anymore
+			PaymentLedgerEntry entry = ledgerRepo.findByTxnId(transact, txnId).orElseThrow(() ->
+				ServiceException.failed(ServiceFailure.UNAVAILABLE, "txnId doesn't exist, yet, try again later bud")
+			);
 			// the psp could call this endpoint all it wants, this is handled
 			if (!ledgerRepo.finalizeTransaction(transact, txnId, terminalStatus, now)) {
-				return; // already finalized (duplicate webhook) or nonsense txid
+				return; // already finalized (duplicate webhook)
 			}
-			PaymentLedgerEntry entry = ledgerRepo.findByTxnId(transact, txnId).orElseThrow(() -> 
-				ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "txnId doesn't exist")
-			);
 			// a REFUND_OUT row is ignored, the finalize above already covers it
 			// refund out is basically the PSP calling the webhook after refunding succeed
 			// the body below is for PAYMENT_IN (money flowing INTO us), to settle tickets payment accordingly
