@@ -2,8 +2,10 @@ package dev.busbooking.impl.repos.cached;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -18,7 +20,7 @@ import dev.busbooking.impl.toolkit.RedisLeaseDispenser.RedisLease;
 import redis.clients.jedis.RedisClient;
 
 // in process, 100% in dedotated wam. Invalidation only ever DELETEs, the next read rebuilds (never refresh: that races)
-// economy class: at most one delete per trip per window, however many bookings hit it (spirit airlines; they bakrupted now)
+// economy class: at most one delete per trip per window, however many bookings hit it (spirit airlines; fortunately, they are bankrupted now)
 // both delete under the trip's rebuild lease, so a delete never lands inside a rebuild's db read -> put
 // premium class: deleted right now (admin edits) (NOTE: on a decent airline, NOT spirit, in spirit they're gonna strap you into a rocket anyway)
 public class TripCacheInvalidationQueue implements AutoCloseable {
@@ -92,16 +94,15 @@ public class TripCacheInvalidationQueue implements AutoCloseable {
 	
 	// leases every trip it can, deletes those in one DEL, unleases; returns the trips it could not lease
 	private List<Long> deleteUnderLease(List<Long> tripIds) {
-		List<RedisLease> heldLeases = new ArrayList<>();
+		Map<Long, RedisLease> heldLeases = new HashMap<>();
 		List<String> leasedKeys = new ArrayList<>();
 		List<Long> busyTrips = new ArrayList<>();
 		try {
+			// acquire every leases possible in batch, only ones we can touch right now
+			rehydrateLeases.acquireAShitloadOfLeasesNow(heldLeases, tripIds);
 			for (Long tripId : tripIds) {
-				String tripKey = String.valueOf(tripId);
-				RedisLease lease = rehydrateLeases.acquireNow(tripKey);
-				if (lease != null) {
-					heldLeases.add(lease);
-					leasedKeys.add(tripKey);
+				if (heldLeases.containsKey(tripId)) {
+					leasedKeys.add(String.valueOf(tripId));
 				} else {
 					busyTrips.add(tripId);
 				}
@@ -109,9 +110,7 @@ public class TripCacheInvalidationQueue implements AutoCloseable {
 			cachedPublicViews.removeAll(leasedKeys);
 			return busyTrips;
 		} finally {
-			for (RedisLease lease : heldLeases) {
-				lease.close();
-			}
+			rehydrateLeases.releaseAShitloadOfLeases(heldLeases.values());
 		}
 	}
 	

@@ -1,6 +1,11 @@
 package dev.busbooking.impl.toolkit;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import redis.clients.jedis.RedisClient;
@@ -64,6 +69,44 @@ public final class RedisLeaseDispenser {
 			return new RedisLease(key, token);
 		}
 		return null; // sb is still holding it
+	}
+	
+	// specialized function, do not use willy nilly
+	public void acquireAShitloadOfLeasesNow(Map<Long, RedisLease> leasesAcquired, List<Long> longKeys) {
+		Map<String, String> map = new HashMap<>();
+		for (long longKey : longKeys) { // key <-> lease token
+			map.put(String.valueOf(longKey), UUID.randomUUID().toString());
+		}
+		locks.putBatchedIfAbsent(map.entrySet(), lockTtl).forEach((key, success) -> {
+			if (success) leasesAcquired.put(Long.parseLong(key), 
+				new RedisLease(key, map.get(key))
+			);
+		});
+	}
+	
+	// specialized function, do not use willy nilly
+	public Map<String, Boolean> renewAShitloadOfLeases(Collection<RedisLease> leases) {
+		List<Map.Entry<String, String>> toRelease = new ArrayList<>();
+		for (RedisLease lease : leases) {
+			if (lease.closed) continue;
+			toRelease.add(Map.entry(lease.key, lease.token));
+		}
+		var retMap = locks.renewBatchedIfEquals(toRelease, this.lockTtl);
+		for (RedisLease lease : leases) {
+			retMap.putIfAbsent(lease.key, false);
+		}
+		return retMap;
+	}
+	
+	// specialized function, do not use willy nilly
+	public void releaseAShitloadOfLeases(Collection<RedisLease> leases) {
+		List<Map.Entry<String, String>> toRelease = new ArrayList<>();
+		for (RedisLease lease : leases) {
+			if (lease.closed) continue;
+			toRelease.add(Map.entry(lease.key, lease.token));
+			lease.closed = true; // we dont care wheter it went thru or not
+		}
+		locks.removeBatchedIfEquals(toRelease);
 	}
 	
 	public final class RedisLease implements AutoCloseable {

@@ -105,14 +105,9 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 	private int rehydrate(List<Long> tripIds, Map<Long, TripPublicView> outBuiltViews, Set<Long> outNonexistentTrips) {
 		Map<Long, RedisLease> heldLeases = new HashMap<>();
 		try {
-			for (Long tripId : tripIds) {
-				// only build what we can touch (we leased it, nobody else was touching them)
-				// this will acquire the lease to the system
-				RedisLease lease = rehydrateLeases.acquireNow(String.valueOf(tripId));
-				if (lease != null) {
-					heldLeases.put(tripId, lease);
-				}
-			}
+			// only build what we can touch (we leased it, nobody else was touching them)
+			// this will acquire the lease to every trip (could be none though)
+			rehydrateLeases.acquireAShitloadOfLeasesNow(heldLeases, tripIds);
 			List<Long> leasedTrips = new ArrayList<>(heldLeases.keySet());
 			// we can touch nobody, they're being rebuilt already, return early
 			if (leasedTrips.isEmpty()) {
@@ -120,20 +115,28 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			}
 			int rehydratedViews = 0;
 			Set<Long> existingTrips = new HashSet<>();
-			// rebuild and cache each one of them into redis
+			// rebuild and cache each one of them into redis in a batch
 			// also return it locally via a PBP map too so we can append it 
-			//instead of doing another redis round trip
-			for (TripPublicView view : database.getMany(leasedTrips)) {
-				existingTrips.add(view.trip().id());
-				String tripKey = String.valueOf(view.trip().id());
-				// the db read may have outlived our lease, then a flusher could have taken it and deleted
-				// in between: what we hold is stale, drop it. renewing also buys a fresh ttl for the put below
-				if (!heldLeases.get(view.trip().id()).renew()) {
-					continue; // lost the lease, thank you postgres, gg
+			// instead of doing another redis round trip
+			List<TripPublicView> freshFromDb = database.getMany(leasedTrips); // fetch this fresh from the database
+			if (freshFromDb.size() != 0) {
+				// the db may stall or just be slow, this will attempt to renew all leases
+				// if one lease cant be renewed, it is mapped to false 
+				Map<String, Boolean> renewalResult = rehydrateLeases.renewAShitloadOfLeases(heldLeases.values());
+				// find out what is eligible for rehydration (we still own the lease)
+				List<Map.Entry<String, TripPublicView>> toCacheInRedis = new ArrayList<>();
+				for (TripPublicView view : freshFromDb) {
+					existingTrips.add(view.trip().id());
+					String tripKey = String.valueOf(view.trip().id());
+					if (!renewalResult.get(tripKey)) {
+						continue; // lost the lease, thank you postgres, gg
+					}
+					toCacheInRedis.add(Map.entry(tripKey, view));
+					outBuiltViews.put(view.trip().id(), view);
+					++rehydratedViews;
 				}
-				cachedPublicViews.put(tripKey, view, this.viewTtl);
-				outBuiltViews.put(view.trip().id(), view);
-				++rehydratedViews;
+				// put rehydrated entries into redis all at once, zoop
+				cachedPublicViews.putAll(toCacheInRedis, this.viewTtl);
 			}
 			for (long tripId : leasedTrips) {
 				// if user fetched for crap, return back crap, GIGO
@@ -145,9 +148,7 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			return rehydratedViews;
 		} finally {
 			// only our own leases: one that expired and got taken by someone else is not ours to drop
-			for (RedisLease lease : heldLeases.values()) {
-				lease.close();
-			}
+			rehydrateLeases.releaseAShitloadOfLeases(heldLeases.values());
 		}
 	}
 	

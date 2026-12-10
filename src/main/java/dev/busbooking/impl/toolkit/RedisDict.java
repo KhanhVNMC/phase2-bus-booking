@@ -2,14 +2,19 @@ package dev.busbooking.impl.toolkit;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import dev.busbooking.utils.Sputnik;
 import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.Response;
 import redis.clients.jedis.params.ScanParams;
 import redis.clients.jedis.params.SetParams;
 import redis.clients.jedis.resps.ScanResult;
@@ -170,6 +175,97 @@ public final class RedisDict<V> {
 			redisKeys[i] = this.toRedisKey(keys.get(i));
 		}
 		return this.client().del(redisKeys);
+	}
+	
+	// batched versions of the equivalents
+	public void putAll(Collection<Map.Entry<String, V>> entries, Duration duration) {
+		if (entries == null || entries.isEmpty()) {
+			return;
+		}
+		SetParams params = SetParams.setParams().px(this.toPositiveMs(duration));
+		try (var pipeline = this.client().pipelined()) {
+			for (Map.Entry<String, V> entry : entries) {
+				String key = entry.getKey();
+				pipeline.set(
+					this.toRedisKey(key),
+					this.serialize(key, entry.getValue()),
+					params
+				);
+			}
+			pipeline.sync(); // this blocks
+		} // this dispatches the entire thing in 1 net round trip
+	}
+	
+	public Map<String, Boolean> putBatchedIfAbsent(Collection<Map.Entry<String, V>> entries, Duration duration) {
+		if (entries == null || entries.isEmpty()) {
+			return Collections.emptyMap();
+		}
+		SetParams params = SetParams.setParams().nx().px(this.toPositiveMs(duration)); // same as the one above
+		Map<String, Response<String>> responses = new LinkedHashMap<>(entries.size());
+		try (var pipeline = this.client().pipelined()) {
+			for (Map.Entry<String, V> entry : entries) {
+				String key = entry.getKey();
+				V value = entry.getValue();
+				responses.put(key, pipeline.set(
+					this.toRedisKey(key), 
+					this.serialize(key, value), params
+				));
+			}
+			pipeline.sync(); // this blocks
+		} // this dispatches the entire thing in 1 net round trip
+		Map<String, Boolean> results = new LinkedHashMap<>(entries.size());
+		for (var entry : responses.entrySet()) {
+			results.put(entry.getKey(), "OK".equals(entry.getValue().get()));
+		}
+		return results;
+	}
+	
+	public Map<String, Boolean> removeBatchedIfEquals(Collection<Map.Entry<String, V>> entries) {
+		if (entries == null || entries.isEmpty()) {
+			return Collections.emptyMap();
+		}
+		Map<String, Response<Long>> responses = new LinkedHashMap<>(entries.size());
+		try (var pipeline = this.client().pipelined()) {
+			for (Map.Entry<String, V> entry : entries) {
+				String key = entry.getKey();
+				String expectedJson = this.serialize(key, entry.getValue());
+				responses.put(key, pipeline.delex(
+					this.toRedisKey(key), 
+					CompareCondition.valueEq(expectedJson)
+				));
+			}
+			pipeline.sync(); // this blocks
+		} // this dispatches the entire thing in 1 net round trip
+		Map<String, Boolean> results = new LinkedHashMap<>(entries.size());
+		for (Map.Entry<String, Response<Long>> entry : responses.entrySet()) {
+			results.put(entry.getKey(), Long.valueOf(1L).equals(entry.getValue().get()));
+		}
+		return results;
+	}
+	
+	public Map<String, Boolean> renewBatchedIfEquals(Collection<Map.Entry<String, V>> entries, Duration duration) {
+		if (entries == null || entries.isEmpty()) {
+			return Collections.emptyMap();
+		}
+		long ttlMs = this.toPositiveMs(duration);
+		Map<String, Response<String>> responses = new LinkedHashMap<>(entries.size());
+		try (var pipeline = this.client().pipelined()) {
+			for (Map.Entry<String, V> entry : entries) {
+				String key = entry.getKey();
+				String expectedJson = this.serialize(key, entry.getValue());
+				responses.put(key, pipeline.set(
+					this.toRedisKey(key), expectedJson, SetParams.setParams()
+					.condition(CompareCondition.valueEq(expectedJson))
+					.px(ttlMs)
+				));
+			}
+			pipeline.sync(); // this blocks
+		} // this dispatches the entire thing in 1 net round trip
+		Map<String, Boolean> results = new LinkedHashMap<>(entries.size());
+		for (Map.Entry<String, Response<String>> entry : responses.entrySet()) {
+			results.put(entry.getKey(), "OK".equals(entry.getValue().get()));
+		}
+		return results;
 	}
 	
 	/**
