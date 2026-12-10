@@ -11,6 +11,7 @@ import dev.busbooking.utils.Sputnik;
 import com.fasterxml.jackson.module.blackbird.BlackbirdModule;
 
 import io.javalin.Javalin;
+import io.javalin.compression.CompressionStrategy;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -41,6 +42,8 @@ public class BusBookingAPI {
 
     public void registerRoutes(JavalinConfig config) {
         config.concurrency.useVirtualThreads = true; // java 24+
+        // Disable compression
+        config.http.compressionStrategy = CompressionStrategy.NONE;
         // black birb
 		config.jsonMapper(new JavalinJackson().updateMapper(mapper -> mapper.registerModule(new BlackbirdModule())));
 		// test shit
