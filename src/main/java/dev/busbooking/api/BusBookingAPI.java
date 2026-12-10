@@ -8,11 +8,14 @@ import dev.busbooking.api.dto.outbound.ErrorResponse;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Sputnik;
+import com.fasterxml.jackson.module.blackbird.BlackbirdModule;
+
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.http.staticfiles.Location;
+import io.javalin.json.JavalinJackson;
 
 // PRESENTATION LAYER entry point
 public class BusBookingAPI {
@@ -38,6 +41,8 @@ public class BusBookingAPI {
 
     public void registerRoutes(JavalinConfig config) {
         config.concurrency.useVirtualThreads = true; // java 24+
+        // black birb
+		config.jsonMapper(new JavalinJackson().updateMapper(mapper -> mapper.registerModule(new BlackbirdModule())));
 		// test shit
 		if (Files.isDirectory(Path.of("playground"))) {
 			config.staticFiles.add("playground", Location.EXTERNAL);

@@ -86,12 +86,12 @@ public final class RedisLeaseDispenser {
 	
 	// specialized function, do not use willy nilly
 	public Map<String, Boolean> renewAShitloadOfLeases(Collection<RedisLease> leases) {
-		List<Map.Entry<String, String>> toRelease = new ArrayList<>();
+		List<Map.Entry<String, String>> toRenew = new ArrayList<>();
 		for (RedisLease lease : leases) {
 			if (lease.closed) continue;
-			toRelease.add(Map.entry(lease.key, lease.token));
+			toRenew.add(Map.entry(lease.key, lease.token));
 		}
-		var retMap = locks.renewBatchedIfEquals(toRelease, this.lockTtl);
+		var retMap = locks.renewBatchedIfEquals(toRenew, this.lockTtl);
 		for (RedisLease lease : leases) {
 			retMap.putIfAbsent(lease.key, false);
 		}

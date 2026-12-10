@@ -10,6 +10,7 @@ import java.util.Locale;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.module.blackbird.BlackbirdModule;
 
 import lombok.Getter;
 
@@ -37,6 +38,9 @@ public class Sputnik {
 		objectMapper.configure(MapperFeature.AUTO_DETECT_IS_GETTERS, false);
 		// a value cached by an older build still reads after a deploy
 		objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+		// generated accessors instead of reflection, the redis cache de/sers through this
+		// i hope this one is enough i dont want it turn into spaghetti
+		objectMapper.registerModule(new BlackbirdModule());
 	}
 	
 	public static String unaccent(String value) {

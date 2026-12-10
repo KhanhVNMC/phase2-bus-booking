@@ -131,7 +131,7 @@ public class ResponseMapper {
 	public List<BookingHistoryResponse> history(List<Booking> bookings) {
 		Map<Long, Trip> tripsById = new HashMap<>();
 		Set<Long> tripIds = new HashSet<>();
-		for (Booking booking : bookings) tripIds.add(booking.id());
+		for (Booking booking : bookings) tripIds.add(booking.tripId());
 		// this fetches trips in batches (tbf it fetches trip VIEW, TripView encapsulates Trip anyway)
 		// all of the trips here will rehydrated in cache (maybe even served from cache)
 		// if some of those trips are hot, we killed two birds with one stone
