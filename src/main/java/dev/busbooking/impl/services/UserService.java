@@ -1,5 +1,6 @@
 package dev.busbooking.impl.services;
 
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.consts.UserRole;
@@ -7,7 +8,6 @@ import dev.busbooking.domain.entities.User;
 import dev.busbooking.domain.repos.durable.IUserRepository;
 import dev.busbooking.domain.services.IUserService;
 import dev.busbooking.domain.services.ServiceException;
-import dev.busbooking.impl.Venera;
 
 public class UserService implements IUserService {
 	private static final int MAX_NAME_LENGTH = 100;

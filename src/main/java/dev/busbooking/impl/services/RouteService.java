@@ -3,6 +3,7 @@ package dev.busbooking.impl.services;
 import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.List;
 
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.entities.Route;
 import dev.busbooking.domain.repos.durable.ILocationRepository;
@@ -10,7 +11,6 @@ import dev.busbooking.domain.repos.durable.IRouteRepository;
 import dev.busbooking.domain.services.IRouteService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.impl.Venera;
 
 public class RouteService implements IRouteService {
 	private static final int MAX_DURATION_MINUTES = 7 * 24 * 60; // a week, nothing in vietnam is longer

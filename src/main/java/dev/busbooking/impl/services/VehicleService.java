@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.VehicleStatus;
 import dev.busbooking.domain.entities.Operator;
@@ -17,7 +18,6 @@ import dev.busbooking.domain.repos.durable.IVehicleRepository;
 import dev.busbooking.domain.services.IVehicleService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // MAINTENANCE = ours but off the road, INACTIVE = retired

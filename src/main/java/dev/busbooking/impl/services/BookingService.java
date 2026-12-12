@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import dev.busbooking.domain.settings.IBookingSettings;
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.LedgerEntryType;
 import dev.busbooking.domain.consts.LedgerStatus;
@@ -29,7 +30,6 @@ import dev.busbooking.domain.repos.durable.IPaymentLedgerRepository;
 import dev.busbooking.domain.repos.durable.ITransactionExecutor;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // a booking is born PAYMENT_HOLDING, then either CONFIRMED (paid) or ABANDONED_PAYMENT (expired, declined, dropped)

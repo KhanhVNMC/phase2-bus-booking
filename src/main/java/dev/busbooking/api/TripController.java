@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.busbooking.api.dto.inbound.TripRequest;
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.services.ITripService;
-import dev.busbooking.impl.Venera;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.router.JavalinDefaultRoutingApi;

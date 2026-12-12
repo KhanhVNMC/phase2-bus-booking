@@ -1,5 +1,6 @@
 package dev.busbooking.impl.services;
 
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.List;
 
@@ -8,7 +9,6 @@ import dev.busbooking.domain.repos.durable.ILocationRepository;
 import dev.busbooking.domain.services.ILocationService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // locations are freely editable at any time, only the name + province + address must stay unique

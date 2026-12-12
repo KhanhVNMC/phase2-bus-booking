@@ -3,13 +3,13 @@ package dev.busbooking.impl.services;
 import dev.busbooking.domain.consts.ServiceFailure;
 import java.util.List;
 
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.entities.Operator;
 import dev.busbooking.domain.repos.durable.IOperatorRepository;
 import dev.busbooking.domain.services.IOperatorService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // an operator (nha xe) is freely editable; INACTIVE = retired, no new trips, hidden from the public

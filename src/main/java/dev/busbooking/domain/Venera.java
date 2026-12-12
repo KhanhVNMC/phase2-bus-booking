@@ -1,4 +1,4 @@
-package dev.busbooking.impl;
+package dev.busbooking.domain;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
