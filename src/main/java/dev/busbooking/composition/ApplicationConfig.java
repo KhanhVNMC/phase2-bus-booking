@@ -1,4 +1,4 @@
-package dev.busbooking.bootstrap;
+package dev.busbooking.composition;
 
 import dev.busbooking.domain.settings.IApiSettings;
 import dev.busbooking.domain.settings.IAuthSettings;

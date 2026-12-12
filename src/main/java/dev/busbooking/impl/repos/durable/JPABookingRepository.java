@@ -5,28 +5,36 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
-import org.hibernate.exception.ConstraintViolationException;
 import org.jetbrains.annotations.Nullable;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.ReserveResult;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.impl.entities.durable.BookingEntity;
-import jakarta.persistence.EntityManager;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
 
 public class JPABookingRepository implements IBookingRepository {
-	private final HibernateRuntime runtime;
+	// this is the constraint NAME, not the ddl
+	public static final String ONE_HOLD_PER_USER_IDX = "uq_bookings_one_hold_per_user";
+	// this one is (kinda obvious is it); this one is basically a conditional constraint
+	// allowing at most 1 PAYMENT_HOLDING booking per user (prevents 2 holds from 1 user)
+	// a lost concurrent insert would throw and roll the entire transaction back
+	public static final String ONE_HOLD_PER_USER_DDL = """
+		CREATE UNIQUE INDEX IF NOT EXISTS %s ON bookings (user_id) 
+		WHERE status = 'PAYMENT_HOLDING'
+	""".formatted(ONE_HOLD_PER_USER_IDX);
 	
-	public JPABookingRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	private final HibernateToolkit db;
+	
+	public JPABookingRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
 	public Optional<Booking> get(long bookingId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			BookingEntity entity = man.find(BookingEntity.class, bookingId);
 			return entity == null ? Optional.empty() : Optional.of(entity.toModel());
 		}
@@ -34,7 +42,7 @@ public class JPABookingRepository implements IBookingRepository {
 	
 	@Override
 	public List<Booking> listByUser(long userId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(
 				"SELECT b FROM BookingEntity b WHERE b.userId = :user_id ORDER BY b.id DESC",
 				BookingEntity.class
@@ -52,7 +60,7 @@ public class JPABookingRepository implements IBookingRepository {
 		if (status != null)jpql += " AND b.status = :status";
 		jpql += " ORDER BY b.id DESC";
 		
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(jpql, BookingEntity.class);
 			if (userId != null) query.setParameter("user_id", userId);
 			if (tripId != null) query.setParameter("trip_id", tripId);
@@ -68,28 +76,15 @@ public class JPABookingRepository implements IBookingRepository {
 		} catch (RuntimeException e) {
 			// the partial unique index is the real guard, a check before the insert would race
 			// db magic, dont mind it
-			if (isConstraintViolation(e, HibernateRuntime.ONE_HOLD_PER_USER_INDEX)) {
+			if (HibernateToolkit.isConstraintViolation(e, ONE_HOLD_PER_USER_IDX)) {
 				return ReserveResult.ALREADY_HOLDING;
 			}
 			throw e;
 		}
 	}
 	
-	// the violation can be wrapped a few times, so walk the tree
-	private static boolean isConstraintViolation(Throwable e, String constraintName) {
-		Throwable cause = e;
-		while (cause != null) {
-			if (cause instanceof ConstraintViolationException violation
-				&& constraintName.equals(violation.getConstraintName())) {
-				return true;
-			}
-			cause = cause.getCause();
-		}
-		return false;
-	}
-	
 	private ReserveResult claimAndInsert(Booking booking, SeatsType seatsType) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			int updatedRows;
 			if (seatsType == SeatsType.ASSIGNED_SEATING) {
 				// every assiggned seating; the desired mask must not be occupied
@@ -127,10 +122,9 @@ public class JPABookingRepository implements IBookingRepository {
 			if (updatedRows != 1) {
 				return ReserveResult.SEATS_UNAVAILABLE; // probably gone already
 			}
-			// if this insert throws, transact rolls the seat claim back with it
-			// flushed here so a violation surfaces inside the transaction, not somewhere in commit
+			// if this insert throws, transact rolls the entire seat claim back with it
 			man.persist(BookingEntity.fromModel(booking));
-			man.flush();
+			man.flush(); // flushed here so a violation throws inside the tx that we can catch, not somewhere else
 			return ReserveResult.RESERVED;
 		});
 	}
@@ -139,7 +133,7 @@ public class JPABookingRepository implements IBookingRepository {
 	// and the payment deadline has not reached yet (current time is passed via now)
 	@Override
 	public boolean confirm(Object existingTx, long bookingId, long now, long paymentExpiryMs) {
-		return runtime.transactJoining(existingTx, man -> {
+		return db.transactJoining(existingTx, man -> {
 			var update = man.createQuery("""
 				UPDATE BookingEntity b SET b.status = :confirmed, b.bookedAt = :now
 				WHERE b.id = :booking_id AND b.status = :holding AND (:now - b.paymentStartTime) < :payment_expiry_ms
@@ -167,7 +161,7 @@ public class JPABookingRepository implements IBookingRepository {
 			throw new IllegalArgumentException("Release cannot go from " + fromStatus + " to " + toStatus);
 		}
 		
-		return runtime.transactJoining(existingTx, man -> {
+		return db.transactJoining(existingTx, man -> {
 			// the status flip is the gate: n concurrent releasers exactly one sees 1 row
 			var statusFlip = man.createQuery("""
 				UPDATE BookingEntity b SET b.status = :to_status, b.invalidatedAt = :invalidated_at
@@ -234,7 +228,7 @@ public class JPABookingRepository implements IBookingRepository {
 	// this cleans it up
 	@Override
 	public List<Booking> findExpiredHolds(long now, long paymentExpiryMs, int limit) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			// now - ent.paymentStartTime >= expiry
 			// <=> ent.paymentStartTime <= now - expiry
 			var query = man.createQuery("""

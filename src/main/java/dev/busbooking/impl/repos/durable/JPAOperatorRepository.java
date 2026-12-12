@@ -4,24 +4,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.VehicleStatus;
 import dev.busbooking.domain.entities.Operator;
 import dev.busbooking.impl.entities.durable.OperatorEntity;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.repos.durable.IOperatorRepository;
 import dev.busbooking.utils.Sputnik;
 
 public class JPAOperatorRepository implements IOperatorRepository {
-	private final HibernateRuntime runtime;
+	private final HibernateToolkit db;
 	
-	public JPAOperatorRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	public JPAOperatorRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
 	public Optional<Operator> get(long operatorId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			OperatorEntity entity = man.find(OperatorEntity.class, operatorId);
 			return entity == null ? Optional.empty() : Optional.of(entity.toModel());
 		}
@@ -35,7 +35,7 @@ public class JPAOperatorRepository implements IOperatorRepository {
 		if (status != null) jpql += " AND o.status = :status";
 		jpql += " ORDER BY o.name";
 		
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(jpql, OperatorEntity.class);
 			if (hasSearchText) query.setParameter("pattern", Sputnik.containing(searchText));
 			if (status != null) query.setParameter("status", status);
@@ -49,7 +49,7 @@ public class JPAOperatorRepository implements IOperatorRepository {
 	
 	@Override
 	public Operator create(Operator operator) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var entity = OperatorEntity.fromModel(operator);
 			man.persist(entity);
 			return entity.toModel();
@@ -58,7 +58,7 @@ public class JPAOperatorRepository implements IOperatorRepository {
 	
 	@Override
 	public Operator update(Operator operator) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var existing = man.find(OperatorEntity.class, operator.id());
 			if (existing == null) {
 				return null;
@@ -74,7 +74,7 @@ public class JPAOperatorRepository implements IOperatorRepository {
 	
 	@Override
 	public boolean ownsInServiceVehicles(long operatorId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(v) FROM VehicleEntity v
 				WHERE v.operatorId = :operator_id AND v.status IN (:active, :maintenance)
@@ -89,7 +89,7 @@ public class JPAOperatorRepository implements IOperatorRepository {
 	
 	@Override
 	public boolean existsByName(String name, long excludedOperatorId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(o) FROM OperatorEntity o
 				WHERE lower(o.name) = lower(:name) AND o.id <> :excluded_operator_id
@@ -103,7 +103,7 @@ public class JPAOperatorRepository implements IOperatorRepository {
 	
 	@Override
 	public boolean existsByEmail(String email, long excludedOperatorId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(o) FROM OperatorEntity o
 				WHERE o.email = :email AND o.id <> :excluded_operator_id

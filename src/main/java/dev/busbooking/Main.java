@@ -8,9 +8,10 @@ import dev.busbooking.api.BusBookingAPI;
 import dev.busbooking.api.PaymentController;
 import dev.busbooking.api.ResponseMapper;
 import dev.busbooking.api.TripController;
-import dev.busbooking.bootstrap.ApplicationConfig;
-import dev.busbooking.bootstrap.HibernateRuntime;
-import dev.busbooking.bootstrap.RedisRuntime;
+import dev.busbooking.composition.ApplicationConfig;
+import dev.busbooking.composition.HibernateRuntime;
+import dev.busbooking.composition.RedisRuntime;
+import dev.busbooking.composition.Repeater;
 import dev.busbooking.impl.repos.cached.TripCacheInvalidationQueue;
 import dev.busbooking.impl.externals.AsyncVerificationMailer;
 import dev.busbooking.impl.externals.ConsoleVerificationMailer;
@@ -42,6 +43,7 @@ import dev.busbooking.impl.services.RouteService;
 import dev.busbooking.impl.services.TripService;
 import dev.busbooking.impl.services.UserService;
 import dev.busbooking.impl.services.VehicleService;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.externals.IVerificationMailer;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
 import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
@@ -75,25 +77,24 @@ public class Main {
 		
 		System.out.println("[system] Starting services...");
 		Snowflake.configureGlobal(new Snowflake(config.getInstanceId()));
-		HibernateRuntime hibernate = HibernateRuntime.configureGlobal(new HibernateRuntime());
+		HibernateRuntime hibernate = new HibernateRuntime();
 		RedisRuntime redis = null;
 		AsyncVerificationMailer asyncMailer = null;
 		Repeater repeater = null;
 		try {
-			redis = new RedisRuntime(config);
-			RedisRuntime.configureGlobal(redis);
-			var redisClient = RedisRuntime.getClient();
+			var hibernateToolkit = new HibernateToolkit(hibernate.getEntityManagerFactory());
+			var redisClient = (redis = new RedisRuntime(config)).client();
 			
 			// data layer
-			var locationRepo = new JPALocationRepository(hibernate);
-			var operatorRepo = new JPAOperatorRepository(hibernate);
-			var routeRepo = new JPARouteRepository(hibernate);
-			var vehicleRepo = new JPAVehicleRepository(hibernate);
-			var userRepo = new JPAUserRepository(hibernate);
-			var ledgerRepo = new JPAPaymentLedgerRepository(hibernate);
-			ITripRepository tripRepo = new JPATripRepository(hibernate);
-			IBookingRepository bookingRepo = new JPABookingRepository(hibernate);
-			ITripPublicViewRepository tripViewRepo = new JPATripPublicViewRepository(hibernate);
+			var locationRepo = new JPALocationRepository(hibernateToolkit);
+			var operatorRepo = new JPAOperatorRepository(hibernateToolkit);
+			var routeRepo = new JPARouteRepository(hibernateToolkit);
+			var vehicleRepo = new JPAVehicleRepository(hibernateToolkit);
+			var userRepo = new JPAUserRepository(hibernateToolkit);
+			var ledgerRepo = new JPAPaymentLedgerRepository(hibernateToolkit);
+			ITripRepository tripRepo = new JPATripRepository(hibernateToolkit);
+			IBookingRepository bookingRepo = new JPABookingRepository(hibernateToolkit);
+			ITripPublicViewRepository tripViewRepo = new JPATripPublicViewRepository(hibernateToolkit);
 			TripCacheInvalidationQueue cacheInvalidation = null;
 			if (config.isTripCacheEnabled()) {
 				// dud
@@ -112,7 +113,7 @@ public class Main {
 			var tripService = new TripService(config, tripRepo, tripViewRepo, routeRepo, vehicleRepo, ledgerRepo);
 			var psp = new FakePaymentServiceProvider(BookingController.PAY_PAGE_PREFIX);
 			var bookingService = new BookingService(
-				config, hibernate, bookingRepo, tripRepo, userRepo, ledgerRepo, psp
+				config, hibernateToolkit, bookingRepo, tripRepo, userRepo, ledgerRepo, psp
 			);
 			var refundIssuer = new RefundIssuer(ledgerRepo, psp);
 			IVerificationMailer mailer;

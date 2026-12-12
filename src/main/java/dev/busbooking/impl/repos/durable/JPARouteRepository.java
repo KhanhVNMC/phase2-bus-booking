@@ -4,23 +4,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Route;
 import dev.busbooking.impl.entities.durable.RouteEntity;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.repos.durable.IRouteRepository;
 
 public class JPARouteRepository implements IRouteRepository {
-	private final HibernateRuntime runtime;
+	private final HibernateToolkit db;
 	
-	public JPARouteRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	public JPARouteRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
 	public Optional<Route> get(long routeId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			RouteEntity entity = man.find(RouteEntity.class, routeId);
 			return entity == null ? Optional.empty() : Optional.of(entity.toModel());
 		}
@@ -34,7 +34,7 @@ public class JPARouteRepository implements IRouteRepository {
 		if (status != null) jpql += " AND r.status = :status";
 		jpql += " ORDER BY r.id";
 		
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(jpql, RouteEntity.class);
 			if (originId != null) query.setParameter("origin_id", originId);
 			if (destinationId != null) query.setParameter("destination_id", destinationId);
@@ -49,7 +49,7 @@ public class JPARouteRepository implements IRouteRepository {
 	
 	@Override
 	public Route create(Route route) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var entity = RouteEntity.fromModel(route);
 			man.persist(entity);
 			return entity.toModel();
@@ -58,7 +58,7 @@ public class JPARouteRepository implements IRouteRepository {
 	
 	@Override
 	public Route update(Route route) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var existing = man.find(RouteEntity.class, route.id());
 			if (existing == null) {
 				return null;
@@ -73,7 +73,7 @@ public class JPARouteRepository implements IRouteRepository {
 	
 	@Override
 	public boolean hasAnyTrips(long routeId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("SELECT count(t) FROM TripEntity t WHERE t.routeId = :route_id", Long.class);
 			query.setParameter("route_id", routeId);
 			long trips = query.getSingleResult();
@@ -83,7 +83,7 @@ public class JPARouteRepository implements IRouteRepository {
 	
 	@Override
 	public boolean hasActiveTrips(long routeId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(t) FROM TripEntity t
 				WHERE t.routeId = :route_id AND t.status IN (:scheduled, :in_progress)
@@ -98,7 +98,7 @@ public class JPARouteRepository implements IRouteRepository {
 	
 	@Override
 	public boolean existsByEndpoints(long originId, long destinationId, long excludedRouteId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(r) FROM RouteEntity r
 				WHERE r.originId = :origin_id AND r.destinationId = :destination_id AND r.id <> :excluded_route_id

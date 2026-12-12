@@ -7,23 +7,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.hibernate.exception.ConstraintViolationException;
-
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.LedgerEntryType;
 import dev.busbooking.domain.consts.LedgerStatus;
 import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.domain.entities.PaymentLedgerEntry;
 import dev.busbooking.domain.repos.durable.IPaymentLedgerRepository;
 import dev.busbooking.impl.entities.durable.PaymentLedgerEntity;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.utils.Snowflake;
 import jakarta.persistence.EntityManager;
 
 public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
-	private final HibernateRuntime runtime;
+	private final HibernateToolkit db;
 	
-	public JPAPaymentLedgerRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	public JPAPaymentLedgerRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
@@ -31,7 +29,7 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 		if (txnId == null) {
 			return Optional.empty();
 		}
-		return runtime.readWith(existingTx, man -> {
+		return db.readWith(existingTx, man -> {
 			var query = man.createQuery(
 				"SELECT p FROM PaymentLedgerEntity p WHERE p.txnId = :txnId", 
 				PaymentLedgerEntity.class
@@ -45,19 +43,23 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	@Override
 	public boolean create(PaymentLedgerEntry entry) {
 		try {
-			return this.runtime.transact(man -> {
+			return this.db.transact(man -> {
 				man.persist(PaymentLedgerEntity.fromModel(entry));
 				return true;
 			});
-		} catch (ConstraintViolationException e) {
-			return false;
+		} catch (RuntimeException e) {
+			// i dont care, a fail is a fail regardless
+			if (HibernateToolkit.isConstraintViolation(e)) {
+				return false;
+			}
+			throw e;
 		}
 	}
 	
 	// only populate if its PENDING and it the txn_id is nil
 	@Override
 	public boolean populateTxnIdFor(long ledgerId, String txnIdFromPsp, long updatedAt) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			int updated = man.createNativeQuery("""
 				UPDATE payment_ledger
 				SET txn_id = :txn_id, updated_at = :updated_at
@@ -75,7 +77,7 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	
 	@Override
 	public List<PaymentLedgerEntry> findUnissuedRefunds(int limit) {
-		return runtime.readWith(null, man -> {
+		return db.readWith(null, man -> {
 			var query = man.createQuery("""
 				SELECT p FROM PaymentLedgerEntity p
 				WHERE p.entryType = :entryType
@@ -97,7 +99,7 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	// only allow transitioning from PENDING -> SUCCEEDED or FAILED
 	@Override
 	public boolean finalizeTransaction(Object existingTx, String txnId, LedgerStatus newStatus, long updatedAt) {
-		return runtime.transactJoining(existingTx, man -> {
+		return db.transactJoining(existingTx, man -> {
 			int updated = man.createNativeQuery("""
 				UPDATE payment_ledger
 				SET status = :new_status, updated_at = :updated_at
@@ -118,7 +120,7 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 		if (cancelledBookings == null || cancelledBookings.isEmpty()) {
 			return;
 		}
-		runtime.<Void>transactJoining(txContext, man -> {
+		db.<Void>transactJoining(txContext, man -> {
 			List<Long> bookingIds = new ArrayList<>(cancelledBookings.size());
 			for (Booking booking : cancelledBookings) {
 				bookingIds.add(booking.id());

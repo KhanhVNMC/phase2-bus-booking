@@ -1,14 +1,14 @@
-package dev.busbooking.bootstrap;
+package dev.busbooking.composition;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.EntityTransaction;
 import jakarta.persistence.PersistenceUnitTransactionType;
+import lombok.Getter;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
-import dev.busbooking.domain.repos.durable.ITransactionExecutor;
 import dev.busbooking.impl.entities.durable.BookingEntity;
 import dev.busbooking.impl.entities.durable.LocationEntity;
 import dev.busbooking.impl.entities.durable.OperatorEntity;
@@ -17,9 +17,7 @@ import dev.busbooking.impl.entities.durable.RouteEntity;
 import dev.busbooking.impl.entities.durable.TripEntity;
 import dev.busbooking.impl.entities.durable.UserEntity;
 import dev.busbooking.impl.entities.durable.VehicleEntity;
-
-import java.util.function.Consumer;
-import java.util.function.Function;
+import dev.busbooking.impl.repos.durable.JPABookingRepository;
 
 import org.hibernate.cfg.JdbcSettings;
 import org.hibernate.jpa.HibernatePersistenceConfiguration;
@@ -29,10 +27,8 @@ import org.hibernate.jpa.HibernatePersistenceConfiguration;
  * Originally from Patchouli Engine (dev.gkvn.patchouli), the author's personal project.
  * Do not use, copy or redistribute outside of this project without permission.
  */
-public final class HibernateRuntime implements ITransactionExecutor, AutoCloseable {
+public final class HibernateRuntime implements AutoCloseable {
 	// every @Entity goes here
-	public static final String ONE_HOLD_PER_USER_INDEX = "uq_bookings_one_hold_per_user";
-	
 	private static final Class<?>[] MANAGED_ENTITIES = {
 		LocationEntity.class,
 		OperatorEntity.class,
@@ -44,21 +40,7 @@ public final class HibernateRuntime implements ITransactionExecutor, AutoCloseab
 		UserEntity.class
 	};
 	
-	private static volatile HibernateRuntime global;
-	
-	public static HibernateRuntime configureGlobal(HibernateRuntime runtime) {
-		return global = runtime;
-	}
-	
-	public static HibernateRuntime get() {
-		HibernateRuntime current = global;
-		if (current == null) {
-			throw new IllegalStateException("Global HibernateRuntime has not been configured");
-		}
-		return current;
-	}
-	
-	private final EntityManagerFactory entityManagerFactory;
+	@Getter private final EntityManagerFactory entityManagerFactory;
 	private final HikariDataSource dataSource;
 	
 	public HibernateRuntime() {
@@ -126,12 +108,7 @@ public final class HibernateRuntime implements ITransactionExecutor, AutoCloseab
 			EntityTransaction transaction = entityManager.getTransaction();
 			try {
 				transaction.begin();
-				// one PAYMENT_HOLDING booking per user: a second concurrent hold fails its insert,
-				// which rolls its seat claim back with it
-				entityManager.createNativeQuery(
-					"CREATE UNIQUE INDEX IF NOT EXISTS " + ONE_HOLD_PER_USER_INDEX
-					+ " ON bookings (user_id) WHERE status = 'PAYMENT_HOLDING'"
-				).executeUpdate();
+				entityManager.createNativeQuery(JPABookingRepository.ONE_HOLD_PER_USER_DDL).executeUpdate();
 				transaction.commit();
 			} catch (RuntimeException e) {
 				if (transaction.isActive()) {
@@ -182,66 +159,6 @@ public final class HibernateRuntime implements ITransactionExecutor, AutoCloseab
 		}
 	}
 	
-	public <T> T find(Class<T> entityClass, Object primaryKey) {
-		try (var entityManager = this.openEntityManager()) {
-			return entityManager.find(entityClass, primaryKey);
-		}
-	}
-	
-	public <T> T grabQuickie(Function<EntityManager, T> grab) {
-		try (var entityManager = this.openEntityManager()) {
-			return grab.apply(entityManager);
-		}
-	}
-	
-	// all or nothing: commits if work returns, rolls back if it throws
-	public <T> T transact(Function<EntityManager, T> work) {
-		try (var entityManager = this.openEntityManager()) {
-			EntityTransaction transaction = entityManager.getTransaction();
-			transaction.begin();
-			try {
-				T result = work.apply(entityManager);
-				transaction.commit();
-				return result;
-			} catch (RuntimeException e) {
-				if (transaction.isActive()) {
-					transaction.rollback();
-				}
-				throw e;
-			}
-		}
-	}
-	
-	// dont use this for writes, use transact
-	// if you pass in an existingTx, make sure to free it afterwards
-	public <T> T readWith(Object existingTx, Function<EntityManager, T> work) {
-		if (existingTx == null) {
-			// open a new one for this
-			try (var newMan = this.openEntityManager()) {
-				return work.apply(newMan);
-			}
-		}
-		if (existingTx instanceof EntityManager man) {
-			return work.apply(man); // join the existing one
-		}
-		throw new IllegalArgumentException("existingTx must be an EntityManager, got " + existingTx.getClass());
-	}
-	
-	// if existing == null -> create a new one like transact
-	public <T> T transactJoining(Object existingTx, Function<EntityManager, T> work) {
-		if (existingTx == null) {
-			return this.transact(work);
-		}
-		if (existingTx instanceof EntityManager man) {
-			return work.apply(man); // join the existing one
-		}
-		throw new IllegalArgumentException("existingTx must be an EntityManager, got " + existingTx.getClass());
-	}
-	
-	public EntityManager openEntityManager() {
-		return entityManagerFactory.createEntityManager();
-	}
-	
 	@Override
 	public void close() {
 		if (entityManagerFactory.isOpen()) {
@@ -250,18 +167,5 @@ public final class HibernateRuntime implements ITransactionExecutor, AutoCloseab
 		if (!dataSource.isClosed()) {
 			dataSource.close();
 		}
-	}
-	
-	@Override
-	public <T> T openAtomicTx(Function<Object, T> work) {
-		return this.transact(man -> work.apply(man));
-	}
-	
-	@Override
-	public void openAtomicTx(Consumer<Object> work) {
-		this.transact(man -> {
-			work.accept(man);
-			return null;
-		});
 	}
 }

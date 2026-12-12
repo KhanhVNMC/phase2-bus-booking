@@ -4,22 +4,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.impl.entities.durable.LocationEntity;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.entities.Location;
 import dev.busbooking.domain.repos.durable.ILocationRepository;
 import dev.busbooking.utils.Sputnik;
 
 public class JPALocationRepository implements ILocationRepository {
-	private final HibernateRuntime runtime;
+	private final HibernateToolkit db;
 	
-	public JPALocationRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	public JPALocationRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
 	public Optional<Location> get(long locationId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			LocationEntity entity = man.find(LocationEntity.class, locationId);
 			return entity == null ? Optional.empty() : Optional.of(entity.toModel());
 		}
@@ -35,7 +35,7 @@ public class JPALocationRepository implements ILocationRepository {
 			 OR lower(function('unaccent', l.address)) LIKE :pattern ESCAPE '!'
 		""";
 		jpql += " ORDER BY l.name";
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(jpql, LocationEntity.class);
 			if (hasSearchText) {
 				query.setParameter("pattern", Sputnik.containing(searchText));
@@ -50,7 +50,7 @@ public class JPALocationRepository implements ILocationRepository {
 	
 	@Override
 	public Location create(Location location) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var entity = LocationEntity.fromModel(location);
 			man.persist(entity);
 			return entity.toModel();
@@ -59,7 +59,7 @@ public class JPALocationRepository implements ILocationRepository {
 	
 	@Override
 	public Location update(Location location) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var existing = man.find(LocationEntity.class, location.id());
 			if (existing == null) {
 				return null;
@@ -73,7 +73,7 @@ public class JPALocationRepository implements ILocationRepository {
 	
 	@Override
 	public boolean existsByIdentity(String name, String province, String address, long excludedLocationId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(l) FROM LocationEntity l
 				WHERE lower(l.name) = lower(:name)

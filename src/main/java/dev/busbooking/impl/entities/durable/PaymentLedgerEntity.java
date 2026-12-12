@@ -46,10 +46,10 @@ public class PaymentLedgerEntity implements DatabaseEntityObject {
 	
 	@Setter(AccessLevel.NONE)
 	@Column(name = "txn_id", nullable = true, unique = true)
-	private String txnId;
+	private String txnId; // at most one ledger per txnId
 	
 	@Setter(AccessLevel.NONE)
-	@Column(name = "refunding_for_txn_id")
+	@Column(name = "refunding_for_txn_id", nullable = true, unique = true)
 	private String refundingForTxnId; // only for refunds, this points to the txn that led to this refund
 	
 	@Setter(AccessLevel.NONE)

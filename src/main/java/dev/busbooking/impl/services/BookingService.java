@@ -101,7 +101,7 @@ public class BookingService implements IBookingService {
 	
 	@Override
 	public void settlePayment(String txnId, PaymentOutcome outcome) {
-		this.txExec.openAtomicTx(transact -> {
+		this.txExec.openAtomicTxV(transact -> {
 			long now = System.currentTimeMillis();
 			LedgerStatus terminalStatus = (outcome == PaymentOutcome.APPROVED) ? LedgerStatus.SUCCEEDED : LedgerStatus.FAILED;
 			// for a nonsense (for now) txnId, just blows up so that the PSP knows to send that webhook 
