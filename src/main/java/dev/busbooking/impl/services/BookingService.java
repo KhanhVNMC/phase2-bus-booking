@@ -74,15 +74,17 @@ public class BookingService implements IBookingService {
 				booking.id(), booking.bookingCode(),
 				booking.totalAmount(), now + this.pspIntentExpiryMs
 			).await();
+			// insert the PENDING ledger, wait for webhook to call back
+			if (!ledgerRepo.create(PaymentLedgerEntry.payIn(Snowflake.get().nextId(), 
+				booking.id(), booking.totalAmount(), intent.txnId(), now
+			))) {
+				throw new RuntimeException("i wish goto was here");
+			}
 		} catch (Throwable t) {
 			// the intent phucking exploded, release the ticket immediately
 			bookingRepo.release(booking.id(), BookingStatus.PAYMENT_HOLDING, BookingStatus.ABANDONED_PAYMENT, System.currentTimeMillis(), null);
 			throw ServiceException.failed(ServiceFailure.BUSINESS_ERROR, "Failed to initialize payment");
 		}
-		// insert the PENDING ledger, wait for webhook to call back
-		ledgerRepo.create(PaymentLedgerEntry.payIn(Snowflake.get().nextId(), 
-			booking.id(), booking.totalAmount(), intent.txnId(), now
-		));
 		return new PaymentHold(booking, intent.paymentUrl());
 	}
 	
@@ -115,7 +117,7 @@ public class BookingService implements IBookingService {
 			}
 			// a REFUND_OUT row is ignored, the finalize above already covers it
 			// refund out is basically the PSP calling the webhook after refunding succeed
-			// the body below is for PAYMENT_IN (money flowing INTO us), to settle tickets payment accordingly
+			// the body below this is for PAYMENT_IN (money flowing INTO us), to settle tickets payment accordingly
 			if (entry.entryType() == LedgerEntryType.REFUND_OUT) {
 				return;
 			}
@@ -139,7 +141,7 @@ public class BookingService implements IBookingService {
 			}
 			// when it reaches this point, status is always either HOLDING (about to be swept) or ABANDONED (swept)
 			// but we already took the customer's money, so refund it
-			ledgerRepo.create(PaymentLedgerEntry.refund(
+			ledgerRepo.create(transact, PaymentLedgerEntry.refund(
 				Snowflake.get().nextId(), bookingId,
 				entry.amount(), txnId,
 				now

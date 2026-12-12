@@ -17,7 +17,11 @@ public interface IPaymentLedgerRepository {
 	// it spawns with txnId != nil for PAYMENT_IN and unpopulated for REFUND_OUT 
 	// (all status = PENDING)
 	// the refundingForTxnId on the other hand, is != ONLY on REFUND_OUT
-	boolean create(PaymentLedgerEntry entry);
+	boolean create(Object txContext, PaymentLedgerEntry entry);
+	
+	default boolean create(PaymentLedgerEntry entry) {
+		return this.create(null, entry);
+	}
 	
 	// stamp the txn id into an ledger entry txn_id column
 	// column needs to be null to get stamped, ret true if populated successfully

@@ -41,9 +41,9 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	}
 	
 	@Override
-	public boolean create(PaymentLedgerEntry entry) {
+	public boolean create(Object existingTx, PaymentLedgerEntry entry) {
 		try {
-			return this.db.transact(man -> {
+			return this.db.transactJoining(existingTx, man -> {
 				man.persist(PaymentLedgerEntity.fromModel(entry));
 				return true;
 			});
@@ -114,7 +114,6 @@ public class JPAPaymentLedgerRepository implements IPaymentLedgerRepository {
 	}
 	
 	// txContext is EntityManager, but who am i to say you cant cast it to a phucking Long and explodes?
-	// if you pass nonsense into transactJoining, it'd make a new transact instead
 	@Override
 	public void queueRefundsWithTransact(Object txContext, long now, Collection<Booking> cancelledBookings) {
 		if (cancelledBookings == null || cancelledBookings.isEmpty()) {
