@@ -85,7 +85,8 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private int tripCacheFlushWindowMs = envInt("TRIP_CACHE_FLUSH_WINDOW_MS", 500);
 	private int tripCacheFlushBatchSize = envInt("TRIP_CACHE_FLUSH_BATCH_SIZE", 1_000);
 	private int tripCachePremiumSpinMs = envInt("TRIP_CACHE_PREMIUM_SPIN_MS", 500); // then demoted to an economy ticket
-
+	private boolean searchIdCacheEnabled = envBoolean("SEARCH_ID_MEM_CACHE_ENABLED", true); // for the in memory
+	
 	// AUTH
 	private String jwtSecret = env("JWT_SECRET", "");
 	private String jwtIssuer = env("JWT_ISSUER", "busbooking");
