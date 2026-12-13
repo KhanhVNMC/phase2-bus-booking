@@ -1,12 +1,32 @@
+# Đo tải liên tục trên Kaggle · Pha 2
+
+Dùng [notebook không giới hạn tốc độ](./notebook/busbooking-phase2-unpaced.ipynb) để đo khi người dùng gửi yêu cầu liên tục. Chạy riêng từng pha trên CPU trong phiên mới với cùng cấu hình. Có thể đính kèm cả hai JAR và một tệp `busbooking-runtime.bundle`. Notebook chọn `busbooking-1.0-SNAPSHOT.jar`. Chọn Run All. Dùng `QUICK=True` để kiểm tra nhanh.
+
+- Mỗi mức chạy 60 giây, không có thời gian nghỉ giữa các vòng, không đặt trần RPS hay số yêu cầu. Mỗi người dùng chờ phản hồi trước khi gửi tiếp. Mức đọc là 1, 5, 10 và 20 người dùng. Các lượt ghi dùng 20 người. Lượt legacy tự bổ sung chuyến khi cần.
+- Kiểm tra `native_reader` trong `manifest.json`. Trình tạo tải đọc dùng g++ và kết nối HTTP tái sử dụng. Nếu thiếu g++, notebook chuyển sang Python. Dùng cùng loại trình tạo tải cho hai pha.
+- Xem `warnings` trong `summary.csv` và mẫu CPU trong `jvm.csv`. Cột `client_mean_cpu_pct` dùng 100% cho một lõi. Cột `container_mean_pct` dùng 100% cho toàn bộ hạn mức CPU nhìn thấy trong cgroup v2. Khi CPU dùng chung bị giới hạn, kết quả phản ánh năng lực của cả phiên Kaggle. Không suy ra công suất tối đa của riêng backend.
+- Chỉ so sánh trực tiếp read và legacy giữa hai lần chạy liên tục. Giữ riêng kết quả có thời gian nghỉ bên dưới.
+
+---
+
 # Kiểm thử tải BusBooking
 
 ## Chạy kiểm thử Pha 2
 
-Dùng [notebook Kaggle cho Java 25/Javalin](./notebook/busbooking-javalin-kaggle-cpu.ipynb) và [hướng dẫn chạy](./scripts/load_testing.md). Notebook kiểm tra giữ ghế chỉ định, xung đột khi hai người chọn cùng ghế và khả năng đặt lại sau khi hủy. Phần đo tải ghi riêng kết quả đọc chuyến, tạo giữ chỗ và hủy giữ chỗ.
+Dùng [notebook kiểm thử Pha 2](./notebook/busbooking-phase2-regression.ipynb) với Java 25, Javalin, PostgreSQL và Redis 8.4. Notebook tự tạo môi trường tạm, 1.000 chuyến và 20 tài khoản giả lập. Không dùng dữ liệu thật.
+
+1. Import tệp `.ipynb` vào Kaggle. Chọn CPU và tắt Internet.
+2. Đính kèm hai tệp từ `target/` dưới dạng dữ liệu riêng tư. Dùng `busbooking-1.0-SNAPSHOT.jar` của bản build cần đo và `busbooking-runtime.bundle` có sẵn. Nếu vừa thay đổi mã nguồn, build lại JAR bằng JDK 25 với `mvn clean package -DskipTests` **sau khi sao lưu bundle ra ngoài target**. Không tải lên JAR có tiền tố `original-`.
+3. Chọn Run All. Dùng `QUICK=True` để chạy thử 3 giây mỗi mức. Mặc định mỗi mức chạy 60 giây, tổng cộng 7 phút đo tải, cộng thời gian thiết lập và kiểm tra nghiệp vụ. Môi trường cần Python với requests, psutil, tar, make, gcc và g++ để biên dịch dịch vụ còn thiếu từ bundle.
+4. Tải tệp ZIP trong Output. Xem `manifest.json` để kiểm tra SHA-256 của JAR, cấu hình, kết quả đối soát và trạng thái `passed`. Xem `summary.csv` theo từng API, `requests.csv` cho từng yêu cầu và `jvm.csv` cho CPU/RAM của Java. Dòng ALL là tổng của một lượt đo.
+
+Notebook kiểm tra đăng nhập và quyền truy cập, lọc chuyến, tranh chấp ghế, giữ chỗ, hết hạn, thanh toán, hoàn tiền và callback lặp. Các lượt đo gồm đọc với 1/5/10/20 người dùng, giữ và hủy chỗ, quy trình thanh toán giả lập và đặt vé kiểu cũ với 20 người dùng. API giữ chỗ là `POST /api/v2/bookings`. API cũ là `POST /api/bookings`.
+
+Để so sánh bộ nhớ đệm, chạy lại toàn bộ notebook trong phiên mới với cùng JAR và cấu hình CPU. Dùng `TRIP_CACHE=True` và lần lượt bật/tắt `SEARCH_CACHE` để đo ảnh hưởng của bộ nhớ đệm ID chuyến. Tắt cả hai để đo truy vấn trực tiếp. Các lỗi 409 dự kiến trong bài tranh chấp được kiểm tra riêng. Mọi lỗi trong lượt đo tải đều làm bài kiểm thử thất bại.
 
 ## Kết quả đã lưu của Pha 1
 
-> **Lưu ý tương thích:** Các số liệu và notebook lịch sử bên dưới thuộc một artifact Spring Boot/Java 21. Repository hiện tại là Javalin/Java 25; không dùng các kết quả này làm baseline trực tiếp. Để chạy benchmark hiện tại, xem [notebook Kaggle Javalin](./notebook/busbooking-javalin-kaggle-cpu.ipynb) và [hướng dẫn](./scripts/load_testing.md).
+> Số liệu lịch sử bên dưới thuộc Spring Boot/Java 21. Kịch bản và công cụ tạo tải đã thay đổi nên không so sánh trực tiếp với notebook hiện tại. Các liên kết đến kết quả cũ chỉ hoạt động trên phiên bản còn lưu các tệp đó.
 
 **Ngày kiểm thử:** 27/10/2026  
 **Môi trường:** Kaggle Notebook - CPU, không sử dụng GPU  

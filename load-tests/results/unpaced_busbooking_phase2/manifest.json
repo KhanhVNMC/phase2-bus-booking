@@ -1,0 +1,35 @@
+{
+  "startup_seconds": 6.22,
+  "unpaced": true,
+  "native_reader": true,
+  "client_processes": 2,
+  "effective_cpus": 4,
+  "quick": false,
+  "levels": [
+    1,
+    5,
+    10,
+    20
+  ],
+  "seconds": 60,
+  "write_users": 20,
+  "jar_sha256": "43a9865c16af8deb74a06067b53f433eeb783553e37f1b58297a03cc3a558189",
+  "java": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)\n",
+  "cpus": 4,
+  "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+  "trip_cache": true,
+  "search_cache": true,
+  "postgres": "psql (PostgreSQL) 15.10",
+  "redis": "Redis server v=8.4.0 sha=00000000:1 malloc=libc bits=64 build=e1aee30c7a273b",
+  "passed": true,
+  "contracts": "passed",
+  "audit": {
+    "seat_mismatches": 0,
+    "remaining_holds": 0,
+    "bad_refunds": 0,
+    "missing_payments": 0,
+    "legacy_count_difference": 0,
+    "mixed_count_difference": 0,
+    "hold_count_difference": 0
+  }
+}

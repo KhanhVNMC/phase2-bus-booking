@@ -1,0 +1,35 @@
+{
+  "unpaced": true,
+  "native_reader": true,
+  "client_processes": 2,
+  "effective_cpus": 4,
+  "quick": false,
+  "levels": [
+    1,
+    5,
+    10,
+    20
+  ],
+  "seconds": 60,
+  "write_users": 20,
+  "jar_sha256": "cdf2c40491cd3389a424cd08d467d8b4d499440792d0da5290b2d88352b06d1f",
+  "java": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)\n",
+  "cpus": 4,
+  "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+  "phase": 1,
+  "trip_cache": false,
+  "search_cache": false,
+  "postgres": "psql (PostgreSQL) 15.10",
+  "redis": null,
+  "passed": true,
+  "contracts": "passed",
+  "audit": {
+    "seat_mismatches": 0,
+    "uncancelled_cycles": 0,
+    "bad_amounts": 0,
+    "unexpected_status": 0,
+    "legacy_count_difference": 0,
+    "mixed_count_difference": 0,
+    "create_cancel_count_difference": 0
+  }
+}
