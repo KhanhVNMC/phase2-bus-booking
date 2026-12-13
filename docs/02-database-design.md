@@ -15,14 +15,14 @@ Cơ sở dữ liệu PostgreSQL gồm **8 bảng**:
 | `routes` | Tuyến đường có hướng giữa hai địa điểm |
 | `trips` | Lịch khởi hành, chế độ ghế, hạn chốt và trạng thái ghế đã đặt |
 | `bookings` | Đơn giữ chỗ / đặt vé của người dùng |
-| `refunds` | Danh sách yêu cầu hoàn tiền cho booking đã thanh toán bị hủy hoặc thanh toán trễ |
+| `payment_ledger` | Sổ các khoản thu và hoàn theo booking |
 
 **Quy ước dữ liệu:**
 
 - Khóa chính toàn hệ thống là `BIGINT` 64-bit sinh bằng Snowflake (`dev.busbooking.utils.Snowflake`, epoch `2026-01-01T00:00:00Z`).
-- Mọi mốc thời gian lưu dạng `BIGINT` (epoch milliseconds, UTC); giá trị `0` biểu thị chưa có mốc thời gian (`booked_at`, `invalidated_at`, `issued_at`).
+- Các mốc thời gian lưu dưới dạng `BIGINT` (epoch milliseconds). Giá trị 0 ở `booked_at` và `invalidated_at` biểu thị sự kiện chưa xảy ra.
 - Giá vé và tổng tiền lưu dạng `BIGINT` theo đơn vị VND.
-- Quan hệ giữa các bảng lưu bằng cột ID tham chiếu (`BIGINT NOT NULL`), không khai báo `FOREIGN KEY` vật lý trong entity JPA; tính toàn vẹn tham chiếu được kiểm tra ở tầng service.
+- Các bảng tham chiếu nhau qua cột ID (`BIGINT NOT NULL`). Các entity JPA không khai báo khóa ngoại (`FOREIGN KEY`). Tầng service kiểm tra bản ghi được tham chiếu có tồn tại hay không.
 
 ## 2.2. Sơ đồ quan hệ (ERD)
 
@@ -35,7 +35,7 @@ erDiagram
     VEHICLES ||--o{ TRIPS : serves
     USERS ||--o{ BOOKINGS : makes
     TRIPS ||--o{ BOOKINGS : receives
-    BOOKINGS ||--o| REFUNDS : refunds
+    BOOKINGS ||--o{ PAYMENT_LEDGER : transactions
 
     USERS {
         bigint user_id PK
@@ -115,19 +115,20 @@ erDiagram
         bigint booked_at
         bigint invalidated_at
     }
-    REFUNDS {
-        bigint refund_id PK
-        bigint booking_id UK
+    PAYMENT_LEDGER {
+        bigint ledger_id PK
+        bigint booking_id
         bigint amount
         varchar status
-        int attempts
+        varchar entry_type
         bigint created_at
-        bigint next_attempt_at
-        bigint issued_at
+        varchar txn_id UK
+        varchar refunding_for_txn_id UK
+        bigint updated_at
     }
 ```
 
-Quan hệ `BOOKINGS` - `REFUNDS` là **1 - 0..1** nhờ ràng buộc duy nhất trên `refunds.booking_id`, đảm bảo mỗi booking chỉ được tạo tối đa một yêu cầu hoàn tiền.
+Một booking có thể có nhiều giao dịch. Khoản hoàn tham chiếu mã khoản thu gốc qua `refunding_for_txn_id`.
 
 ## 2.3. Các bảng và trường chính
 
@@ -209,7 +210,7 @@ Quan hệ `BOOKINGS` - `REFUNDS` là **1 - 0..1** nhờ ràng buộc duy nhất 
 | `seats_type` | VARCHAR | `OPEN_SEATING` hoặc `ASSIGNED_SEATING` |
 | `status` | VARCHAR | `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED` |
 | `created_at` | BIGINT | Mốc tạo (epoch ms) |
-| `booking_cutoff_minutes` | INT | Số phút đóng đặt/hủy trước giờ khởi hành |
+| `booking_cutoff_minutes` | INT | Số phút trước giờ khởi hành mà hệ thống ngừng nhận đặt và hủy vé |
 | `total_seats` | INT | Tổng số ghế mở bán |
 | `assigned_seat_names` | TEXT[] | Danh sách tên ghế mở bán; vị trí `i` ứng với bit `i` trong bitset |
 | `open_seating_booked` | INT | Số ghế đã giữ/đặt khi `OPEN_SEATING` |
@@ -235,24 +236,25 @@ Quan hệ `BOOKINGS` - `REFUNDS` là **1 - 0..1** nhờ ràng buộc duy nhất 
 
 Giữ cố định `unit_price` và `total_amount` trong `bookings` để đổi giá chuyến về sau không ảnh hưởng các đơn đã đặt.
 
-**`refunds`**
+**`payment_ledger`**
 
 | Trường | Kiểu | Ý nghĩa |
 |---|---|---|
-| `refund_id` | BIGINT | PK |
-| `booking_id` | BIGINT | ID booking, duy nhất (chống hoàn tiền lặp) |
-| `amount` | BIGINT | Số tiền hoàn toàn phần theo `bookings.total_amount` (VND) |
-| `status` | VARCHAR | `PENDING`, `ISSUED`, `FAILED` |
-| `attempts` | INT | Số lần thử hoàn tiền |
+| `ledger_id` | BIGINT | PK |
+| `booking_id` | BIGINT | ID booking |
+| `amount` | BIGINT | Số tiền thu (dương) hoặc hoàn (âm), VND |
+| `status` | VARCHAR | `PENDING`, `SUCCEEDED`, `FAILED` |
+| `entry_type` | VARCHAR | `PAYMENT_IN` hoặc `REFUND_OUT` |
 | `created_at` | BIGINT | Mốc tạo yêu cầu (epoch ms) |
-| `next_attempt_at` | BIGINT | Mốc cho phép thử lại tiếp theo (epoch ms) |
-| `issued_at` | BIGINT | Mốc hoàn tiền xong (`0` nếu chưa `ISSUED`) |
+| `txn_id` | VARCHAR | Mã giao dịch PSP, duy nhất khi có giá trị |
+| `refunding_for_txn_id` | VARCHAR | Mã khoản thu gốc của khoản hoàn, duy nhất khi có giá trị |
+| `updated_at` | BIGINT | Mốc cập nhật |
 
 ## 2.4. Ràng buộc toàn vẹn và xử lý đặt ghế đồng thời
 
 | Nhóm | Quy tắc |
 |---|---|
-| Duy nhất ở mức DB | `users.email`, `vehicles.license_plate`, `bookings.booking_code`, `refunds.booking_id` |
+| Duy nhất ở mức DB | `users.email`, `vehicles.license_plate`, `bookings.booking_code`, `payment_ledger.txn_id`, `payment_ledger.refunding_for_txn_id` |
 | Tối đa 1 hold mỗi user | Partial unique index `uq_bookings_one_hold_per_user` trên `bookings (user_id) WHERE status = 'PAYMENT_HOLDING'` |
 | Duy nhất ở tầng nghiệp vụ | Bộ ba `(name, province, address)` không phân biệt hoa thường ở `locations`; `name`/`email` ở `operators`; cặp có hướng `(origin_id, destination_id)` ở `routes` |
 
@@ -262,7 +264,7 @@ Khi giữ ghế (`JPABookingRepository.reserve`), hệ thống chạy câu `UPDA
 - `ASSIGNED_SEATING`: đặt bit bằng phép OR (`|`) chỉ khi `(assigned_seating_booked_lo & :seats_lo) = 0` và `(assigned_seating_booked_hi & :seats_hi) = 0`.
 - Nếu người dùng gửi hai request giữ chỗ cùng lúc, lệnh `INSERT` thứ hai vi phạm `uq_bookings_one_hold_per_user`, làm rollback cả phần giữ ghế trước đó và trả `409 Conflict`.
 
-Khi hủy hoặc bỏ giữ chỗ (`release`), câu `UPDATE bookings ... WHERE booking_id = :id AND status = :from_status` đóng vai trò chốt chặn: chỉ luồng đổi trạng thái thành công (`1 row`) mới nhả ghế trên `trips` và chèn bản ghi `refunds` (nếu hủy đơn `CONFIRMED`), tránh hoàn ghế hoặc hoàn tiền hai lần.
+Khi hủy vé, repository đổi trạng thái bằng `UPDATE ... WHERE status = :from_status`. Chỉ thao tác thành công mới trả ghế và ghi khoản hoàn nếu đã thu tiền.
 
 ## 2.5. Index PostgreSQL
 
@@ -276,7 +278,7 @@ Khi hủy hoặc bỏ giữ chỗ (`release`), câu `UPDATE bookings ... WHERE b
 | `bookings` | `idx_bookings_trip` | `(trip_id)` | Tra cứu và hủy booking theo chuyến |
 | `bookings` | `idx_bookings_status_payment_start` | `(status, payment_start_time)` | Tìm các booking giữ chỗ quá hạn |
 | `bookings` | `uq_bookings_one_hold_per_user` | `UNIQUE (user_id) WHERE status = 'PAYMENT_HOLDING'` | Chặn một user giữ nhiều booking cùng lúc |
-| `refunds` | `idx_refunds_status_next_attempt` | `(status, next_attempt_at)` | Chọn các yêu cầu hoàn tiền đến hạn xử lý |
+| `payment_ledger` | `idx_payment_ledger_booking` | `(booking_id)` | Tra các giao dịch của một booking |
 
 Ngoài ra các cột PK và `UNIQUE` tự tạo index tương ứng trong PostgreSQL.
 
@@ -288,10 +290,11 @@ Toàn bộ key dùng tiền tố `janitor:`:
 |---|---|---|---|
 | `janitor:tripview:{tripId}` | JSON của `TripPublicView` | 60 giây | `TRIP_CACHE_TTL_SECONDS` |
 | `janitor:tripview:lease:{tripId}` | UUID token giữ quyền rebuild/xóa cache | 2.000 ms | `TRIP_CACHE_LEASE_TTL_MS` |
-| `janitor:payment:token:{token}` | `bookingId` (`Long`) | 600 giây | `PAYMENT_HOLD_TTL_SECONDS` |
 | `janitor:verify:pending:{email}` | JSON `PendingEmailVerification(userId, codeDigest)` | 600 giây | `VERIFICATION_CODE_TTL_SECONDS` |
 | `janitor:verify:attempts:{email}` | Bộ đếm số lần nhập sai OTP (`INCR`) | 600 giây | `VERIFICATION_CODE_TTL_SECONDS` |
 | `janitor:verify:cooldown:{email}` | Cờ cooldown gửi lại OTP (`SET NX PX`) | 60 giây | `VERIFICATION_RESEND_COOLDOWN_SECONDS` |
+
+Thông tin chuyến dùng Redis, còn danh sách ID theo bộ lọc có thể được cache trong JVM (`SEARCH_ID_MEM_CACHE_ENABLED`).
 
 Cơ chế lease trên Redis sử dụng lệnh có điều kiện `SET ... IFEQ` (gia hạn lease) và `DELEX ... IFEQ` (nhả lease đúng chủ sở hữu), nên cần **Redis 8.4 trở lên** khi bật trip cache.
 
