@@ -9,7 +9,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * Originally from SkySim Scarlet (sbs.skysim.core.utils), the author's personal project.
  * Do not use, copy or redistribute outside of this project without permission.
  */
-public class BustyInMemTtlCache<K, V> { // thread safe, i guess
+public class BustyInMemTtlCache<K, V> { // non blocking thread safe
+	private final Map<K, TimedObject<V>> handle = new ConcurrentHashMap<>();
 	private final AtomicLong nextSweep;
 	private final long pnsSweepDelayMs;
 	
@@ -18,21 +19,7 @@ public class BustyInMemTtlCache<K, V> { // thread safe, i guess
 		this.nextSweep = new AtomicLong(System.currentTimeMillis() + pnsSweepDelayMs);
 	}
 	
-	private record TimedObject<V>(V value, long expiresAt) {
-		static <V> TimedObject<V> of(V value, long ttl) {
-			long now = System.currentTimeMillis();
-			long expiresAt = ttl > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + ttl; // cap to prevent into the past
-			return new TimedObject<>(value, expiresAt);
-		}
-		
-		boolean isExpired() {
-			return System.currentTimeMillis() > expiresAt;
-		}
-	}
-	
-	private final Map<K, TimedObject<V>> handle = new ConcurrentHashMap<>();
-	
-	// get, null if none or expired
+	/** Returns the value, or null if absent or expired. */
 	public V get(K key) {
 		TimedObject<V> entry = handle.get(key);
 		if (entry == null) {
@@ -45,17 +32,23 @@ public class BustyInMemTtlCache<K, V> { // thread safe, i guess
 		return entry.value();
 	}
 	
-	// put with a TTL
+	/** Stores a value for {@code ttl} ms and returns it. May trigger a sweep. */
 	public V put(K key, V value, long ttl) {
 		this.handle.put(key, TimedObject.of(value, ttl));
 		this.sweepOpportunistically();
 		return value;
 	}
 	
-	@Deprecated
+	/** Removes the entry. Returns false if it was absent or expired. */
+	public boolean bust(K key) {
+		TimedObject<V> to = this.handle.remove(key);
+		return to != null && !to.isExpired();
+	}
+	
+	/** Returns the live value for specified key, first storing if there is none. */
 	public V getOrPutDefault(K key, V value, long ttl) {
 		return handle.compute(key, (_, old) -> 
-			old == null || old.isExpired() ? TimedObject.of(value, ttl) : old
+			old == null || old.isExpired() ?  TimedObject.of(value, ttl) : old
 		).value();
 	}
 	
@@ -64,7 +57,22 @@ public class BustyInMemTtlCache<K, V> { // thread safe, i guess
 		long due = nextSweep.get();
 		// spiritually: cmpxchg %src, dst
 		if (now >= due && nextSweep.compareAndSet(due, now + this.pnsSweepDelayMs)) {
-			handle.values().removeIf(TimedObject::isExpired);
+			// prevent blocking the caller for too long
+			Thread.startVirtualThread(() -> handle.values().removeIf(TimedObject::isExpired));
+		}
+	}
+	
+	private record TimedObject<V>(V value, long expiresAt) {
+		static <V> TimedObject<V> of(V value, long ttl) {
+			long now = System.currentTimeMillis();
+			// cap to prevent time overflow into the past
+			// now + ttl > I64_MAX rearranged to prevent overflows
+			long expiresAt = ttl > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + ttl;
+			return new TimedObject<>(value, expiresAt);
+		}
+		
+		boolean isExpired() {
+			return System.currentTimeMillis() > this.expiresAt;
 		}
 	}
 }
