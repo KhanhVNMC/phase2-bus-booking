@@ -11,6 +11,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -22,6 +23,8 @@ import lombok.Setter;
 	@Index(name = "idx_bookings_trip", columnList = "trip_id"),
 	// for the hold gc sweep
 	@Index(name = "idx_bookings_status_payment_start", columnList = "status, payment_start_time")
+}, uniqueConstraints = { 
+	@UniqueConstraint(name = "uq_bookings_booking_code", columnNames = "booking_code")
 })
 @Getter @Setter
 @NoArgsConstructor
@@ -31,7 +34,7 @@ public class BookingEntity implements DatabaseEntityObject {
 	private long id;
 	
 	@Setter(AccessLevel.NONE)
-	@Column(name = "booking_code", nullable = false, unique = true)
+	@Column(name = "booking_code", nullable = false)
 	private String bookingCode;
 	
 	@Setter(AccessLevel.NONE)
