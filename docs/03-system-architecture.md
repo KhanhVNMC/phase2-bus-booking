@@ -104,11 +104,29 @@ Khi `TRIP_CACHE_ENABLED=true` (mặc định), `Main` bọc ba repository bằng
 
 ### Đọc cache và tránh cache stampede
 
-1. `searchIds` dùng cache ID trong JVM nếu bật `SEARCH_ID_MEM_CACHE_ENABLED`. Khi thiếu dữ liệu, repository tìm ID trong PostgreSQL.
+1. `searchIds` dùng cache ID trong JVM nếu bật `SEARCH_ID_MEM_CACHE_ENABLED` (xem mục bên dưới). Khi thiếu dữ liệu, repository tìm ID trong PostgreSQL.
 2. `getMany` đọc hàng loạt qua `MGET` (`janitor:tripview:{tripId}`). Các chuyến có sẵn trong Redis được trả ngay không cần khóa.
 3. Với các ID bị miss, hệ thống chia lô tối đa 500 chuyến (`REHYDRATE_CHUNK = 500`), lấy lease không chặn (`SET NX PX` lên `janitor:tripview:lease:{tripId}`) rồi gọi `JPATripPublicViewRepository.getMany` (chia tiếp lô 5.000 ID cho mệnh đề `IN` của PostgreSQL).
 4. Trước khi ghi kết quả vào Redis (TTL mặc định 60 giây), luồng gọi `lease.renew()` (`SET ... IFEQ`) để đảm bảo lease chưa hết hạn hay bị luồng xóa cache chiếm mất; nếu mất lease thì bỏ qua bản ghi cũ thay vì ghi đè stale data. Lease được nhả trong `finally` bằng `DELEX ... IFEQ`.
 5. Nếu một luồng hoặc phiên bản ứng dụng khác đang cập nhật cache cho chuyến đó, luồng hiện tại kiểm tra Redis mỗi 50 ms tối đa 10 giây (`TRIP_CACHE_WAIT_TIMEOUT_MS`); hết hạn sẽ trả `503 Service Unavailable`.
+
+### Cache ID tìm kiếm trong JVM (`BustyInMemTtlCache`)
+
+Bước tìm danh sách ID chuyến theo bộ lọc (`originId`, `destinationId`, `departureFrom`, `departureTo`) được cache **trong bộ nhớ của từng instance**, không qua Redis. Cache chỉ tồn tại khi `TRIP_CACHE_ENABLED=true` và `SEARCH_ID_MEM_CACHE_ENABLED=true` (cả hai mặc định bật).
+
+- **Khóa:** băm 64-bit bốn tham số lọc bằng `Sputnik.uqhashQuadBoxedLong` (tham số `null` được thay bằng `-1`).
+- **Giá trị:** `List<Long>` các `tripId` khớp bộ lọc, lấy từ `JPATripPublicViewRepository.searchIds`.
+- **TTL:** dùng chung `TRIP_CACHE_TTL_SECONDS` (mặc định 60 giây).
+- **Đọc:** `get` trả `null` nếu không có hoặc đã hết hạn; mục hết hạn bị gỡ bằng `remove(key, entry)` để không xóa nhầm giá trị vừa được luồng khác ghi.
+- **Dọn dẹp:** không có thread nền. Mỗi lần `put`, nếu đã quá chu kỳ dọn (1 giây), một luồng giành được `compareAndSet` trên mốc dọn kế tiếp sẽ chạy `removeIf(isExpired)` trên một virtual thread, nên luồng gọi không bị chặn.
+- **Đồng thời:** dựa trên `ConcurrentHashMap` và `AtomicLong`, không dùng khóa.
+
+Lựa chọn thiết kế (có chủ đích):
+
+- Cache ID **không bị xóa** khi tạo, sửa hoặc hủy chuyến; chỉ hết hạn theo TTL. Chuyến mới xuất hiện trong kết quả tìm kiếm chậm tối đa `TRIP_CACHE_TTL_SECONDS`, đổi lại không cần cơ chế xóa cache cho từng bộ lọc. Trạng thái và ghế của từng chuyến vẫn lấy từ `TripPublicView` (Redis/PostgreSQL) nên không bị cũ theo cache ID.
+- Mỗi instance giữ cache riêng trong bộ nhớ, không chia sẻ qua Redis, để tránh thêm một lượt gọi mạng cho mỗi lần tìm kiếm. Các instance có thể trả danh sách khác nhau trong khoảng TTL.
+
+Đặt `SEARCH_ID_MEM_CACHE_ENABLED=false` để luôn tìm ID trực tiếp trên PostgreSQL.
 
 ### Xóa cache hai mức (`TripCacheInvalidationQueue`)
 

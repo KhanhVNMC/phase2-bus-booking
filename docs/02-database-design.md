@@ -294,15 +294,40 @@ Toàn bộ key dùng tiền tố `janitor:`:
 | `janitor:verify:attempts:{email}` | Bộ đếm số lần nhập sai OTP (`INCR`) | 600 giây | `VERIFICATION_CODE_TTL_SECONDS` |
 | `janitor:verify:cooldown:{email}` | Cờ cooldown gửi lại OTP (`SET NX PX`) | 60 giây | `VERIFICATION_RESEND_COOLDOWN_SECONDS` |
 
-Thông tin chuyến dùng Redis, còn danh sách ID theo bộ lọc có thể được cache trong JVM (`SEARCH_ID_MEM_CACHE_ENABLED`).
+Thông tin chuyến dùng Redis, còn danh sách ID theo bộ lọc có thể được cache trong bộ nhớ JVM bằng `BustyInMemTtlCache` (`SEARCH_ID_MEM_CACHE_ENABLED`, không dùng Redis; xem [3.4](03-system-architecture.md#cache-id-tìm-kiếm-trong-jvm-bustyinmemttlcache)).
 
 Cơ chế lease trên Redis sử dụng lệnh có điều kiện `SET ... IFEQ` (gia hạn lease) và `DELEX ... IFEQ` (nhả lease đúng chủ sở hữu), nên cần **Redis 8.4 trở lên** khi bật trip cache.
 
 ## 2.7. Khởi tạo và quản lý schema
 
-Schema PostgreSQL được Hibernate tạo/cập nhật tự động theo `DATABASE_SCHEMA_MODE` (`hibernate.hbm2ddl.auto`, mặc định `update`; nhận `none`, `validate`, `update`, `create`, `create-drop`).
+Schema PostgreSQL được quản lý bằng **Flyway** (`src/main/resources/db/migration`). Cách khởi tạo phụ thuộc `DATABASE_SCHEMA_MODE` (giá trị `hibernate.hbm2ddl.auto`, mặc định `validate`):
 
-Lúc khởi động, `HibernateRuntime` thực hiện thêm hai câu lệnh DDL:
+| `DATABASE_SCHEMA_MODE` | Flyway | Hibernate | Partial index `uq_bookings_one_hold_per_user` |
+|---|---|---|---|
+| `validate` (mặc định) | Chạy `migrate` trước khi tạo `EntityManagerFactory` | Chỉ kiểm tra schema khớp với entity | Tạo bởi migration `V17` |
+| `update` | Không chạy | Tự tạo/cập nhật bảng | `HibernateRuntime` tự tạo lúc khởi động |
+| `create`, `create-drop`, `none` | Không chạy | Theo chế độ tương ứng của Hibernate | Không tạo |
 
-1. Cài extension `unaccent` (`CREATE EXTENSION IF NOT EXISTS unaccent`) phục vụ tìm kiếm tiếng Việt không dấu (hoặc kiểm tra đã cài chưa khi `DATABASE_INSTALL_EXTENSIONS=false`).
-2. Tạo partial unique index `uq_bookings_one_hold_per_user` trên bảng `bookings` (Hibernate annotation không khai báo được partial index).
+Danh sách migration:
+
+| Phiên bản | Nội dung |
+|---|---|
+| `V1`–`V16` | Migration nguyên bản của Phase 1 (khôi phục từ lịch sử git, giữ nguyên không sửa) |
+| `V17__phase2_new_database_schema` | Cài `unaccent`, chuyển các bảng Phase 1 sang schema tạm `phase1`, tạo 8 bảng Phase 2 (khớp DDL Hibernate sinh ra) và partial index |
+| `V18__phase2_migration_from_phase1` | Chép dữ liệu Phase 1 sang bảng Phase 2 rồi xóa schema `phase1` |
+
+Một database mới sẽ chạy tuần tự `V1` → `V18` (các bảng Phase 1 rỗng nên `V18` không chép gì). Một database Phase 1 đang ở `V16` sẽ được nâng cấp tại chỗ bằng `V17` và `V18`. Database Phase 2 cũ do Hibernate `update` tạo (không có bảng `flyway_schema_history`) không tương thích với Flyway; cần tạo lại database rỗng.
+
+Quy tắc chuyển dữ liệu trong `V18`:
+
+- **ID:** giữ nguyên ID identity của Phase 1; ID Snowflake mới (epoch 2026) lớn hơn rất nhiều nên không trùng.
+- **Thời gian:** đổi sang epoch ms. Các cột `TIMESTAMP` do Hibernate Phase 1 ghi được hiểu là UTC (`hibernate.jdbc.time_zone=UTC`); riêng `trips.created_at` do `DEFAULT` của PostgreSQL sinh theo múi giờ phiên `Asia/Ho_Chi_Minh`. Cột `TIMESTAMPTZ` của `users` chuyển chính xác.
+- **Tiền:** `NUMERIC(12,2)` được làm tròn sang `BIGINT` VND.
+- **Vai trò:** `users.role_id` được đổi thành chuỗi `role` qua bảng `roles`.
+- **Phương tiện và chuyến:** `seat_labels` rỗng, mọi chuyến là `OPEN_SEATING`; `open_seating_booked` = tổng `quantity` của các booking `CONFIRMED`, `total_seats` = `available_seats` + giá trị đó; `booking_cutoff_minutes = 0` (Phase 1 không có hạn chốt).
+- **Booking:** giữ trạng thái `CONFIRMED`/`CANCELLED`, `quantity` thành `desired_open_seats_count`; không tạo bản ghi `payment_ledger` (giống booking `legacy`, hủy sẽ không hoàn tiền). Phase 1 không lưu thời điểm hủy nên `invalidated_at` của booking `CANCELLED` lấy theo `booked_at`.
+- **Không chuyển:** bảng `email_verifications` (OTP nay lưu trên Redis) và bảng `roles`.
+
+Lưu ý: mật khẩu Phase 1 được băm bằng BCrypt, trong khi Phase 2 chỉ kiểm tra PBKDF2, nên tài khoản chuyển từ Phase 1 hiện chưa đăng nhập được.
+
+Ngoài migration, lúc khởi động `HibernateRuntime` vẫn kiểm tra/cài extension `unaccent` (`CREATE EXTENSION IF NOT EXISTS unaccent`, hoặc chỉ kiểm tra khi `DATABASE_INSTALL_EXTENSIONS=false`).

@@ -66,7 +66,7 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 | Database | `DATABASE_URL` | `jdbc:postgresql://localhost:5432` | URL JDBC chưa kèm tên database |
 | Database | `DATABASE_NAME` | `busbooking` | Tên database |
 | Database | `DATABASE_USERNAME`, `DATABASE_PASSWORD` | `postgres`, `123` | Tài khoản kết nối PostgreSQL |
-| Database | `DATABASE_SCHEMA_MODE` | `update` | Giá trị `hibernate.hbm2ddl.auto`: `none`, `validate`, `update`, `create`, `create-drop` |
+| Database | `DATABASE_SCHEMA_MODE` | `validate` | Giá trị `hibernate.hbm2ddl.auto`: `none`, `validate`, `update`, `create`, `create-drop`. Chỉ `validate` chạy Flyway migration; các chế độ khác để Hibernate tự quản lý schema |
 | Database | `DATABASE_INSTALL_EXTENSIONS` | `true` | `true`: tự chạy `CREATE EXTENSION IF NOT EXISTS unaccent`; `false`: chỉ kiểm tra |
 | Redis | `REDIS_URL` | `""` | Nếu có giá trị (ví dụ `redis://:pass@host:6379/0`) sẽ ưu tiên dùng thay cho `REDIS_HOST`/`REDIS_PORT` |
 | Redis | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Địa chỉ Redis khi `REDIS_URL` rỗng |
@@ -84,7 +84,7 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 |---|---|
 | HikariCP Pool | `DATABASE_POOL_MINIMUM_IDLE=2`, `DATABASE_POOL_MAXIMUM_SIZE=16`, `DATABASE_CONNECTION_TIMEOUT_MS=10000`, `DATABASE_VALIDATION_TIMEOUT_MS=5000`, `DATABASE_IDLE_TIMEOUT_MS=600000`, `DATABASE_MAX_LIFETIME_MS=1800000` |
 | Jedis Pool | `REDIS_CONNECTION_TIMEOUT_MS=5000`, `REDIS_SOCKET_TIMEOUT_MS=5000`, `REDIS_POOL_MINIMUM_IDLE=4`, `REDIS_POOL_MAXIMUM_IDLE=16`, `REDIS_POOL_MAXIMUM_TOTAL=16` |
-| Trip Cache | `TRIP_CACHE_ENABLED=true`, `TRIP_CACHE_TTL_SECONDS=60`, `TRIP_CACHE_LEASE_TTL_MS=2000`, `TRIP_CACHE_WAIT_TIMEOUT_MS=10000`, `TRIP_CACHE_WAIT_POLL_MS=50`, `TRIP_CACHE_FLUSH_WINDOW_MS=500`, `TRIP_CACHE_FLUSH_BATCH_SIZE=1000`, `TRIP_CACHE_PREMIUM_SPIN_MS=500` |
+| Trip Cache | `TRIP_CACHE_ENABLED=true`, `SEARCH_ID_MEM_CACHE_ENABLED=true`, `TRIP_CACHE_TTL_SECONDS=60`, `TRIP_CACHE_LEASE_TTL_MS=2000`, `TRIP_CACHE_WAIT_TIMEOUT_MS=10000`, `TRIP_CACHE_WAIT_POLL_MS=50`, `TRIP_CACHE_FLUSH_WINDOW_MS=500`, `TRIP_CACHE_FLUSH_BATCH_SIZE=1000`, `TRIP_CACHE_PREMIUM_SPIN_MS=500` |
 | Ghế và giữ chỗ | `MIN_SELLABLE_SEATS=1`, `MAX_SEATS_PER_BOOKING=6`, `DEFAULT_BOOKING_CUTOFF_MINUTES=15`, `MIN_BOOKING_CUTOFF_MINUTES=10`, `PAYMENT_HOLD_TTL_SECONDS=900` |
 | Xác minh email | `VERIFICATION_CODE_TTL_SECONDS=600`, `VERIFICATION_MAX_ATTEMPTS=5`, `VERIFICATION_RESEND_COOLDOWN_SECONDS=60` |
 
@@ -199,6 +199,8 @@ Hướng dẫn chạy kiểm thử tải bằng Locust trên Kaggle CPU (dùng `
 | `This artifact is corrupted; it should have been built with Java 25!!` | Đang chạy bằng JVM cũ hơn bản 24. Kiểm tra `java -version` và đổi `JAVA_HOME`/`PATH` sang JDK 25. |
 | `JWT_SECRET` hoặc `EMAIL_OTP_SECRET` báo lỗi Base64 / độ dài | Chưa thiết lập biến hoặc khóa giải mã ngắn hơn 32 byte. Sinh lại bằng `RandomNumberGenerator` hoặc `openssl rand -base64 32`. |
 | Lỗi PostgreSQL `database "busbooking/busbooking" does not exist` | Điền nhầm `/<tên_db>` vào cuối `DATABASE_URL`. Bỏ phần tên DB khỏi `DATABASE_URL` và truyền riêng qua `DATABASE_NAME`. |
+| Flyway báo `Found non-empty schema(s) "public" but no schema history table` | Database được tạo trước đó bằng Hibernate `update`. Tạo database rỗng mới (hoặc xóa volume Docker) rồi khởi động lại với `DATABASE_SCHEMA_MODE=validate`. |
+| Hibernate báo `Schema-validation: missing table/column` | Database chưa được migrate hoặc đang chạy chế độ khác `validate`. Kiểm tra bảng `flyway_schema_history` đã có `V18`. |
 | `PostgreSQL extension unaccent is not installed` | `DATABASE_INSTALL_EXTENSIONS=false` hoặc user DB không có quyền cài extension. Chạy `CREATE EXTENSION unaccent;` bằng superuser PostgreSQL. |
 | `Cannot connect to Redis service` | Redis chưa khởi động hoặc sai `REDIS_HOST`/`REDIS_PORT`/`REDIS_URL`. |
 | Redis báo `ERR syntax error` hoặc `unknown command 'DELEX'` | Đang dùng Redis phiên bản nhỏ hơn 8.4. Chuyển sang image `redis:8.4` hoặc tắt tạm cache bằng `TRIP_CACHE_ENABLED=false`. |

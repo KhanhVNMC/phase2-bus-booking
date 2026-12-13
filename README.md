@@ -88,11 +88,11 @@ src/main/java/dev/busbooking/
 | Tranh chấp | Transaction và cơ chế khóa/cập nhật ghế | Conditional SQL update; cập nhật trạng thái và ghế trong transaction; partial unique index giới hạn một hold/người dùng |
 | Hoàn tiền | Hủy booking | Bản ghi refund khi hủy vé đã thanh toán; logic xử lý thanh toán đến muộn |
 | Xác thực | Spring Security, BCrypt, JWT, OTP | Middleware Javalin, PBKDF2, JWT/HMAC và Redis lưu OTP |
-| Schema | Flyway migrations | Hibernate schema management và khởi tạo bổ sung extension/index PostgreSQL |
+| Schema | Flyway migrations `V1`–`V16` | Tiếp tục Flyway: `V17` tạo schema Phase 2, `V18` chuyển dữ liệu từ Phase 1; Hibernate chỉ `validate` |
 
 ### 4.1. Tối ưu truy vấn và cache
 
-`JPATripPublicViewRepository` sử dụng truy vấn JOIN để lấy thông tin chuyến, tuyến, địa điểm, phương tiện và nhà xe theo danh sách ID. Khi bật cache, truy vấn tìm ID vẫn chạy trên PostgreSQL, còn nội dung `TripPublicView` được đọc từ Redis nếu có.
+`JPATripPublicViewRepository` sử dụng truy vấn JOIN để lấy thông tin chuyến, tuyến, địa điểm, phương tiện và nhà xe theo danh sách ID. Khi bật cache, danh sách ID theo bộ lọc được cache trong bộ nhớ từng instance bằng `BustyInMemTtlCache` (`SEARCH_ID_MEM_CACHE_ENABLED`, TTL theo `TRIP_CACHE_TTL_SECONDS`), còn nội dung `TripPublicView` được đọc từ Redis nếu có. Cache ID chủ đích chỉ hết hạn theo TTL (không xóa khi tạo/hủy chuyến), nên chuyến mới có thể xuất hiện trong kết quả tìm kiếm chậm tối đa một TTL.
 
 Khi chưa có dữ liệu của một chuyến trong cache, hệ thống chỉ cho một yêu cầu lấy dữ liệu từ PostgreSQL rồi lưu vào Redis. Các yêu cầu khác chờ kết quả và nhận HTTP 503 nếu chờ quá lâu. Khi vé hoặc chuyến thay đổi, repository đánh dấu dữ liệu liên quan để xóa khỏi cache. Vì danh sách ghế hiển thị có thể cập nhật chậm, hệ thống kiểm tra lại ghế trong PostgreSQL khi đặt vé.
 
@@ -131,7 +131,7 @@ git clone https://github.com/KhanhVNMC/phase2-bus-booking.git
 cd phase2-bus-booking
 ```
 
-Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước khi khởi động. Không sử dụng trực tiếp database Phase 1 vì schema và mô hình dữ liệu đã thay đổi.
+Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước khi khởi động; Flyway sẽ tạo schema. Database Phase 1 (đang ở migration `V16`) cũng có thể dùng trực tiếp: Flyway chạy `V17`, `V18` để nâng cấp schema và chuyển dữ liệu (tài khoản Phase 1 dùng BCrypt hiện chưa đăng nhập được). Database Phase 2 cũ do Hibernate `update` tạo cần tạo lại.
 
 ### Cấu hình môi trường
 
@@ -142,7 +142,7 @@ $env:DATABASE_URL = 'jdbc:postgresql://localhost:5432'
 $env:DATABASE_NAME = 'busbooking_phase2'
 $env:DATABASE_USERNAME = 'postgres'
 $env:DATABASE_PASSWORD = 'YOUR_LOCAL_PASSWORD'
-$env:DATABASE_SCHEMA_MODE = 'update'
+$env:DATABASE_SCHEMA_MODE = 'validate'
 $env:REDIS_HOST = 'localhost'
 $env:REDIS_PORT = '6379'
 $env:SERVER_HOST = '127.0.0.1'
@@ -168,7 +168,9 @@ $rng.Dispose()
 | `DATABASE_POOL_MAXIMUM_SIZE` | 16 kết nối |
 | `REDIS_POOL_MAXIMUM_TOTAL` | 16 kết nối |
 | `TRIP_CACHE_ENABLED` | `true`; đặt `false` để đối chứng không cache |
-| `TRIP_CACHE_TTL_SECONDS` | 60 giây |
+| `DATABASE_SCHEMA_MODE` | `validate`: chạy Flyway migration rồi Hibernate kiểm tra schema |
+| `TRIP_CACHE_TTL_SECONDS` | 60 giây (cũng là TTL của cache ID tìm kiếm) |
+| `SEARCH_ID_MEM_CACHE_ENABLED` | `true`; cache ID tìm kiếm trong bộ nhớ từng instance |
 | `TRIP_CACHE_FLUSH_WINDOW_MS` | 500 ms |
 | `PAYMENT_HOLD_TTL_SECONDS` | 900 giây |
 | `VERIFICATION_CODE_TTL_SECONDS` | 600 giây |

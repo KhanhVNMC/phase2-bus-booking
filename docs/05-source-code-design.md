@@ -119,7 +119,7 @@ src/main/java/dev/busbooking/
   - `CacheTicketingBookingRepository` & `CacheTicketingTripRepository`: decorator bao quanh repository JPA để phát vé xóa cache (`economy` khi giữ/nhả ghế, `premium` khi admin sửa/hủy chuyến).
   - `TripCacheInvalidationQueue`: quản lý tập vé `economy` deduplicated, flush định kỳ mỗi 500 ms dưới lease và xử lý xóa ngay `premium` (hạ cấp sang `economy` nếu bận).
 - `impl/repos/ephemeral/`: `PendingVerificationRepository` lưu dữ liệu xác minh email.
-- `impl/toolkit/`: `RedisDict<V>` (serialize JSON bằng Jackson, hỗ trợ `SET ... IFEQ` và `DELEX ... IFEQ`), `RedisCounter` và `RedisLeaseDispenser`.
+- `impl/toolkit/`: `RedisDict<V>` (serialize JSON bằng Jackson, hỗ trợ `SET ... IFEQ` và `DELEX ... IFEQ`), `RedisCounter`, `RedisLeaseDispenser` và `BustyInMemTtlCache<K, V>` (cache TTL trong bộ nhớ, không khóa, dọn mục hết hạn theo cơ hội; dùng cho cache ID tìm kiếm chuyến, xem [3.4](03-system-architecture.md#cache-id-tìm-kiếm-trong-jvm-bustyinmemttlcache)).
 
 Đường đi dữ liệu khi đặt vé (khi bật cache):
 
@@ -145,7 +145,7 @@ flowchart TD
 ## 5.8. Bootstrap và Tiện ích - `composition/`, `utils/`
 
 - `ApplicationConfig`: đọc biến môi trường qua `System.getenv()`, cài đặt các settings interface cho các tầng nghiệp vụ và cache.
-- `HibernateRuntime`: cấu hình HikariCP, `EntityManagerFactory` với 8 entity, tự tạo extension `unaccent` và partial unique index `uq_bookings_one_hold_per_user`.
+- `HibernateRuntime`: cấu hình HikariCP, chạy Flyway migration khi `DATABASE_SCHEMA_MODE=validate`, tạo `EntityManagerFactory` với 8 entity, kiểm tra/cài extension `unaccent`; chỉ ở chế độ `update` mới tự tạo partial unique index `uq_bookings_one_hold_per_user`. Migration nằm ở `src/main/resources/db/migration` (xem [2.7](02-database-design.md#27-khởi-tạo-và-quản-lý-schema)).
 - `RedisRuntime`: khởi tạo `RedisClient` kèm connection pool (tên client `janitor-redis`) và kiểm tra `PING` lúc khởi động.
 - `Snowflake`: sinh ID 64-bit phân tán theo `INSTANCE_ID` (`0..1023`), tối đa 4.096 ID/ms mỗi instance.
 - `Sputnik`: cấu hình Jackson `ObjectMapper` dùng chung, hàm bỏ dấu `unaccent`, chuẩn hóa text/email/SĐT Việt Nam và chuyển đổi thời gian theo múi giờ `Asia/Ho_Chi_Minh`.
