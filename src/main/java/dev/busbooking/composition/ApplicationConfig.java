@@ -44,7 +44,7 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private String databaseUrl = env("DATABASE_URL", "jdbc:postgresql://localhost:5432") + "/" + databaseName;
 	private String databaseUsername = env("DATABASE_USERNAME", "postgres");
 	private String databasePassword = env("DATABASE_PASSWORD", "123");
-	private String databaseSchemaMode = env("DATABASE_SCHEMA_MODE", "update");
+	private String databaseSchemaMode = env("DATABASE_SCHEMA_MODE", "validate"); // with VALIDATE: flyway OWNS the schema, hibernate verifies it
 	private boolean databaseInstallExtensions = envBoolean("DATABASE_INSTALL_EXTENSIONS", true);
 	private int databasePoolMinimumIdle = envInt("DATABASE_POOL_MINIMUM_IDLE", 2);
 	private int databasePoolMaximumSize = envInt("DATABASE_POOL_MAXIMUM_SIZE", 16);
