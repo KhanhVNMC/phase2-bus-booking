@@ -1,4 +1,4 @@
-package dev.busbooking.bootstrap;
+package dev.busbooking.composition;
 
 import dev.busbooking.domain.settings.IApiSettings;
 import dev.busbooking.domain.settings.IAuthSettings;
@@ -44,7 +44,7 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private String databaseUrl = env("DATABASE_URL", "jdbc:postgresql://localhost:5432") + "/" + databaseName;
 	private String databaseUsername = env("DATABASE_USERNAME", "postgres");
 	private String databasePassword = env("DATABASE_PASSWORD", "123");
-	private String databaseSchemaMode = env("DATABASE_SCHEMA_MODE", "update");
+	private String databaseSchemaMode = env("DATABASE_SCHEMA_MODE", "validate"); // with VALIDATE: flyway OWNS the schema, hibernate verifies it
 	private boolean databaseInstallExtensions = envBoolean("DATABASE_INSTALL_EXTENSIONS", true);
 	private int databasePoolMinimumIdle = envInt("DATABASE_POOL_MINIMUM_IDLE", 2);
 	private int databasePoolMaximumSize = envInt("DATABASE_POOL_MAXIMUM_SIZE", 16);
@@ -85,7 +85,8 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private int tripCacheFlushWindowMs = envInt("TRIP_CACHE_FLUSH_WINDOW_MS", 500);
 	private int tripCacheFlushBatchSize = envInt("TRIP_CACHE_FLUSH_BATCH_SIZE", 1_000);
 	private int tripCachePremiumSpinMs = envInt("TRIP_CACHE_PREMIUM_SPIN_MS", 500); // then demoted to an economy ticket
-
+	private boolean searchIdCacheEnabled = envBoolean("SEARCH_ID_MEM_CACHE_ENABLED", true); // for the in memory
+	
 	// AUTH
 	private String jwtSecret = env("JWT_SECRET", "");
 	private String jwtIssuer = env("JWT_ISSUER", "busbooking");

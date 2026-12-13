@@ -87,4 +87,29 @@ public class Sputnik {
 	public static String i64ToString(long value) {
 		return String.valueOf(value);
 	}
+	
+	// specialized, null is -1
+	public static long uqhashQuadBoxedLong(Long a, Long b, Long c, Long d) {
+		return uqhash_quad(
+			a == null ? -1L : a,
+			b == null ? -1L : b, 
+			c == null ? -1L : c,
+			d == null ? -1L : d
+		);
+	}
+	
+	// !!! From skysim/qphash.h (SkySim std C library) !!!
+	public static long uqhash_quad(long a, long b, long c, long d) {
+		long h = 0x9E3779B97F4A7C15L;
+		h = uqh_sm_mix(h ^ a); h = uqh_sm_mix(h ^ b);
+		h = uqh_sm_mix(h ^ c); h = uqh_sm_mix(h ^ d);
+		return h;
+	}
+	
+	// splitmix64
+	public static long uqh_sm_mix(long z) {
+		z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+		z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+		return z ^ (z >>> 31);
+	}
 } 

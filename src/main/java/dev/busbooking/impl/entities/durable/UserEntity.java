@@ -10,13 +10,16 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "users")
+@Table(name = "users", uniqueConstraints = { 
+	@UniqueConstraint(name = "uq_users_email", columnNames = "email")
+})
 @Getter @Setter
 @NoArgsConstructor
 public class UserEntity implements DatabaseEntityObject {
@@ -27,7 +30,7 @@ public class UserEntity implements DatabaseEntityObject {
 	@Column(name = "full_name", nullable = false)
 	private String fullName;
 	
-	@Column(name = "email", nullable = false, unique = true)
+	@Column(name = "email", nullable = false)
 	private String email;
 	
 	@Column(name = "password_hash", nullable = false)

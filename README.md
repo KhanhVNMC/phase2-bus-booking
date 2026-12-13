@@ -1,8 +1,8 @@
-# Bus Booking System — Phase 2 
+# Bus Booking System - Phase 2
 
 Hệ thống backend đặt vé xe khách trực tuyến, kế thừa các nghiệp vụ của Phase 1 và tái cấu trúc theo hướng tối ưu truy vấn, hỗ trợ xử lý đồng thời, bổ sung Redis và mở rộng vòng đời đặt vé.
 
-**Phạm vi:** mã nguồn Phase 2 tại commit [`445fabf6`](https://github.com/KhanhVNMC/phase2-bus-booking/commit/445fabf6) (03/12/2026).
+README này mô tả backend Phase 2.
 
 ## 1. Tổng quan
 
@@ -21,11 +21,11 @@ Hệ thống cung cấp REST API để tìm kiếm chuyến xe, quản lý ghế
 | `ADMIN` | Quản lý địa điểm, nhà xe, phương tiện, tuyến đường và chuyến xe; tra cứu booking |
 | `SUPER_ADMIN` | Quyền quản trị và thay đổi vai trò người dùng theo quy tắc nghiệp vụ |
 
-Luồng giữ ghế, xác nhận thanh toán, xử lý hết hạn và tạo bản ghi hoàn tiền đã có logic ở tầng nghiệp vụ. Tích hợp cổng thanh toán và tiến trình xử lý nền chưa được nối đầy đủ tại entrypoint hiện tại (xem mục 8).
+Backend nhận kết quả thanh toán qua webhook. Tác vụ nền thu hồi lượt giữ quá hạn và gửi yêu cầu hoàn tiền.
 
 ## 3. Kiến trúc và công nghệ
 
-Phase 2 là backend monolith phân tầng, sử dụng interface cho các service và repository, triển khai cụ thể qua các adapter. Các thành phần được khởi tạo và kết nối tường minh tại `Main.java` thay cho cơ chế auto-configuration của Spring Boot.
+Backend Phase 2 chạy trong một ứng dụng Java duy nhất. `Main.java` khởi tạo các repository, truyền chúng vào service rồi kết nối service với controller.
 
 ```mermaid
 flowchart TD
@@ -40,7 +40,7 @@ flowchart TD
     K --> D[(Redis)]
     P --> DB[(PostgreSQL)]
     B --> D
-    B --> E[Console verification mailer]
+    B --> E[Console hoặc SMTP]
 ```
 
 | Thành phần | Công nghệ Phase 2 |
@@ -58,23 +58,19 @@ flowchart TD
 ### Tổ chức mã nguồn
 
 ```text
-src/main/java/dev/janitor/busbooking/
+src/main/java/dev/busbooking/
 ├── Main.java        # Entry point, khởi tạo và kết nối các thành phần
 ├── api/             # REST controllers, middleware, DTO và mapper
-├── bootstrap/       # ApplicationConfig, HibernateRuntime, RedisRuntime
-├── consts/          # Enum, trạng thái nghiệp vụ, mã lỗi
-├── model/           # Mô hình dữ liệu nghiệp vụ
-├── service/         # Interface nghiệp vụ
-├── repository/      # Interface truy cập dữ liệu và lưu trữ
-├── database/redis/  # Tiện ích Redis, dictionary và lease
+├── composition/       # ApplicationConfig, HibernateRuntime, RedisRuntime
+├── domain/          # Mô hình, trạng thái và interface nghiệp vụ
+├── contracts/       # Giao diện dùng chung
 ├── impl/
-│   ├── auth/        # JWT, HMAC OTP, PBKDF2
-│   ├── cache/       # Cache chuyến xe và cơ chế invalidation
-│   ├── jpa/         # Entities và repository PostgreSQL
-│   ├── mail/        # Mailer thử nghiệm
-│   ├── payment/     # Bộ xử lý thanh toán mô phỏng
-│   ├── redis/       # Lưu OTP và payment token
-│   └── service/     # Hiện thực nghiệp vụ
+│   ├── security/    # JWT, HMAC và PBKDF2
+│   ├── toolkit/     # Tiện ích Hibernate và Redis
+│   ├── entities/    # Ánh xạ JPA
+│   ├── externals/   # Mailer và PSP mô phỏng
+│   ├── repos/       # Repository bền vững, tạm thời và cache
+│   └── services/    # Hiện thực nghiệp vụ
 └── utils/           # Snowflake ID và tiện ích chung
 ```
 
@@ -92,20 +88,20 @@ src/main/java/dev/janitor/busbooking/
 | Tranh chấp | Transaction và cơ chế khóa/cập nhật ghế | Conditional SQL update; cập nhật trạng thái và ghế trong transaction; partial unique index giới hạn một hold/người dùng |
 | Hoàn tiền | Hủy booking | Bản ghi refund khi hủy vé đã thanh toán; logic xử lý thanh toán đến muộn |
 | Xác thực | Spring Security, BCrypt, JWT, OTP | Middleware Javalin, PBKDF2, JWT/HMAC và Redis lưu OTP |
-| Schema | Flyway migrations | Hibernate schema management và khởi tạo bổ sung extension/index PostgreSQL |
+| Schema | Flyway migrations `V1`–`V16` | Tiếp tục Flyway: `V17` tạo schema Phase 2, `V18` chuyển dữ liệu từ Phase 1; Hibernate chỉ `validate` |
 
 ### 4.1. Tối ưu truy vấn và cache
 
-`JPATripPublicViewRepository` sử dụng truy vấn JOIN để lấy thông tin chuyến, tuyến, địa điểm, phương tiện và nhà xe theo danh sách ID. Khi bật cache, truy vấn tìm ID vẫn chạy trên PostgreSQL, còn nội dung `TripPublicView` được đọc từ Redis nếu có.
+`JPATripPublicViewRepository` sử dụng truy vấn JOIN để lấy thông tin chuyến, tuyến, địa điểm, phương tiện và nhà xe theo danh sách ID. Khi bật cache, danh sách ID theo bộ lọc được cache trong bộ nhớ từng instance bằng `BustyInMemTtlCache` (`SEARCH_ID_MEM_CACHE_ENABLED`, TTL theo `TRIP_CACHE_TTL_SECONDS`), còn nội dung `TripPublicView` được đọc từ Redis nếu có. Cache ID chủ đích chỉ hết hạn theo TTL (không xóa khi tạo/hủy chuyến), nên chuyến mới có thể xuất hiện trong kết quả tìm kiếm chậm tối đa một TTL.
 
-Khi cache miss, cơ chế Redis lease điều phối việc tái tạo view theo từng chuyến; các request khác chờ kết quả hoặc nhận HTTP 503 nếu vượt timeout. Thay đổi booking/chuyến xe đi qua các repository decorator để đưa dữ liệu cache liên quan vào luồng invalidation. Cache có thể trễ so với dữ liệu gốc; PostgreSQL vẫn là nguồn quyết định tính khả dụng của ghế khi đặt vé.
+Khi chưa có dữ liệu của một chuyến trong cache, hệ thống chỉ cho một yêu cầu lấy dữ liệu từ PostgreSQL rồi lưu vào Redis. Các yêu cầu khác chờ kết quả và nhận HTTP 503 nếu chờ quá lâu. Khi vé hoặc chuyến thay đổi, repository đánh dấu dữ liệu liên quan để xóa khỏi cache. Vì danh sách ghế hiển thị có thể cập nhật chậm, hệ thống kiểm tra lại ghế trong PostgreSQL khi đặt vé.
 
 ### 4.2. Tính nhất quán khi đặt vé đồng thời
 
 - Cập nhật ghế có điều kiện và thêm booking trong cùng một transaction; nếu thêm booking thất bại, thao tác giữ ghế được rollback.
 - Partial unique index `uq_bookings_one_hold_per_user` ngăn một người dùng có đồng thời nhiều booking trạng thái `PAYMENT_HOLDING`.
-- Khi xác nhận hoặc giải phóng ghế, cập nhật trạng thái có điều kiện giúp tránh xử lý lặp cùng một booking.
-- Khi hủy vé đã thanh toán, bản ghi hoàn tiền được tạo cùng transaction với cập nhật trạng thái và giải phóng ghế.
+- Khi xác nhận hoặc bỏ ghế, cập nhật trạng thái có điều kiện giúp tránh xử lý lặp cùng một booking.
+- Khi hủy vé đã thanh toán, bản ghi hoàn tiền được tạo cùng transaction với cập nhật trạng thái vé và trả ghế về danh sách ghế trống.
 
 ### 4.3. Vòng đời booking
 
@@ -120,7 +116,7 @@ stateDiagram-v2
     ABANDONED_PAYMENT --> [*]
 ```
 
-Mặc định thời hạn giữ ghế là 600 giây. Các chuyển trạng thái trên mô tả logic nghiệp vụ đã có, không đồng nghĩa toàn bộ luồng thanh toán đã được tích hợp vào HTTP API.
+Mặc định giữ ghế 900 giây. PSP mô phỏng cấp mã giao dịch và URL. Backend nhận kết quả tại `POST /api/payments/callback`.
 
 ## 5. Cài đặt và chạy local
 
@@ -128,25 +124,25 @@ Mặc định thời hạn giữ ghế là 600 giây. Các chuyển trạng thá
 
 - JDK 25 và Maven.
 - PostgreSQL đang chạy, có database dành riêng cho Phase 2 và quyền tạo schema/index/extension `unaccent` (hoặc chuẩn bị extension trước).
-- Redis đang chạy, kể cả khi tắt trip cache (Redis vẫn được dùng cho OTP và payment token).
+- Redis đang chạy, kể cả khi tắt trip cache (Redis vẫn được dùng cho OTP).
 
 ```bash
 git clone https://github.com/KhanhVNMC/phase2-bus-booking.git
 cd phase2-bus-booking
 ```
 
-Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước khi khởi động. Không sử dụng trực tiếp database Phase 1 vì schema và mô hình dữ liệu đã thay đổi.
+Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước khi khởi động; Flyway sẽ tạo schema. Database Phase 1 (đang ở migration `V16`) cũng có thể dùng trực tiếp: Flyway chạy `V17`, `V18` để nâng cấp schema và chuyển dữ liệu (tài khoản Phase 1 dùng BCrypt hiện chưa đăng nhập được). Database Phase 2 cũ do Hibernate `update` tạo cần tạo lại.
 
 ### Cấu hình môi trường
 
-Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng giá trị của database local. Hai secret được sinh độc lập, mã hóa Base64 và có độ dài 32 byte trước khi mã hóa.
+Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng giá trị của database local. Ba khóa được sinh độc lập, mã hóa Base64 và có độ dài 32 byte trước khi mã hóa.
 
 ```powershell
 $env:DATABASE_URL = 'jdbc:postgresql://localhost:5432'
 $env:DATABASE_NAME = 'busbooking_phase2'
 $env:DATABASE_USERNAME = 'postgres'
 $env:DATABASE_PASSWORD = 'YOUR_LOCAL_PASSWORD'
-$env:DATABASE_SCHEMA_MODE = 'update'
+$env:DATABASE_SCHEMA_MODE = 'validate'
 $env:REDIS_HOST = 'localhost'
 $env:REDIS_PORT = '6379'
 $env:SERVER_HOST = '127.0.0.1'
@@ -160,6 +156,8 @@ $rng.GetBytes($bytes)
 $env:JWT_SECRET = [Convert]::ToBase64String($bytes)
 $rng.GetBytes($bytes)
 $env:EMAIL_OTP_SECRET = [Convert]::ToBase64String($bytes)
+$rng.GetBytes($bytes)
+$env:PSP_WEBHOOK_SECRET = [Convert]::ToBase64String($bytes)
 $rng.Dispose()
 ```
 
@@ -170,15 +168,17 @@ $rng.Dispose()
 | `DATABASE_POOL_MAXIMUM_SIZE` | 16 kết nối |
 | `REDIS_POOL_MAXIMUM_TOTAL` | 16 kết nối |
 | `TRIP_CACHE_ENABLED` | `true`; đặt `false` để đối chứng không cache |
-| `TRIP_CACHE_TTL_SECONDS` | 60 giây |
+| `DATABASE_SCHEMA_MODE` | `validate`: chạy Flyway migration rồi Hibernate kiểm tra schema |
+| `TRIP_CACHE_TTL_SECONDS` | 60 giây (cũng là TTL của cache ID tìm kiếm) |
+| `SEARCH_ID_MEM_CACHE_ENABLED` | `true`; cache ID tìm kiếm trong bộ nhớ từng instance |
 | `TRIP_CACHE_FLUSH_WINDOW_MS` | 500 ms |
-| `PAYMENT_HOLD_TTL_SECONDS` | 600 giây |
+| `PAYMENT_HOLD_TTL_SECONDS` | 900 giây |
 | `VERIFICATION_CODE_TTL_SECONDS` | 600 giây |
 | `VERIFICATION_MAX_ATTEMPTS` | 5 |
 | `VERIFICATION_RESEND_COOLDOWN_SECONDS` | 60 giây |
 | `JWT_TTL_SECONDS` | 3600 giây |
 
-Xem toàn bộ cấu hình trong [`ApplicationConfig.java`](src/main/java/dev/janitor/busbooking/bootstrap/ApplicationConfig.java).
+Xem toàn bộ cấu hình trong [`ApplicationConfig.java`](src/main/java/dev/busbooking/composition/ApplicationConfig.java).
 
 ### Build và khởi động
 
@@ -195,7 +195,24 @@ Invoke-RestMethod http://localhost:8080/api/health
 
 Phản hồi dự kiến: `{"status":"UP"}`. Endpoint này kiểm tra HTTP server, không phải kiểm tra toàn diện tình trạng các dependency.
 
-> Hướng dẫn trên được suy ra từ `pom.xml`, `Main.java` và cấu hình thực tế; chưa được chạy xác nhận trong lần cập nhật tài liệu này. `compose.yaml` hiện còn cấu hình Phase 1 và tham chiếu Dockerfile không có tại commit khảo sát. Không dùng nó để khởi chạy toàn bộ Phase 2 nếu chưa cập nhật.
+### Chạy nhanh bằng Docker Compose
+
+Docker Desktop sẽ chạy backend, PostgreSQL, Redis và Mailpit. Mở PowerShell tại thư mục gốc của dự án. Nếu chưa có file `.env`, tạo từ mẫu bằng lệnh sau.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.docker.example .env }
+```
+
+Trong `.env`, đặt mật khẩu PostgreSQL cho `DB_PASSWORD`. Điền ba khóa riêng biệt cho `JWT_SECRET`, `EMAIL_OTP_SECRET` và `PSP_WEBHOOK_SECRET`. Mỗi khóa được tạo từ 32 byte ngẫu nhiên rồi mã hóa Base64 như ở phần cấu hình môi trường.
+
+Để dùng cache chuyến xe, đổi image của dịch vụ `redis` trong `compose.yaml` từ `redis:7-alpine` sang `redis:8.4` trước khi chạy. Xem [hướng dẫn chạy](docs/06-running-guide.md) để biết thêm về phiên bản Redis.
+
+```powershell
+docker compose up -d --build
+docker compose ps
+```
+
+Khi backend đã khởi động, chạy `Invoke-RestMethod http://localhost:8086/api/health`. Kết quả mong đợi là `status` có giá trị `UP`. Mở [Mailpit](http://localhost:8026) để đọc email chứa mã OTP.
 
 ## 6. REST API
 
@@ -213,8 +230,9 @@ Base URL mặc định: `http://localhost:8080`. API cần xác thực sử dụ
 | GET | `/api/locations` | Tìm địa điểm |
 | GET | `/api/trips` | Tìm chuyến theo `originId`, `destinationId`, `departureDate` |
 | GET | `/api/trips/{tripId}` | Chi tiết chuyến |
-| POST | `/api/bookings` | Giữ ghế, trả booking và đường dẫn thanh toán mô phỏng |
-| POST | `/api/bookings?legacy` | Đặt vé trực tiếp, tương thích cơ chế Phase 1 |
+| POST | `/api/v2/bookings` | Giữ ghế và trả URL thanh toán |
+| POST | `/api/bookings` | Đặt vé trực tiếp, tương thích Phase 1 |
+| POST | `/api/payments/callback` | Nhận kết quả từ PSP qua webhook có chữ ký |
 | GET | `/api/bookings/{bookingId}` | Chi tiết booking |
 | DELETE | `/api/bookings/{bookingId}` | Hủy booking |
 | GET | `/api/users/me/bookings` | Lịch sử đặt vé |
@@ -225,41 +243,58 @@ Base URL mặc định: `http://localhost:8080`. API cần xác thực sử dụ
 | PUT | `/api/admin/{resource}/{id}` | Sửa tài nguyên tương ứng |
 | PUT | `/api/admin/users/{userId}/role` | Thay đổi vai trò theo quyền |
 
-Các path chứa nhóm tài nguyên trong ngoặc nhọn ở bảng trên là ký hiệu rút gọn. Xem route và DTO cụ thể tại [package API](src/main/java/dev/janitor/busbooking/api/).
+Các path chứa nhóm tài nguyên trong ngoặc nhọn ở bảng trên là ký hiệu rút gọn. Xem route và DTO cụ thể tại [package API](src/main/java/dev/busbooking/api/).
 
-## 7. Kiểm thử và đánh giá hiệu năng
+### Thử luồng đặt vé
+
+Khi chạy bằng Docker Compose, dùng địa chỉ `http://localhost:8086`. Để thử đặt vé, cần có ít nhất một chuyến còn mở bán và còn ghế trống.
+
+1. Đăng ký qua `POST /api/auth/register`, lấy mã OTP trong Mailpit rồi xác minh email qua `POST /api/auth/verify-email`.
+2. Đăng nhập qua `POST /api/auth/login` và dùng token trả về cho các yêu cầu cần xác thực.
+3. Tìm chuyến qua `GET /api/trips` và xem ghế trống qua `GET /api/trips/{tripId}`.
+4. Gọi `POST /api/v2/bookings` để giữ ghế. API trả về vé ở trạng thái `PAYMENT_HOLDING` cùng đường dẫn thanh toán `paymentUrl`.
+5. Khi cổng thanh toán mô phỏng gửi kết quả thành công có chữ ký hợp lệ tới `POST /api/payments/callback` trong thời hạn giữ ghế, vé chuyển sang `CONFIRMED`. Kiểm tra trạng thái bằng `GET /api/bookings/{bookingId}`.
+
+Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các yêu cầu mẫu](requests/).
+
+## 7. Tài liệu chi tiết
+
+| Tài liệu | Nội dung |
+|---|---|
+| [01. Tổng quan và yêu cầu hệ thống](docs/01-overview-and-requirements.md) | Vai trò người dùng, quy tắc đặt vé, giữ ghế và hủy chuyến |
+| [02. Thiết kế Database và Redis](docs/02-database-design.md) | Sơ đồ quan hệ, cấu trúc bảng, ràng buộc khi đặt ghế đồng thời và khóa Redis |
+| [03. Kiến trúc hệ thống](docs/03-system-architecture.md) | Các tầng xử lý, luồng yêu cầu và cơ chế cache chuyến xe |
+| [04. Thiết kế API](docs/04-api-design.md) | Endpoint, phân quyền, mẫu dữ liệu gửi và nhận, mã lỗi HTTP |
+| [05. Tổ chức mã nguồn](docs/05-source-code-design.md) | Cấu trúc package, trách nhiệm của từng lớp và luồng tạo booking |
+| [06. Hướng dẫn chạy](docs/06-running-guide.md) | Chuẩn bị PostgreSQL và Redis, cấu hình môi trường, chạy backend và xử lý lỗi |
+
+## 8. Kiểm thử và đánh giá hiệu năng
 
 ```bash
 mvn test
 ```
 
+Lệnh trên chạy các unit test có trong nhánh đang checkout. Nhánh [test/unit-tests](https://github.com/KhanhVNMC/phase2-bus-booking/tree/c843f561f07cbfbd651fb8870b44e35a09b6e11d/src/test/java/dev/busbooking) có thêm test cho phân quyền API, xác minh OTP, chữ ký webhook và các service nghiệp vụ.
 
+Nhóm đã đo tải Phase 1 và Phase 2 trên cùng môi trường Kaggle CPU ngày 06/12/2026 (UTC), với 4 CPU logic Intel Xeon 2,20 GHz. Bảng trích ba kịch bản trong cùng đợt đo. RPS là số yêu cầu mỗi giây. p95 là thời gian mà 95% yêu cầu hoàn thành trong ngưỡng đó.
 
-Để đánh giá tác động của Phase 2, đề xuất ba cấu hình đối chứng:
+| Kịch bản | Người dùng đồng thời | RPS Phase 1 | RPS Phase 2 | p95 Phase 1 | p95 Phase 2 |
+|---|---:|---:|---:|---:|---:|
+| Đọc chi tiết chuyến | 50 | 1.423,0 | 4.030,9 | 59 ms | 19 ms |
+| Đọc hỗn hợp | 100 | 867,5 | 979,0 | 200 ms | 200 ms |
+| Đặt vé trực tiếp (One-Shot POST) | 20 | 872,3 | 1.445,4 | 33 ms | 18 ms |
 
-| Cấu hình | Mục đích |
-|---|---|
-| Phase 1 (`fd6b5f30`) | Baseline |
-| Phase 2, `TRIP_CACHE_ENABLED=false` | Đánh giá thay đổi backend và truy vấn |
-| Phase 2, `TRIP_CACHE_ENABLED=true` | Đánh giá thêm tác động của cache |
+Ở lượt đọc chi tiết chuyến với 50 người dùng, thông lượng tăng 183,3%. Với lượt đọc hỗn hợp ở 100 người dùng, thông lượng tăng 12,9% và p95 giữ ở 200 ms. Bảng đầy đủ còn có kịch bản tạo vé hoặc giữ chỗ rồi hủy. [Kết quả CSV](https://github.com/KhanhVNMC/phase2-bus-booking/blob/bb1ed45ec2a97cd14def9daba63cfda480ee5407/load-tests/results/busbooking_p1_vs_p2_same_cpu_results/p1_vs_p2_comparison.csv) · [Môi trường chạy và mã SHA-256 của hai JAR](https://github.com/KhanhVNMC/phase2-bus-booking/blob/bb1ed45ec2a97cd14def9daba63cfda480ee5407/load-tests/results/busbooking_p1_vs_p2_same_cpu_results/manifest.json).
 
-Giữ tương đương phần cứng, dữ liệu, số client, endpoint, workload, thời gian warm-up và thời gian đo. Với benchmark booking tương đương Phase 1, sử dụng chế độ `legacy` của Phase 2 và xác nhận hợp đồng request/response trước khi đo. Với cache, phân biệt cache lạnh và cache nóng.
+## 9. Trạng thái triển khai và hạn chế
 
-Metric chính: throughput (RPS), latency p50/p95/p99, tỷ lệ lỗi, CPU/RAM, số booking thành công và tính nhất quán của ghế dưới tải đồng thời.
+- OTP được ghi ra console theo mặc định. Bật `SMTP_ENABLED` để gửi qua SMTP.
+- PSP mô phỏng cấp mã và URL. Bên gọi gửi callback để xác nhận kết quả thu hoặc hoàn tiền.
+- Compose dùng Redis 7. Cache chuyến cần Redis 8.4 trở lên để sử dụng `DELEX`.
 
-Chưa đưa ra con số cải thiện hiệu năng Phase 2 vì chưa kiểm tra được kết quả benchmark đối chứng đầy đủ. Commit [`3a7f621a`](https://github.com/KhanhVNMC/phase2-bus-booking/commit/3a7f621a) ghi nhận việc tối ưu truy vấn và thử nghiệm local, nhưng commit message không thay thế báo cáo benchmark.
+## 10. Tài liệu và lịch sử dự án
 
-## 8. Trạng thái triển khai và hạn chế
-
-- Email OTP hiện dùng `ConsoleVerificationMailer`; chưa phải tích hợp SMTP thực tế.
-- Service đã có logic giữ ghế, settle payment, thu hồi hold hết hạn và tạo refund. Tuy nhiên `Main.java` chưa đăng ký đầy đủ route fake gateway, tiến trình quét hold và tiến trình phát hành refund. Không coi đường dẫn thanh toán trả về là luồng end-to-end đã chạy được.
-- Docker/Compose và hướng dẫn Spring Boot/Swagger cũ cần được cập nhật riêng cho Phase 2.
-- `ApplicationConfig.verboseGetEnv()` hiện in giá trị biến môi trường ra console, kể cả biến nhạy cảm. Cần sửa cơ chế logging trước khi dùng secret thật hoặc chia sẻ log; chỉ dùng thông tin thử nghiệm ở môi trường local.
-- Chưa xác nhận kết quả build, test, benchmark, khả năng chịu tải nhiều instance hoặc mức độ sẵn sàng production trong lần rà soát này.
-
-## 9. Tài liệu và lịch sử dự án
-
-- [Phase 1 — mã nguồn và tài liệu gốc](https://github.com/KhanhVNMC/phase2-bus-booking/tree/fd6b5f30)
-- [Tài liệu Phase 1](https://github.com/KhanhVNMC/phase2-bus-booking/tree/fd6b5f30/docs) — chỉ dùng tham khảo nghiệp vụ và thiết kế cũ, không coi là hướng dẫn triển khai Phase 2.
+- [Phase 1 - mã nguồn và tài liệu gốc](https://github.com/KhanhVNMC/phase2-bus-booking/tree/fd6b5f30)
+- [Tài liệu Phase 1](https://github.com/KhanhVNMC/phase2-bus-booking/tree/fd6b5f30/docs) - chỉ dùng tham khảo nghiệp vụ và thiết kế cũ, không coi là hướng dẫn triển khai Phase 2.
 - [So sánh Phase 1 và Phase 2](https://github.com/KhanhVNMC/phase2-bus-booking/compare/fd6b5f30...445fabf6)
-- [Mã nguồn Phase 2](src/main/java/dev/janitor/busbooking/)
+- [Mã nguồn Phase 2](src/main/java/dev/busbooking/)

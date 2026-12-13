@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import dev.busbooking.domain.settings.ITripSettings;
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.TripStatus;
@@ -24,7 +25,6 @@ import dev.busbooking.domain.repos.durable.IVehicleRepository;
 import dev.busbooking.domain.services.ITripService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 // a trip is one-shot: one bus, one route, one departure. a CANCELLED trip is dead, no editing, no reopening

@@ -3,8 +3,8 @@
 ## 6.1. Các thành phần cần chạy
 
 - **Backend Javalin:** REST API, mặc định lắng nghe ở `http://localhost:8080`.
-- **PostgreSQL:** lưu tài khoản, danh mục, chuyến xe, booking và bảng hoàn tiền; cần extension `unaccent`.
-- **Redis 8.4+:** lưu OTP xác minh email, payment token và cache đọc chuyến xe công khai (`TRIP_CACHE_ENABLED=true`).
+- **PostgreSQL:** lưu tài khoản, danh mục, chuyến xe, booking và sổ giao dịch `payment_ledger`; cần extension `unaccent`.
+- **Redis 8.4+:** lưu OTP xác minh email và cache đọc chuyến xe công khai (`TRIP_CACHE_ENABLED=true`).
 
 ## 6.2. Yêu cầu môi trường
 
@@ -54,7 +54,7 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 Ứng dụng đọc trực tiếp biến môi trường qua `System.getenv()`, **không tự đọc file `.env`**. Lưu ý hai điểm quan trọng:
 
 - `DATABASE_URL` chỉ ghi tới host và cổng (ví dụ `jdbc:postgresql://localhost:5432`), **không kèm `/<tên_db>`** vì ứng dụng tự nối `DATABASE_URL + "/" + DATABASE_NAME`.
-- `JWT_SECRET` và `EMAIL_OTP_SECRET` là bắt buộc, phải là hai chuỗi Base64 độc lập giải mã ra tối thiểu 32 byte.
+- `JWT_SECRET`, `EMAIL_OTP_SECRET` và `PSP_WEBHOOK_SECRET` cần ba khóa Base64 độc lập, mỗi khóa giải mã ra ít nhất 32 byte.
 
 ### Các biến cốt lõi
 
@@ -66,7 +66,7 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 | Database | `DATABASE_URL` | `jdbc:postgresql://localhost:5432` | URL JDBC chưa kèm tên database |
 | Database | `DATABASE_NAME` | `busbooking` | Tên database |
 | Database | `DATABASE_USERNAME`, `DATABASE_PASSWORD` | `postgres`, `123` | Tài khoản kết nối PostgreSQL |
-| Database | `DATABASE_SCHEMA_MODE` | `update` | Giá trị `hibernate.hbm2ddl.auto`: `none`, `validate`, `update`, `create`, `create-drop` |
+| Database | `DATABASE_SCHEMA_MODE` | `validate` | Giá trị `hibernate.hbm2ddl.auto`: `none`, `validate`, `update`, `create`, `create-drop`. Chỉ `validate` chạy Flyway migration; các chế độ khác để Hibernate tự quản lý schema |
 | Database | `DATABASE_INSTALL_EXTENSIONS` | `true` | `true`: tự chạy `CREATE EXTENSION IF NOT EXISTS unaccent`; `false`: chỉ kiểm tra |
 | Redis | `REDIS_URL` | `""` | Nếu có giá trị (ví dụ `redis://:pass@host:6379/0`) sẽ ưu tiên dùng thay cho `REDIS_HOST`/`REDIS_PORT` |
 | Redis | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Địa chỉ Redis khi `REDIS_URL` rỗng |
@@ -75,7 +75,7 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 | Auth | `EMAIL_OTP_SECRET` | *(bắt buộc)* | Khóa Base64 tối thiểu 32 byte, độc lập với `JWT_SECRET` |
 | Auth | `PASSWORD_HASH_ITERATIONS` | `210000` | Số vòng lặp PBKDF2-HMAC-SHA256 |
 | Bootstrap | `BOOTSTRAP_SUPER_ADMIN_EMAIL` | `""` | Nếu đặt và DB chưa có `SUPER_ADMIN`, tự tạo tài khoản `SUPER_ADMIN` đã xác minh email lúc khởi động |
-| Bootstrap | `BOOTSTRAP_SUPER_ADMIN_PASSWORD` | `""` | Mật khẩu 8-128 ký tự cho tài khoản bootstrap |
+| Bootstrap | `BOOTSTRAP_SUPER_ADMIN_PASSWORD` | `""` | Mật khẩu từ 8 đến 128 ký tự cho tài khoản quản trị được tạo lúc khởi động |
 | Bootstrap | `BOOTSTRAP_SUPER_ADMIN_FULL_NAME`, `BOOTSTRAP_SUPER_ADMIN_PHONE` | `Super Admin`, `0900000000` | Họ tên và số điện thoại Việt Nam |
 
 ### Các biến tinh chỉnh tùy chọn
@@ -84,11 +84,11 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 |---|---|
 | HikariCP Pool | `DATABASE_POOL_MINIMUM_IDLE=2`, `DATABASE_POOL_MAXIMUM_SIZE=16`, `DATABASE_CONNECTION_TIMEOUT_MS=10000`, `DATABASE_VALIDATION_TIMEOUT_MS=5000`, `DATABASE_IDLE_TIMEOUT_MS=600000`, `DATABASE_MAX_LIFETIME_MS=1800000` |
 | Jedis Pool | `REDIS_CONNECTION_TIMEOUT_MS=5000`, `REDIS_SOCKET_TIMEOUT_MS=5000`, `REDIS_POOL_MINIMUM_IDLE=4`, `REDIS_POOL_MAXIMUM_IDLE=16`, `REDIS_POOL_MAXIMUM_TOTAL=16` |
-| Trip Cache | `TRIP_CACHE_ENABLED=true`, `TRIP_CACHE_TTL_SECONDS=60`, `TRIP_CACHE_LEASE_TTL_MS=2000`, `TRIP_CACHE_WAIT_TIMEOUT_MS=10000`, `TRIP_CACHE_WAIT_POLL_MS=50`, `TRIP_CACHE_FLUSH_WINDOW_MS=500`, `TRIP_CACHE_FLUSH_BATCH_SIZE=1000`, `TRIP_CACHE_PREMIUM_SPIN_MS=500` |
-| Ghế và giữ chỗ | `MIN_SELLABLE_SEATS=1`, `MAX_SEATS_PER_BOOKING=6`, `DEFAULT_BOOKING_CUTOFF_MINUTES=15`, `MIN_BOOKING_CUTOFF_MINUTES=10`, `PAYMENT_HOLD_TTL_SECONDS=600` |
+| Trip Cache | `TRIP_CACHE_ENABLED=true`, `SEARCH_ID_MEM_CACHE_ENABLED=true`, `TRIP_CACHE_TTL_SECONDS=60`, `TRIP_CACHE_LEASE_TTL_MS=2000`, `TRIP_CACHE_WAIT_TIMEOUT_MS=10000`, `TRIP_CACHE_WAIT_POLL_MS=50`, `TRIP_CACHE_FLUSH_WINDOW_MS=500`, `TRIP_CACHE_FLUSH_BATCH_SIZE=1000`, `TRIP_CACHE_PREMIUM_SPIN_MS=500` |
+| Ghế và giữ chỗ | `MIN_SELLABLE_SEATS=1`, `MAX_SEATS_PER_BOOKING=6`, `DEFAULT_BOOKING_CUTOFF_MINUTES=15`, `MIN_BOOKING_CUTOFF_MINUTES=10`, `PAYMENT_HOLD_TTL_SECONDS=900` |
 | Xác minh email | `VERIFICATION_CODE_TTL_SECONDS=600`, `VERIFICATION_MAX_ATTEMPTS=5`, `VERIFICATION_RESEND_COOLDOWN_SECONDS=60` |
 
-`ApplicationConfig.java` cũng khai báo sẵn các biến `SMTP_*`, `MAIL_MAX_RETRIES`, `HOLD_SWEEP_INTERVAL_SECONDS`, `PAYMENT_*` và `REFUND_*` để dùng khi mở rộng thêm gửi mail SMTP hoặc worker thanh toán/hoàn tiền.
+Bật `SMTP_ENABLED` để gửi OTP qua SMTP. `HOLD_SWEEP_INTERVAL_SECONDS` điều khiển quét lượt giữ (mặc định 30 giây), `REFUND_ISSUE_INTERVAL_MS` điều khiển phát lệnh hoàn (60.000 ms).
 
 ## 6.5. Build và khởi chạy backend
 
@@ -115,7 +115,7 @@ $env:REDIS_HOST = "localhost"
 $env:REDIS_PORT = "6379"
 $env:TRIP_CACHE_ENABLED = "true"
 
-# Sinh 2 secret 32-byte độc lập (giữ cố định nếu muốn token còn hiệu lực sau restart)
+# Sinh ba khóa độc lập và giữ lại cho các lần khởi động sau
 $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 $jwtBytes = New-Object byte[] 32
 $otpBytes = New-Object byte[] 32
@@ -123,6 +123,8 @@ $rng.GetBytes($jwtBytes)
 $rng.GetBytes($otpBytes)
 $env:JWT_SECRET = [Convert]::ToBase64String($jwtBytes)
 $env:EMAIL_OTP_SECRET = [Convert]::ToBase64String($otpBytes)
+$rng.GetBytes($otpBytes)
+$env:PSP_WEBHOOK_SECRET = [Convert]::ToBase64String($otpBytes)
 $rng.Dispose()
 
 # Tùy chọn: tạo tài khoản SUPER_ADMIN đầu tiên cho DB mới
@@ -150,7 +152,7 @@ Khi khởi động thành công, console in:
 [system] Ready! Subsystem and services started in ...ms
 ```
 
-Tài khoản `SUPER_ADMIN` khởi tạo từ biến môi trường đã được đánh dấu `emailVerified = true` và có thể đăng nhập ngay. Khi DB đã có `SUPER_ADMIN`, các biến bootstrap tự động được bỏ qua; nếu `BOOTSTRAP_SUPER_ADMIN_EMAIL` trùng với một tài khoản đã có trước đó khi DB chưa có `SUPER_ADMIN`, ứng dụng sẽ dừng khởi động để tránh tự ý nâng quyền.
+Khi khởi động, ứng dụng bỏ qua các biến `BOOTSTRAP_SUPER_ADMIN_*` nếu đã có `SUPER_ADMIN`. Nếu chưa có và đã cấu hình đủ thông tin hợp lệ, ứng dụng tạo tài khoản quản trị với `emailVerified = true` để đăng nhập ngay. Nếu email cấu hình đã thuộc về tài khoản khác, ứng dụng dừng khởi động để tránh cấp nhầm quyền.
 
 Khi chạy từ IDE (IntelliJ / VS Code), đặt các biến môi trường tương tự trong Run Configuration với main class `dev.busbooking.Main`.
 
@@ -174,7 +176,7 @@ Invoke-RestMethod http://localhost:8080/api/health
 3. `POST /api/auth/login` - lấy Bearer JWT.
 4. `GET /api/auth/me`, `GET /api/locations`, `GET /api/trips` - kiểm tra xác thực và tra cứu công khai.
 5. Dùng tài khoản `SUPER_ADMIN` (hoặc `ADMIN`) tạo `Location`, `Operator`, `Vehicle`, `Route`, `Trip`.
-6. Gọi `POST /api/bookings` (hoặc `?legacy=1`) và `DELETE /api/bookings/{bookingId}` để kiểm tra giữ chỗ, hủy chỗ và cập nhật số ghế.
+6. Gọi `POST /api/v2/bookings` để giữ ghế. PSP gửi kết quả tới `POST /api/payments/callback`. Gọi `DELETE /api/bookings/{bookingId}` để hủy trước hạn chốt.
 
 Khi chạy các file mẫu trong `requests/*.http`, đổi `@baseUrl` sang `http://localhost:8080` và thay các ID mẫu bằng Snowflake ID thật trả về từ API.
 
@@ -197,10 +199,12 @@ Hướng dẫn chạy kiểm thử tải bằng Locust trên Kaggle CPU (dùng `
 | `This artifact is corrupted; it should have been built with Java 25!!` | Đang chạy bằng JVM cũ hơn bản 24. Kiểm tra `java -version` và đổi `JAVA_HOME`/`PATH` sang JDK 25. |
 | `JWT_SECRET` hoặc `EMAIL_OTP_SECRET` báo lỗi Base64 / độ dài | Chưa thiết lập biến hoặc khóa giải mã ngắn hơn 32 byte. Sinh lại bằng `RandomNumberGenerator` hoặc `openssl rand -base64 32`. |
 | Lỗi PostgreSQL `database "busbooking/busbooking" does not exist` | Điền nhầm `/<tên_db>` vào cuối `DATABASE_URL`. Bỏ phần tên DB khỏi `DATABASE_URL` và truyền riêng qua `DATABASE_NAME`. |
+| Flyway báo `Found non-empty schema(s) "public" but no schema history table` | Database được tạo trước đó bằng Hibernate `update`. Tạo database rỗng mới (hoặc xóa volume Docker) rồi khởi động lại với `DATABASE_SCHEMA_MODE=validate`. |
+| Hibernate báo `Schema-validation: missing table/column` | Database chưa được migrate hoặc đang chạy chế độ khác `validate`. Kiểm tra bảng `flyway_schema_history` đã có `V18`. |
 | `PostgreSQL extension unaccent is not installed` | `DATABASE_INSTALL_EXTENSIONS=false` hoặc user DB không có quyền cài extension. Chạy `CREATE EXTENSION unaccent;` bằng superuser PostgreSQL. |
 | `Cannot connect to Redis service` | Redis chưa khởi động hoặc sai `REDIS_HOST`/`REDIS_PORT`/`REDIS_URL`. |
 | Redis báo `ERR syntax error` hoặc `unknown command 'DELEX'` | Đang dùng Redis phiên bản nhỏ hơn 8.4. Chuyển sang image `redis:8.4` hoặc tắt tạm cache bằng `TRIP_CACHE_ENABLED=false`. |
 | `INSTANCE_ID is required, between 0 and 1023` | Giá trị `INSTANCE_ID` nằm ngoài đoạn `0..1023`. |
-| Không thấy email OTP | Mã OTP in trực tiếp ở stdout của tiến trình Java với tiền tố `[FAKE MAIL]`. |
-| `HTTP 401` khi gọi endpoint công khai | Request có đính kèm header `Authorization` chứa token sai hoặc đã hết hạn; bỏ header này khi gọi API public. |
-| `HTTP 503 Trip data is being rebuilt, try again` | Cache miss chờ rebuild quá `TRIP_CACHE_WAIT_TIMEOUT_MS` (10 giây). Kiểm tra tải PostgreSQL và kết nối Redis 8.4. |
+| Không thấy email OTP | Mặc định mã nằm trong log backend với tiền tố `[FAKE MAIL]`. Khi bật SMTP, kiểm tra hộp thư và cấu hình SMTP. |
+| HTTP 401 khi gọi API bảo vệ | Kiểm tra Bearer token và thời hạn đăng nhập. Với callback, kiểm tra chữ ký của body gốc. |
+| `HTTP 503 Trip data is being rebuilt, try again` | Thời gian chờ cập nhật cache chuyến đã vượt `TRIP_CACHE_WAIT_TIMEOUT_MS` (mặc định 10 giây). Kiểm tra tải PostgreSQL và kết nối Redis 8.4. |

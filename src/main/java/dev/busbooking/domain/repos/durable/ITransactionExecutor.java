@@ -7,5 +7,5 @@ public interface ITransactionExecutor {
 	// void* = EntityManager
 	<T> T openAtomicTx(Function<Object, T> work);
 	
-	void openAtomicTx(Consumer<Object> work);
+	void openAtomicTxV(Consumer<Object> work);
 }

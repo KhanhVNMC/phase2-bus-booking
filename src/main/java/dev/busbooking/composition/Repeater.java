@@ -1,4 +1,4 @@
-package dev.busbooking;
+package dev.busbooking.composition;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;

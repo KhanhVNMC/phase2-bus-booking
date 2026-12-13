@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 import dev.busbooking.domain.settings.IAuthSettings;
+import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.consts.UserRole;
@@ -18,7 +19,6 @@ import dev.busbooking.domain.security.IVerificationCodes;
 import dev.busbooking.domain.services.IAuthService;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.utils.Snowflake;
-import dev.busbooking.impl.Venera;
 import dev.busbooking.utils.Sputnik;
 
 public class AuthService implements IAuthService {

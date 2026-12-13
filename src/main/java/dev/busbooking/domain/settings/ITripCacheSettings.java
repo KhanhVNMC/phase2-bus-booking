@@ -9,4 +9,5 @@ public interface ITripCacheSettings {
 	int getTripCacheFlushWindowMs();
 	int getTripCacheFlushBatchSize();
 	int getTripCachePremiumSpinMs();
+	boolean isSearchIdCacheEnabled();
 }

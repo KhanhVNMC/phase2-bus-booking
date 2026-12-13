@@ -12,9 +12,11 @@ import java.util.Set;
 import dev.busbooking.domain.settings.ITripCacheSettings;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.entities.TripPublicView;
+import dev.busbooking.impl.toolkit.BustyInMemTtlCache;
 import dev.busbooking.impl.toolkit.RedisDict;
 import dev.busbooking.impl.toolkit.RedisLeaseDispenser;
 import dev.busbooking.impl.toolkit.RedisLeaseDispenser.RedisLease;
+import dev.busbooking.utils.Sputnik;
 import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
 import dev.busbooking.domain.services.ServiceException;
 import redis.clients.jedis.RedisClient;
@@ -31,6 +33,8 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 	private final RedisDict<TripPublicView> cachedPublicViews;
 	private final RedisLeaseDispenser rehydrateLeases;
 	
+	private final BustyInMemTtlCache<Long, List<Long>> tripIdsByCriteria;
+	
 	private final Duration viewTtl;
 	private final long waitTimeoutMs;
 	private final long waitPollMs;
@@ -42,10 +46,27 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 		this.rehydrateLeases = new RedisLeaseDispenser(redisClient, LEASE_PREFIX, Duration.ofMillis(settings.getTripCacheLeaseTtlMs()));
 		this.waitTimeoutMs = settings.getTripCacheWaitTimeoutMs();
 		this.waitPollMs = settings.getTripCacheWaitPollMs();
+		if (settings.isSearchIdCacheEnabled()) {
+			this.tripIdsByCriteria = new BustyInMemTtlCache<>(1_000); // 1s ceiling for put & sweep
+		} else {
+			this.tripIdsByCriteria = null;
+		}
 	}
 	
 	@Override
 	public List<Long> searchIds(Long originId, Long destinationId, Long departureFrom, Long departureTo) {
+		if (this.tripIdsByCriteria != null) {
+			final long critKey = Sputnik.uqhashQuadBoxedLong(originId, destinationId, departureFrom, departureTo);
+			List<Long> cached = tripIdsByCriteria.get(critKey);
+			if (cached != null) {
+				return cached; // a hit, not ttl'ed yet
+			}
+			// rehydrate it from the db
+			return tripIdsByCriteria.put(critKey, database.searchIds(
+				originId, destinationId, departureFrom, departureTo
+			), viewTtl.toMillis());
+		}
+		// no cache, straight up
 		return database.searchIds(originId, destinationId, departureFrom, departureTo);
 	}
 	

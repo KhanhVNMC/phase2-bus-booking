@@ -4,7 +4,6 @@ import jakarta.persistence.Query;
 
 import java.util.function.BiConsumer;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.TripStatus;
@@ -12,6 +11,7 @@ import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.impl.entities.durable.BookingEntity;
 import dev.busbooking.impl.entities.durable.TripEntity;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.repos.durable.ITripRepository;
 
 import java.util.ArrayList;
@@ -20,15 +20,15 @@ import java.util.Optional;
 
 public class JPATripRepository implements ITripRepository {
 
-	private final HibernateRuntime runtime;
+	private final HibernateToolkit db;
 	
-	public JPATripRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	public JPATripRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
 	public Optional<Trip> get(long tripId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("SELECT t FROM TripEntity t WHERE t.id = :trip_id", TripEntity.class);
 			query.setParameter("trip_id", tripId);
 			List<TripEntity> matchingTrips = query.getResultList();
@@ -45,7 +45,7 @@ public class JPATripRepository implements ITripRepository {
 		if (departureTo != null) jpql += " AND t.departureTime < :departure_to";
 		jpql += " ORDER BY t.departureTime";
 		
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(jpql, TripEntity.class);
 			if (routeId != null) query.setParameter("route_id", routeId);
 			if (status != null) query.setParameter("status", status);
@@ -65,7 +65,7 @@ public class JPATripRepository implements ITripRepository {
 	
 	@Override
 	public Trip create(Trip trip) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var entity = TripEntity.fromModel(trip);
 			man.persist(entity);
 			return entity.toModel();
@@ -74,7 +74,7 @@ public class JPATripRepository implements ITripRepository {
 	
 	@Override
 	public boolean update(Trip trip, long now) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			int updatedRows;
 			if (trip.seatsType() == SeatsType.ASSIGNED_SEATING) {
 				// booked bits are all below the old total, so a total that does not shrink keeps them valid
@@ -133,7 +133,7 @@ public class JPATripRepository implements ITripRepository {
 	@SuppressWarnings("unchecked")
 	@Override
 	public boolean cancel(long tripId, long cancelledAt, BiConsumer<Object, List<Booking>> onPaidBookingsCancelled) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			// takes the trip row lock first: reserve() and update() wait behind it and then see CANCELLED
 			var cancelTrip = man.createNativeQuery("""
 				UPDATE trips SET status = 'CANCELLED'
@@ -177,7 +177,7 @@ public class JPATripRepository implements ITripRepository {
 	
 	@Override
 	public int moveDepartedToInProgress(long now) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var start = man.createNativeQuery("""
 				UPDATE trips SET status = 'IN_PROGRESS'
 				WHERE status = 'SCHEDULED'  
@@ -193,7 +193,7 @@ public class JPATripRepository implements ITripRepository {
 		// if you want to know what the buffer time does, search for "bursts into flames"
 		// now >= arrival time + buffer
 		// -> arrival time + buffer <= now
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var complete = man.createNativeQuery("""
 				UPDATE trips SET status = 'COMPLETED'
 				WHERE status = 'IN_PROGRESS' 
@@ -207,7 +207,7 @@ public class JPATripRepository implements ITripRepository {
 	
 	@Override
 	public boolean hasActiveBookings(long tripId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(b) FROM BookingEntity b
 				WHERE b.tripId = :trip_id AND b.status IN (:holding, :confirmed)

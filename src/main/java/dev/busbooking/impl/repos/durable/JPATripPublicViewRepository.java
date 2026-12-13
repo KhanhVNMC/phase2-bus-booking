@@ -5,18 +5,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.impl.entities.durable.TripEntity;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.entities.TripPublicView;
 import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
 
 public class JPATripPublicViewRepository implements ITripPublicViewRepository {
 	private static final int MAX_IDS_PER_QUERY = 5_000; // postgres caps at 65k
 	
-	private final HibernateRuntime runtime;
+	private final HibernateToolkit db;
 	
-	public JPATripPublicViewRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	public JPATripPublicViewRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
@@ -26,7 +26,7 @@ public class JPATripPublicViewRepository implements ITripPublicViewRepository {
 			return views;
 		}
 		// every join is on a primary key
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT t, origin.name, destination.name, r.estimatedDurationMinutes,
 				       v.vehicleType, v.seatCapacity, operator.name
@@ -79,7 +79,7 @@ public class JPATripPublicViewRepository implements ITripPublicViewRepository {
 		if (departureTo != null) jpql += " AND t.departureTime < :departure_to";
 		jpql += " ORDER BY t.departureTime";
 		
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(jpql, Long.class);
 			if (originId != null) query.setParameter("origin_id", originId);
 			if (destinationId != null) query.setParameter("destination_id", destinationId);

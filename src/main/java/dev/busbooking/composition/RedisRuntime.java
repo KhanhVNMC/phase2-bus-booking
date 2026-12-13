@@ -1,4 +1,4 @@
-package dev.busbooking.bootstrap;
+package dev.busbooking.composition;
 
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.ConnectionPoolConfig;
@@ -14,24 +14,6 @@ import java.util.Objects;
  * Do not use, copy or redistribute outside of this project without permission.
  */
 public final class RedisRuntime implements AutoCloseable {
-	private static volatile RedisRuntime global;
-	
-	public static void configureGlobal(RedisRuntime runtime) {
-		global = Objects.requireNonNull(runtime, "runtime");
-	}
-	
-	public static RedisRuntime get() {
-		RedisRuntime current = global;
-		if (current == null) {
-			throw new IllegalStateException("Global RedisRuntime has not been configured");
-		}
-		return current;
-	}
-	
-	public static RedisClient getClient() {
-		return get().client();
-	}
-	
 	private final RedisClient client;
 	
 	public RedisRuntime(String host, int port) {

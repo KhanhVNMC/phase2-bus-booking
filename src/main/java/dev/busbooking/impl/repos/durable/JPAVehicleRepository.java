@@ -4,25 +4,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.consts.VehicleStatus;
 import dev.busbooking.domain.entities.Vehicle;
 import dev.busbooking.impl.entities.durable.VehicleEntity;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.repos.durable.IVehicleRepository;
 import dev.busbooking.utils.Sputnik;
 
 public class JPAVehicleRepository implements IVehicleRepository {
-	private final HibernateRuntime runtime;
+	private final HibernateToolkit db;
 	
-	public JPAVehicleRepository(HibernateRuntime runtime) {
-		this.runtime = runtime;
+	public JPAVehicleRepository(HibernateToolkit db) {
+		this.db = db;
 	}
 	
 	@Override
 	public Optional<Vehicle> get(long vehicleId) {
 		// toModel touches the lazy seat labels, so it has to run before the manager closes
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			VehicleEntity entity = man.find(VehicleEntity.class, vehicleId);
 			return entity == null ? Optional.empty() : Optional.of(entity.toModel());
 		}
@@ -40,7 +40,7 @@ public class JPAVehicleRepository implements IVehicleRepository {
 		if (status != null) jpql += " AND v.status = :status";
 		jpql += " ORDER BY v.licensePlate";
 		
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(jpql, VehicleEntity.class);
 			if (hasSearchText) query.setParameter("pattern", Sputnik.containing(searchText));
 			if (operatorId != null) query.setParameter("operator_id", operatorId);
@@ -55,7 +55,7 @@ public class JPAVehicleRepository implements IVehicleRepository {
 	
 	@Override
 	public boolean existsByPlate(String licensePlate) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(
 				"SELECT count(v) FROM VehicleEntity v WHERE v.licensePlate = :license_plate", Long.class
 			);
@@ -67,7 +67,7 @@ public class JPAVehicleRepository implements IVehicleRepository {
 	
 	@Override
 	public Vehicle create(Vehicle vehicle) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var entity = VehicleEntity.fromModel(vehicle);
 			man.persist(entity);
 			return entity.toModel();
@@ -76,7 +76,7 @@ public class JPAVehicleRepository implements IVehicleRepository {
 	
 	@Override
 	public Vehicle update(Vehicle vehicle) {
-		return runtime.transact(man -> {
+		return db.transact(man -> {
 			var existing = man.find(VehicleEntity.class, vehicle.id());
 			if (existing == null) {
 				return null;
@@ -91,7 +91,7 @@ public class JPAVehicleRepository implements IVehicleRepository {
 	// an "on duty" bus is the one that is prepared or currently going on a trip
 	@Override
 	public boolean isOnDuty(long vehicleId) {
-		try (var man = runtime.openEntityManager()) {
+		try (var man = db.openEntityManager()) {
 			var query = man.createQuery("""
 				SELECT count(t) FROM TripEntity t
 				WHERE t.vehicleId = :vehicle_id AND t.status IN (:scheduled, :in_progress)
