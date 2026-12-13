@@ -21,7 +21,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
+import dev.busbooking.composition.HibernateRuntime;
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.LedgerEntryType;
 import dev.busbooking.domain.consts.LedgerStatus;
@@ -54,12 +54,14 @@ import dev.busbooking.impl.repos.durable.JPAUserRepository;
 import dev.busbooking.impl.repos.durable.JPAVehicleRepository;
 import dev.busbooking.impl.services.BookingService;
 import dev.busbooking.impl.services.TripService;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.integration.IntegrationTestSupport.CleanupTracker;
 import dev.busbooking.integration.IntegrationTestSupport.IntegrationSettings;
 import dev.busbooking.utils.Snowflake;
 
 class BookingConcurrencyIT {
 	private static HibernateRuntime hibernate;
+	private static HibernateToolkit db;
 
 	private String tag;
 	private CleanupTracker tracker;
@@ -81,6 +83,7 @@ class BookingConcurrencyIT {
 	@BeforeAll
 	static void startPostgres() {
 		hibernate = IntegrationTestSupport.requirePostgres();
+		db = IntegrationTestSupport.toolkit(hibernate);
 	}
 
 	@AfterAll
@@ -95,19 +98,19 @@ class BookingConcurrencyIT {
 		tag = IntegrationTestSupport.newTag();
 		tracker = new CleanupTracker();
 
-		userRepo = new JPAUserRepository(hibernate);
-		locationRepo = new JPALocationRepository(hibernate);
-		operatorRepo = new JPAOperatorRepository(hibernate);
-		routeRepo = new JPARouteRepository(hibernate);
-		vehicleRepo = new JPAVehicleRepository(hibernate);
-		tripRepo = new JPATripRepository(hibernate);
-		bookingRepo = new JPABookingRepository(hibernate);
-		ledgerRepo = new JPAPaymentLedgerRepository(hibernate);
+		userRepo = new JPAUserRepository(db);
+		locationRepo = new JPALocationRepository(db);
+		operatorRepo = new JPAOperatorRepository(db);
+		routeRepo = new JPARouteRepository(db);
+		vehicleRepo = new JPAVehicleRepository(db);
+		tripRepo = new JPATripRepository(db);
+		bookingRepo = new JPABookingRepository(db);
+		ledgerRepo = new JPAPaymentLedgerRepository(db);
 
 		IntegrationSettings settings = IntegrationTestSupport.defaultSettings();
 		bookingService = new BookingService(
 			settings,
-			hibernate,
+			db,
 			bookingRepo,
 			tripRepo,
 			userRepo,
@@ -117,7 +120,7 @@ class BookingConcurrencyIT {
 		tripService = new TripService(
 			settings,
 			tripRepo,
-			new JPATripPublicViewRepository(hibernate),
+			new JPATripPublicViewRepository(db),
 			routeRepo,
 			vehicleRepo,
 			ledgerRepo
@@ -133,7 +136,7 @@ class BookingConcurrencyIT {
 
 	@AfterEach
 	void tearDown() {
-		tracker.cleanupPostgres(hibernate);
+		tracker.cleanupPostgres(db);
 	}
 
 	@Test
@@ -287,13 +290,13 @@ class BookingConcurrencyIT {
 	}
 
 	private long countLedgerRowsForBooking(long bookingId) {
-		return hibernate.grabQuickie(em -> ((Number) em.createNativeQuery(
+		return db.grabQuickie(em -> ((Number) em.createNativeQuery(
 			"SELECT count(*) FROM payment_ledger WHERE booking_id = :booking_id"
 		).setParameter("booking_id", bookingId).getSingleResult()).longValue());
 	}
 
 	private List<PaymentLedgerEntry> findRefundRowsForBooking(long bookingId) {
-		return hibernate.grabQuickie(em -> {
+		return db.grabQuickie(em -> {
 			var query = em.createQuery(
 				"SELECT p FROM PaymentLedgerEntity p WHERE p.bookingId = :booking_id AND p.entryType = :type",
 				dev.busbooking.impl.entities.durable.PaymentLedgerEntity.class

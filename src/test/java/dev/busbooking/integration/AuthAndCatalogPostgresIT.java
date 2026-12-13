@@ -15,8 +15,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import dev.busbooking.bootstrap.HibernateRuntime;
-import dev.busbooking.bootstrap.RedisRuntime;
+import dev.busbooking.composition.HibernateRuntime;
+import dev.busbooking.composition.RedisRuntime;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.ServiceFailure;
@@ -48,12 +48,14 @@ import dev.busbooking.impl.services.OperatorService;
 import dev.busbooking.impl.services.RouteService;
 import dev.busbooking.impl.services.TripService;
 import dev.busbooking.impl.services.VehicleService;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.integration.IntegrationTestSupport.CleanupTracker;
 import dev.busbooking.integration.IntegrationTestSupport.IntegrationSettings;
 import dev.busbooking.support.RecordingVerificationMailer;
 
 class AuthAndCatalogPostgresIT {
 	private static HibernateRuntime hibernate;
+	private static HibernateToolkit db;
 
 	private String tag;
 	private CleanupTracker tracker;
@@ -61,6 +63,7 @@ class AuthAndCatalogPostgresIT {
 	@BeforeAll
 	static void startPostgres() {
 		hibernate = IntegrationTestSupport.requirePostgres();
+		db = IntegrationTestSupport.toolkit(hibernate);
 	}
 
 	@AfterAll
@@ -78,14 +81,14 @@ class AuthAndCatalogPostgresIT {
 
 	@AfterEach
 	void tearDown() {
-		tracker.cleanupPostgres(hibernate);
+		tracker.cleanupPostgres(db);
 	}
 
 	@Test
 	void unaccentSearchAndVehicleSeatLabelsArrayPersistOnPostgres() {
-		JPALocationRepository locationRepo = new JPALocationRepository(hibernate);
-		JPAOperatorRepository operatorRepo = new JPAOperatorRepository(hibernate);
-		JPAVehicleRepository vehicleRepo = new JPAVehicleRepository(hibernate);
+		JPALocationRepository locationRepo = new JPALocationRepository(db);
+		JPAOperatorRepository operatorRepo = new JPAOperatorRepository(db);
+		JPAVehicleRepository vehicleRepo = new JPAVehicleRepository(db);
 
 		LocationService locationService = new LocationService(locationRepo);
 		OperatorService operatorService = new OperatorService(operatorRepo);
@@ -135,7 +138,7 @@ class AuthAndCatalogPostgresIT {
 			IntegrationSettings settings = IntegrationTestSupport.defaultSettings();
 			settings.verificationMaxAttempts = 3;
 
-			JPAUserRepository userRepo = new JPAUserRepository(hibernate);
+			JPAUserRepository userRepo = new JPAUserRepository(db);
 			PendingVerificationRepository pendingRepo = new PendingVerificationRepository(redis.client());
 			RecordingVerificationMailer mailer = new RecordingVerificationMailer();
 			String secret = base64Secret((byte) 0x61);
@@ -190,13 +193,13 @@ class AuthAndCatalogPostgresIT {
 
 	@Test
 	void catalogLifecycleEnforcesPostgresDependencyLocks() {
-		JPALocationRepository locationRepo = new JPALocationRepository(hibernate);
-		JPAOperatorRepository operatorRepo = new JPAOperatorRepository(hibernate);
-		JPARouteRepository routeRepo = new JPARouteRepository(hibernate);
-		JPAVehicleRepository vehicleRepo = new JPAVehicleRepository(hibernate);
-		JPATripRepository tripRepo = new JPATripRepository(hibernate);
-		JPATripPublicViewRepository viewRepo = new JPATripPublicViewRepository(hibernate);
-		JPAPaymentLedgerRepository ledgerRepo = new JPAPaymentLedgerRepository(hibernate);
+		JPALocationRepository locationRepo = new JPALocationRepository(db);
+		JPAOperatorRepository operatorRepo = new JPAOperatorRepository(db);
+		JPARouteRepository routeRepo = new JPARouteRepository(db);
+		JPAVehicleRepository vehicleRepo = new JPAVehicleRepository(db);
+		JPATripRepository tripRepo = new JPATripRepository(db);
+		JPATripPublicViewRepository viewRepo = new JPATripPublicViewRepository(db);
+		JPAPaymentLedgerRepository ledgerRepo = new JPAPaymentLedgerRepository(db);
 
 		OperatorService operatorService = new OperatorService(operatorRepo);
 		RouteService routeService = new RouteService(routeRepo, locationRepo);

@@ -133,6 +133,16 @@ class BookingServiceTest {
 	}
 
 	@Test
+	void holdAbandonsBookingWhenLedgerCreateReturnsFalse() {
+		ledger.failNextCreate();
+		ServiceException ex = assertThrows(ServiceException.class, () -> service.hold(1L, 10L, "A", "0901234567", 1, null));
+		assertEquals(ServiceFailure.BUSINESS_ERROR, ex.failure);
+		assertEquals(1, bookings.releaseCount());
+		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.listByUser(1L).getFirst().status());
+		assertEquals(0, ledger.createCount());
+	}
+
+	@Test
 	void holdWithoutPaymentAndBookLegacySkipPspAndLedger() {
 		PaymentHold hold = service.holdWithoutPayment(1L, 10L, "Alice", "0901234567", 2, null);
 		assertEquals(BookingStatus.PAYMENT_HOLDING, hold.booking().status());
@@ -263,6 +273,7 @@ class BookingServiceTest {
 		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.get(500L).orElseThrow().status());
 		assertEquals(1, bookings.releaseCount());
 		assertEquals(2, ledger.createCount());
+		assertEquals(txExec.txToken(), ledger.lastCreateTxContext());
 
 		List<PaymentLedgerEntry> unissued = ledger.findUnissuedRefunds(10);
 		assertEquals(2, unissued.size());

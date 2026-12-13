@@ -26,7 +26,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import dev.busbooking.bootstrap.RedisRuntime;
+import dev.busbooking.composition.RedisRuntime;
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.TripStatus;
@@ -176,6 +176,32 @@ class TripCacheRedisIT {
 	}
 
 	@Test
+	void cachedTripPublicViewRepositoryCachesSearchIdsOnlyWhenEnabled() {
+		long tripId = Snowflake.get().nextId();
+		TripPublicView sample = sampleView(tripId);
+
+		IntegrationSettings enabledSettings = IntegrationTestSupport.defaultSettings();
+		enabledSettings.searchIdCacheEnabled = true;
+		CountingTripViewRepo cachedDb = new CountingTripViewRepo(Map.of(tripId, sample));
+		CachedTripPublicViewRepository cachedRepo = new CachedTripPublicViewRepository(enabledSettings, redis.client(), cachedDb);
+
+		assertEquals(List.of(tripId), cachedRepo.searchIds(1L, 2L, 100L, 200L));
+		assertEquals(List.of(tripId), cachedRepo.searchIds(1L, 2L, 100L, 200L));
+		assertEquals(1, cachedDb.searchIdsCalls.get());
+		assertEquals(List.of(tripId), cachedRepo.searchIds(1L, 3L, 100L, 200L));
+		assertEquals(2, cachedDb.searchIdsCalls.get());
+
+		IntegrationSettings disabledSettings = IntegrationTestSupport.defaultSettings();
+		disabledSettings.searchIdCacheEnabled = false;
+		CountingTripViewRepo uncachedDb = new CountingTripViewRepo(Map.of(tripId, sample));
+		CachedTripPublicViewRepository uncachedRepo = new CachedTripPublicViewRepository(disabledSettings, redis.client(), uncachedDb);
+
+		assertEquals(List.of(tripId), uncachedRepo.searchIds(1L, 2L, 100L, 200L));
+		assertEquals(List.of(tripId), uncachedRepo.searchIds(1L, 2L, 100L, 200L));
+		assertEquals(2, uncachedDb.searchIdsCalls.get());
+	}
+
+	@Test
 	void invalidationQueueAndCacheDecoratorsEvictPremiumAndEconomyEntries() throws Exception {
 		long premiumTripId = Snowflake.get().nextId();
 		long economyTripId = Snowflake.get().nextId();
@@ -264,6 +290,7 @@ class TripCacheRedisIT {
 	private static final class CountingTripViewRepo implements ITripPublicViewRepository {
 		private final Map<Long, TripPublicView> views;
 		final AtomicInteger getManyCalls = new AtomicInteger();
+		final AtomicInteger searchIdsCalls = new AtomicInteger();
 
 		CountingTripViewRepo(Map<Long, TripPublicView> views) {
 			this.views = views;
@@ -277,6 +304,7 @@ class TripCacheRedisIT {
 
 		@Override
 		public List<Long> searchIds(Long originId, Long destinationId, Long departureFrom, Long departureTo) {
+			searchIdsCalls.incrementAndGet();
 			return List.copyOf(views.keySet());
 		}
 	}

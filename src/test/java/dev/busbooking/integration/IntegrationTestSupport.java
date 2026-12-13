@@ -15,9 +15,9 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Assumptions;
 
-import dev.busbooking.bootstrap.ApplicationConfig;
-import dev.busbooking.bootstrap.HibernateRuntime;
-import dev.busbooking.bootstrap.RedisRuntime;
+import dev.busbooking.composition.ApplicationConfig;
+import dev.busbooking.composition.HibernateRuntime;
+import dev.busbooking.composition.RedisRuntime;
 import dev.busbooking.domain.consts.ActiveStatus;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.TripStatus;
@@ -40,6 +40,7 @@ import dev.busbooking.impl.repos.durable.JPARouteRepository;
 import dev.busbooking.impl.repos.durable.JPATripRepository;
 import dev.busbooking.impl.repos.durable.JPAUserRepository;
 import dev.busbooking.impl.repos.durable.JPAVehicleRepository;
+import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.impl.toolkit.RedisDict;
 import dev.busbooking.utils.Snowflake;
 import jakarta.persistence.EntityManager;
@@ -69,15 +70,9 @@ public final class IntegrationTestSupport {
 		);
 
 		ApplicationConfig.setGlobal(config);
-		HibernateRuntime runtime;
-		try {
-			runtime = new HibernateRuntime();
-		} catch (RuntimeException e) {
-			Assumptions.assumeTrue(false, "Cannot initialize HibernateRuntime for " + config.getDatabaseUrl() + ": " + e.getMessage());
-			throw e;
-		}
+		HibernateRuntime runtime = new HibernateRuntime();
 
-		try (EntityManager em = runtime.openEntityManager()) {
+		try (EntityManager em = runtime.getEntityManagerFactory().createEntityManager()) {
 			String activeDb = String.valueOf(em.createNativeQuery("SELECT current_database()").getSingleResult());
 			if (!isSafeTestDatabase(activeDb)) {
 				runtime.close();
@@ -88,6 +83,10 @@ public final class IntegrationTestSupport {
 			throw e;
 		}
 		return runtime;
+	}
+
+	public static HibernateToolkit toolkit(HibernateRuntime runtime) {
+		return new HibernateToolkit(runtime.getEntityManagerFactory());
 	}
 
 	public static RedisRuntime requireRedis() {
@@ -377,6 +376,7 @@ public final class IntegrationTestSupport {
 		public int tripCacheFlushWindowMs = 50;
 		public int tripCacheFlushBatchSize = 100;
 		public int tripCachePremiumSpinMs = 300;
+		public boolean searchIdCacheEnabled = true;
 
 		@Override public int getVerificationCodeTtlSeconds() { return verificationCodeTtlSeconds; }
 		@Override public int getVerificationMaxAttempts() { return verificationMaxAttempts; }
@@ -396,6 +396,7 @@ public final class IntegrationTestSupport {
 		@Override public int getTripCacheFlushWindowMs() { return tripCacheFlushWindowMs; }
 		@Override public int getTripCacheFlushBatchSize() { return tripCacheFlushBatchSize; }
 		@Override public int getTripCachePremiumSpinMs() { return tripCachePremiumSpinMs; }
+		@Override public boolean isSearchIdCacheEnabled() { return searchIdCacheEnabled; }
 	}
 
 	public static final class CleanupTracker {
@@ -419,11 +420,11 @@ public final class IntegrationTestSupport {
 		public void trackUser(long id) { userIds.add(id); }
 		public void trackRedisKey(String key) { redisKeys.add(key); }
 
-		public void cleanupPostgres(HibernateRuntime runtime) {
-			if (runtime == null) {
+		public void cleanupPostgres(HibernateToolkit db) {
+			if (db == null) {
 				return;
 			}
-			runtime.transact(em -> {
+			db.transact(em -> {
 				Set<Long> allBookingIds = new LinkedHashSet<>(bookingIds);
 				if (!tripIds.isEmpty()) {
 					allBookingIds.addAll(selectIds(em, "SELECT booking_id FROM bookings WHERE trip_id IN :ids", tripIds));

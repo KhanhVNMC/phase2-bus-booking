@@ -24,7 +24,7 @@ public class ImmediateTransactionExecutor implements ITransactionExecutor {
 	}
 
 	@Override
-	public void openAtomicTx(Consumer<Object> work) {
+	public void openAtomicTxV(Consumer<Object> work) {
 		txCount++;
 		work.accept(txToken);
 	}

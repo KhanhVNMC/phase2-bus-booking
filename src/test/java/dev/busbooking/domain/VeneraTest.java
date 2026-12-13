@@ -1,4 +1,4 @@
-package dev.busbooking.impl;
+package dev.busbooking.domain;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;

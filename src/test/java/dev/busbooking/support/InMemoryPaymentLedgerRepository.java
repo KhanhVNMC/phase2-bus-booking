@@ -21,6 +21,8 @@ public class InMemoryPaymentLedgerRepository implements IPaymentLedgerRepository
 	private final List<Booking> queuedRefundBookings = new ArrayList<>();
 	private final Set<String> failFinalizeTxnIds = new HashSet<>();
 	private final Set<Long> failPopulateLedgerIds = new HashSet<>();
+	private boolean failNextCreate;
+	private Object lastCreateTxContext;
 	private int createCount;
 	private int queueRefundCalls;
 
@@ -35,6 +37,14 @@ public class InMemoryPaymentLedgerRepository implements IPaymentLedgerRepository
 
 	public void failPopulateFor(long ledgerId) {
 		failPopulateLedgerIds.add(ledgerId);
+	}
+
+	public void failNextCreate() {
+		failNextCreate = true;
+	}
+
+	public Object lastCreateTxContext() {
+		return lastCreateTxContext;
 	}
 
 	public Optional<PaymentLedgerEntry> get(long ledgerId) {
@@ -75,10 +85,22 @@ public class InMemoryPaymentLedgerRepository implements IPaymentLedgerRepository
 	}
 
 	@Override
-	public boolean create(PaymentLedgerEntry entry) {
+	public boolean create(Object txContext, PaymentLedgerEntry entry) {
+		lastCreateTxContext = txContext;
+		if (failNextCreate) {
+			failNextCreate = false;
+			return false;
+		}
 		if (entry.txnId() != null) {
 			for (PaymentLedgerEntry existing : entries.values()) {
 				if (entry.txnId().equals(existing.txnId())) {
+					return false;
+				}
+			}
+		}
+		if (entry.refundingForTxnId() != null) {
+			for (PaymentLedgerEntry existing : entries.values()) {
+				if (entry.refundingForTxnId().equals(existing.refundingForTxnId())) {
 					return false;
 				}
 			}
