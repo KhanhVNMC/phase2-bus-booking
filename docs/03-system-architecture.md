@@ -2,11 +2,11 @@
 
 ## 3.1. Tổng quan
 
-BusBooking là ứng dụng backend viết bằng **Java 25** và **Javalin 7.2.2**, giao tiếp qua REST/JSON, lưu dữ liệu bền vững trên **PostgreSQL** (Hibernate ORM 7.4.4 + HikariCP 6.3.0) và dùng **Redis 8.4+** (Jedis 7.5.3) cho OTP, payment token và lớp cache chuyến xe công khai.
+BusBooking là ứng dụng backend viết bằng **Java 25** và **Javalin 7.2.2**, giao tiếp qua REST/JSON, lưu dữ liệu bền vững trên **PostgreSQL** (Hibernate ORM 7.4.4 + HikariCP 6.3.0) và dùng **Redis 8.4+** (Jedis 7.5.3) cho OTP và lớp cache chuyến xe công khai.
 
 Hệ thống tổ chức thành một ứng dụng monolithic phân tách rõ giữa hai phần:
 
-- **Tầng hợp đồng (`domain`):** định nghĩa domain record, enum trạng thái, repository/security/mailer/service interface và 4 settings interface.
+- **Tầng hợp đồng (`domain`):** chứa các record mô tả dữ liệu nghiệp vụ, enum trạng thái và các interface cho truy cập dữ liệu, bảo mật, gửi email, xử lý nghiệp vụ và cấu hình.
 - **Tầng triển khai (`impl`):** chứa entity và repository JPA, lớp cache decorator trên Redis, tiện ích bảo mật, mailer và 8 business service.
 
 Toàn bộ dependency được khởi tạo và nối thủ công tại `dev.busbooking.Main`.
@@ -32,27 +32,28 @@ flowchart TB
 | Thành phần | Package | Vai trò |
 |---|---|---|
 | Entrypoint | `dev.busbooking` (`Main`) | Kiểm tra JVM, khởi tạo Snowflake/Hibernate/Redis, lắp ráp các tầng, bootstrap `SUPER_ADMIN`, bật Javalin và shutdown hook |
-| Bootstrap | `bootstrap/` | `ApplicationConfig`, `HibernateRuntime`, `RedisRuntime` |
-| API | `api/`, `api/dto/{inbound,outbound}` | Router Javalin (Virtual Threads), middleware JWT, 4 controller, `ResponseMapper`, `APIUtils` và 31 DTO record |
+| Bootstrap | `composition/` | `ApplicationConfig`, `HibernateRuntime`, `RedisRuntime` |
+| API | `api/`, `api/dto/{inbound,outbound}` | Router Javalin (Virtual Threads), middleware JWT, 5 controller, `ResponseMapper`, `APIUtils` và 31 DTO record |
 | Domain | `domain/{consts,entities,externals,repos,security,services,settings}` | Mô hình nghiệp vụ, hợp đồng repository/security/mailer, ngoại lệ `ServiceException` và giao diện cấu hình |
 | Services | `impl/services/` | 8 lớp xử lý nghiệp vụ: Auth, User, Location, Operator, Vehicle, Route, Trip, Booking |
 | Durable Data | `impl/entities/durable/`, `impl/repos/durable/` | 8 Hibernate `@Entity` và 9 JPA repository |
-| Cache & Redis | `impl/repos/cached/`, `impl/repos/ephemeral/`, `impl/toolkit/` | Cache đọc chuyến công khai, hàng đợi xóa cache, lưu OTP/payment token và 3 primitive `RedisDict`, `RedisCounter`, `RedisLeaseDispenser` |
+| Cache & Redis | `impl/repos/cached/`, `impl/repos/ephemeral/`, `impl/toolkit/` | Cache đọc chuyến công khai, hàng đợi xóa cache, lưu OTP và 3 primitive `RedisDict`, `RedisCounter`, `RedisLeaseDispenser` |
 | Security & Mail | `impl/security/`, `impl/externals/` | `HmacJwtTokens`, `HmacVerificationCodes`, `Pbkdf2PasswordHasher`, `ConsoleVerificationMailer` |
 | Utilities | `utils/` | `Snowflake` (ID 64-bit) và `Sputnik` (chuẩn hóa dữ liệu, ngày giờ `Asia/Ho_Chi_Minh`, `ObjectMapper`) |
 
 ### API layer
 
-Bốn controller đảm nhận toàn bộ 32 endpoint nghiệp vụ (cộng `/api/health` đăng ký trực tiếp trong `BusBookingAPI`):
+Năm controller đảm nhận 34 endpoint nghiệp vụ (cộng `/api/health` đăng ký trực tiếp trong `BusBookingAPI`):
 
 - `AuthController`: đăng ký, đăng nhập, xác minh/gửi lại OTP, hồ sơ cá nhân (`/api/auth/me`, `/api/users/me`) và đổi role (`/api/admin/users/{userId}/role`).
 - `AdminResourceController`: danh mục công khai `/api/locations` và quản trị locations, operators, routes, vehicles.
 - `TripController`: tìm kiếm/xem chuyến công khai và quản trị chuyến xe.
 - `BookingController`: tạo, xem, hủy booking, lịch sử cá nhân và tra cứu booking quản trị.
+- `PaymentController`: nhận kết quả thu hoặc hoàn qua webhook.
 
 ### Tách giao diện cấu hình (`domain/settings`)
 
-`ApplicationConfig` cài đặt 4 interface hẹp gồm `IAuthSettings`, `IBookingSettings`, `ITripSettings` và `ITripCacheSettings`. Mỗi service và lớp cache chỉ nhận đúng nhóm cài đặt cần dùng thay vì phụ thuộc vào toàn bộ `ApplicationConfig`.
+`ApplicationConfig` cài đặt sáu interface gồm `IApiSettings`, `IAuthSettings`, `IBookingSettings`, `IMailSettings`, `ITripSettings` và `ITripCacheSettings`. Mỗi service và lớp cache chỉ nhận đúng nhóm cài đặt cần dùng thay vì phụ thuộc vào toàn bộ `ApplicationConfig`.
 
 ## 3.3. Quy tắc phụ thuộc (Dependency Rule)
 
@@ -79,7 +80,7 @@ flowchart TD
     CACHE["impl/repos/cached"] -.->|implements| DOM
     EPH["impl/repos/ephemeral"] -.->|implements| DOM
     SEC["impl/security & impl/externals"] -.->|implements| DOM
-    BOOT["bootstrap/ApplicationConfig"] -.->|implements settings| DOM
+    BOOT["composition/ApplicationConfig"] -.->|implements settings| DOM
 ```
 
 Ví dụ với nhánh đặt vé:
@@ -103,7 +104,7 @@ Khi `TRIP_CACHE_ENABLED=true` (mặc định), `Main` bọc ba repository bằng
 
 ### Đọc cache và tránh cache stampede
 
-1. `searchIds` luôn truy vấn PostgreSQL để lấy đúng danh sách `tripId` khớp điều kiện tìm kiếm.
+1. `searchIds` dùng cache ID trong JVM nếu bật `SEARCH_ID_MEM_CACHE_ENABLED`. Khi thiếu dữ liệu, repository tìm ID trong PostgreSQL.
 2. `getMany` đọc hàng loạt qua `MGET` (`janitor:tripview:{tripId}`). Các chuyến có sẵn trong Redis được trả ngay không cần khóa.
 3. Với các ID bị miss, hệ thống chia lô tối đa 500 chuyến (`REHYDRATE_CHUNK = 500`), lấy lease không chặn (`SET NX PX` lên `janitor:tripview:lease:{tripId}`) rồi gọi `JPATripPublicViewRepository.getMany` (chia tiếp lô 5.000 ID cho mệnh đề `IN` của PostgreSQL).
 4. Trước khi ghi kết quả vào Redis (TTL mặc định 60 giây), luồng gọi `lease.renew()` (`SET ... IFEQ`) để đảm bảo lease chưa hết hạn hay bị luồng xóa cache chiếm mất; nếu mất lease thì bỏ qua bản ghi cũ thay vì ghi đè stale data. Lease được nhả trong `finally` bằng `DELEX ... IFEQ`.
@@ -130,8 +131,9 @@ sequenceDiagram
     participant JPA as JPABookingRepository
     participant PG as PostgreSQL
     participant RD as Redis
+    participant PSP as PSP mô phỏng
 
-    Client->>MW: POST /api/bookings + Bearer JWT
+    Client->>MW: POST /api/v2/bookings + Bearer JWT
     MW->>API: Gắn Principal vào Context
     API->>SVC: hold(...) hoặc bookLegacy(...)
     SVC->>JPA: Kiểm tra user, trip SCHEDULED và cutoff
@@ -142,7 +144,8 @@ sequenceDiagram
     JPA-->>DEC: ReserveResult
     DEC->>RD: (nếu RESERVED) economy(tripId) -> DEL theo cửa sổ 500ms
     alt Chế độ hold mặc định
-        SVC->>RD: Lưu paymentToken (TTL 600s)
+        SVC->>PSP: Tạo giao dịch và nhận paymentUrl
+        SVC->>PG: Lưu PAYMENT_IN với txn_id
     end
     SVC-->>API: PaymentHold / Booking
     API-->>Client: 201 Created + BookingResponse
@@ -152,14 +155,14 @@ sequenceDiagram
 
 1. `AuthController` nhận yêu cầu đăng ký và chuyển sang `AuthService`.
 2. `AuthService` băm mật khẩu bằng `Pbkdf2PasswordHasher`, lưu `User` (`emailVerified=false`) xuống PostgreSQL.
-3. Hệ thống sinh OTP 6 chữ số qua `HmacVerificationCodes`, lưu digest lên Redis (`PendingVerificationRepository`, TTL 10 phút) và in mã ra console qua `ConsoleVerificationMailer`.
+3. Hệ thống sinh OTP 6 chữ số, lưu digest vào Redis trong 10 phút và gửi mã qua console hoặc SMTP tùy cấu hình.
 4. Khi gọi `verify-email`, `AuthService` tăng bộ đếm số lần thử trên Redis (`INCR`) trước khi so sánh digest hằng thời gian để chống đoán mã song song. Hợp lệ sẽ cập nhật `email_verified=true` và xóa challenge trên Redis.
 
 ## 3.6. Bảo mật và xử lý lỗi
 
 ### Xác thực và phân quyền
 
-- `AuthenticationMiddleware` chạy trước mọi route `/api/*`. Request không có `Authorization` đi tiếp bình thường; request gửi kèm token sai hoặc hết hạn bị trả `401` ngay cả với endpoint công khai.
+- Route công khai bỏ qua JWT. Route cần đăng nhập trả `401` nếu token thiếu, sai hoặc hết hạn. Callback kiểm tra chữ ký riêng qua `X-Gateway-Signature`.
 - `HmacJwtTokens` ký và xác minh JWT HS256 stateless (mặc định hết hạn sau 3.600 giây), không cần truy vấn DB trên mỗi request. Riêng thao tác đổi role (`UserService.changeRole`) kiểm tra lại vai trò `SUPER_ADMIN` và trạng thái `ACTIVE` của người thực hiện trực tiếp trong PostgreSQL.
 - `Pbkdf2PasswordHasher` dùng `PBKDF2WithHmacSHA256` (salt 16 byte, key 256-bit, mặc định 210.000 vòng). Khi đăng nhập sai email, `AuthService` vẫn so sánh với một hash giả (`dummyPasswordHash`) để tránh lộ sự tồn tại của tài khoản qua thời gian phản hồi.
 
@@ -177,5 +180,5 @@ flowchart LR
 ```
 
 - Server Javalin bật Virtual Threads (`config.concurrency.useVirtualThreads = true`), mặc định chạy ở `0.0.0.0:8080`. Nếu có thư mục `playground/` cùng cấp nơi chạy, Javalin phục vụ thêm static files từ đó.
-- Khi tiến trình nhận tín hiệu dừng, shutdown hook `busbooker-shutdown` lần lượt dừng Javalin, flush nốt hàng đợi xóa cache, đóng pool Redis và đóng Hibernate/HikariCP.
+- Khi tiến trình nhận tín hiệu dừng, shutdown hook `busbooker-shutdown` lần lượt dừng Javalin, các tác vụ định kỳ và mailer, flush nốt hàng đợi xóa cache, đóng pool Redis và đóng Hibernate/HikariCP.
 - Benchmark hiệu năng trên Kaggle CPU chạy Java 25, PostgreSQL 15.10, Redis 8.4 và Locust trong cùng notebook; xem chi tiết tại [`../load-tests/README.md`](../load-tests/README.md).
