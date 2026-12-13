@@ -23,3 +23,41 @@ jobs:
           export PSP_WEBHOOK_SECRET="$(openssl rand -base64 32)"
           docker compose up -d --no-build
           curl -fsS --retry 40 --retry-all-errors --retry-delay 2 http://localhost:8086/api/health | jq -e '.status == "UP"'
+      - name: Save verified image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          image_id=$(docker inspect --format '{{.Image}}' "$(docker compose --env-file .env.docker.example ps -q backend)")
+          docker tag "$image_id" busbooking:verified
+          docker save -o backend.tar busbooking:verified
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: verified-backend
+          path: backend.tar
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-backend
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish verified backend to GitHub Container Registry
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker load -i backend.tar
+          docker tag busbooking:verified "$image:sha-$GITHUB_SHA"
+          docker tag busbooking:verified "$image:latest"
+          docker push "$image:sha-$GITHUB_SHA"
+          docker push "$image:latest"
