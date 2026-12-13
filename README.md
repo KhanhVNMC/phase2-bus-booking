@@ -2,7 +2,7 @@
 
 Hệ thống backend đặt vé xe khách trực tuyến, kế thừa các nghiệp vụ của Phase 1 và tái cấu trúc theo hướng tối ưu truy vấn, hỗ trợ xử lý đồng thời, bổ sung Redis và mở rộng vòng đời đặt vé.
 
-**Phạm vi:** backend Phase 2 trên nhánh `docs2`.
+README này mô tả backend Phase 2.
 
 ## 1. Tổng quan
 
@@ -94,7 +94,7 @@ src/main/java/dev/busbooking/
 
 `JPATripPublicViewRepository` sử dụng truy vấn JOIN để lấy thông tin chuyến, tuyến, địa điểm, phương tiện và nhà xe theo danh sách ID. Khi bật cache, truy vấn tìm ID vẫn chạy trên PostgreSQL, còn nội dung `TripPublicView` được đọc từ Redis nếu có.
 
-Khi Redis chưa có dữ liệu của một chuyến, một yêu cầu lấy quyền cập nhật cache cho chuyến đó. Các yêu cầu khác chờ kết quả và nhận HTTP 503 nếu chờ quá lâu. Khi vé hoặc chuyến thay đổi, repository đánh dấu dữ liệu liên quan để xóa khỏi cache. Vì danh sách ghế hiển thị có thể cập nhật chậm, hệ thống kiểm tra lại ghế trong PostgreSQL khi đặt vé.
+Khi chưa có dữ liệu của một chuyến trong cache, hệ thống chỉ cho một yêu cầu lấy dữ liệu từ PostgreSQL rồi lưu vào Redis. Các yêu cầu khác chờ kết quả và nhận HTTP 503 nếu chờ quá lâu. Khi vé hoặc chuyến thay đổi, repository đánh dấu dữ liệu liên quan để xóa khỏi cache. Vì danh sách ghế hiển thị có thể cập nhật chậm, hệ thống kiểm tra lại ghế trong PostgreSQL khi đặt vé.
 
 ### 4.2. Tính nhất quán khi đặt vé đồng thời
 
