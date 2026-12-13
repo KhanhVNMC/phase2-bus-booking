@@ -75,7 +75,7 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 | Auth | `EMAIL_OTP_SECRET` | *(bắt buộc)* | Khóa Base64 tối thiểu 32 byte, độc lập với `JWT_SECRET` |
 | Auth | `PASSWORD_HASH_ITERATIONS` | `210000` | Số vòng lặp PBKDF2-HMAC-SHA256 |
 | Bootstrap | `BOOTSTRAP_SUPER_ADMIN_EMAIL` | `""` | Nếu đặt và DB chưa có `SUPER_ADMIN`, tự tạo tài khoản `SUPER_ADMIN` đã xác minh email lúc khởi động |
-| Bootstrap | `BOOTSTRAP_SUPER_ADMIN_PASSWORD` | `""` | Mật khẩu 8-128 ký tự cho tài khoản bootstrap |
+| Bootstrap | `BOOTSTRAP_SUPER_ADMIN_PASSWORD` | `""` | Mật khẩu từ 8 đến 128 ký tự cho tài khoản quản trị được tạo lúc khởi động |
 | Bootstrap | `BOOTSTRAP_SUPER_ADMIN_FULL_NAME`, `BOOTSTRAP_SUPER_ADMIN_PHONE` | `Super Admin`, `0900000000` | Họ tên và số điện thoại Việt Nam |
 
 ### Các biến tinh chỉnh tùy chọn

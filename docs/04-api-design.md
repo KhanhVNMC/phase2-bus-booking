@@ -100,7 +100,7 @@ Ví dụ xác minh OTP:
 Quy tắc chính:
 
 - Đăng ký luôn tạo `USER`/`ACTIVE`, `emailVerified=false`. Email được trim/lowercase, tối đa 100 ký tự; họ tên sau trim 1-100 ký tự, không chứa ký tự điều khiển; mật khẩu 8-128 ký tự; số điện thoại Việt Nam chuẩn hóa `+84` sang `0` (bỏ khoảng trắng, `.`, `-`).
-- OTP dài 6 chữ số, hạn 10 phút, tối đa 5 lần nhập sai cho mỗi mã; gửi lại cách nhau ít nhất 60 giây. Khi vượt quá số lần thử hoặc gọi lại trong lúc cooldown sẽ trả `429`.
+- OTP dài 6 chữ số, hạn 10 phút, tối đa 5 lần nhập sai cho mỗi mã; gửi lại cách nhau ít nhất 60 giây. Khi vượt quá số lần thử hoặc yêu cầu gửi lại OTP khi chưa đủ 60 giây sẽ trả `429`.
 - `resend-verification` trả chung mã `202` kể cả với email chưa đăng ký, đã xác minh hoặc `INACTIVE` để tránh dò tài khoản.
 - Mật khẩu băm bằng PBKDF2-HMAC-SHA256; JWT ký bằng HS256 (mặc định hết hạn sau 3.600 giây).
 

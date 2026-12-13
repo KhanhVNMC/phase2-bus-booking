@@ -100,8 +100,8 @@ Khi Redis chưa có dữ liệu của một chuyến, một yêu cầu lấy quy
 
 - Cập nhật ghế có điều kiện và thêm booking trong cùng một transaction; nếu thêm booking thất bại, thao tác giữ ghế được rollback.
 - Partial unique index `uq_bookings_one_hold_per_user` ngăn một người dùng có đồng thời nhiều booking trạng thái `PAYMENT_HOLDING`.
-- Khi xác nhận hoặc giải phóng ghế, cập nhật trạng thái có điều kiện giúp tránh xử lý lặp cùng một booking.
-- Khi hủy vé đã thanh toán, bản ghi hoàn tiền được tạo cùng transaction với cập nhật trạng thái và giải phóng ghế.
+- Khi xác nhận hoặc bỏ ghế, cập nhật trạng thái có điều kiện giúp tránh xử lý lặp cùng một booking.
+- Khi hủy vé đã thanh toán, bản ghi hoàn tiền được tạo cùng transaction với cập nhật trạng thái vé và trả ghế về danh sách ghế trống.
 
 ### 4.3. Vòng đời booking
 
@@ -135,7 +135,7 @@ Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước kh
 
 ### Cấu hình môi trường
 
-Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng giá trị của database local. Hai secret được sinh độc lập, mã hóa Base64 và có độ dài 32 byte trước khi mã hóa.
+Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng giá trị của database local. Ba khóa được sinh độc lập, mã hóa Base64 và có độ dài 32 byte trước khi mã hóa.
 
 ```powershell
 $env:DATABASE_URL = 'jdbc:postgresql://localhost:5432'
@@ -193,7 +193,24 @@ Invoke-RestMethod http://localhost:8080/api/health
 
 Phản hồi dự kiến: `{"status":"UP"}`. Endpoint này kiểm tra HTTP server, không phải kiểm tra toàn diện tình trạng các dependency.
 
-Với Docker Compose, backend mở tại `http://127.0.0.1:8086`. Xem [hướng dẫn chạy](docs/06-running-guide.md) để chọn Redis phù hợp với cache.
+### Chạy nhanh bằng Docker Compose
+
+Docker Desktop sẽ chạy backend, PostgreSQL, Redis và Mailpit. Mở PowerShell tại thư mục gốc của dự án. Nếu chưa có file `.env`, tạo từ mẫu bằng lệnh sau.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.docker.example .env }
+```
+
+Trong `.env`, đặt mật khẩu PostgreSQL cho `DB_PASSWORD`. Điền ba khóa riêng biệt cho `JWT_SECRET`, `EMAIL_OTP_SECRET` và `PSP_WEBHOOK_SECRET`. Mỗi khóa được tạo từ 32 byte ngẫu nhiên rồi mã hóa Base64 như ở phần cấu hình môi trường.
+
+Để dùng cache chuyến xe, đổi image của dịch vụ `redis` trong `compose.yaml` từ `redis:7-alpine` sang `redis:8.4` trước khi chạy. Xem [hướng dẫn chạy](docs/06-running-guide.md) để biết thêm về phiên bản Redis.
+
+```powershell
+docker compose up -d --build
+docker compose ps
+```
+
+Khi backend đã khởi động, chạy `Invoke-RestMethod http://localhost:8086/api/health`. Kết quả mong đợi là `status` có giá trị `UP`. Mở [Mailpit](http://localhost:8026) để đọc email chứa mã OTP.
 
 ## 6. REST API
 
@@ -225,6 +242,18 @@ Base URL mặc định: `http://localhost:8080`. API cần xác thực sử dụ
 | PUT | `/api/admin/users/{userId}/role` | Thay đổi vai trò theo quyền |
 
 Các path chứa nhóm tài nguyên trong ngoặc nhọn ở bảng trên là ký hiệu rút gọn. Xem route và DTO cụ thể tại [package API](src/main/java/dev/busbooking/api/).
+
+### Thử luồng đặt vé
+
+Khi chạy bằng Docker Compose, dùng địa chỉ `http://localhost:8086`. Để thử đặt vé, cần có ít nhất một chuyến còn mở bán và còn ghế trống.
+
+1. Đăng ký qua `POST /api/auth/register`, lấy mã OTP trong Mailpit rồi xác minh email qua `POST /api/auth/verify-email`.
+2. Đăng nhập qua `POST /api/auth/login` và dùng token trả về cho các yêu cầu cần xác thực.
+3. Tìm chuyến qua `GET /api/trips` và xem ghế trống qua `GET /api/trips/{tripId}`.
+4. Gọi `POST /api/v2/bookings` để giữ ghế. API trả về vé ở trạng thái `PAYMENT_HOLDING` cùng đường dẫn thanh toán `paymentUrl`.
+5. Khi cổng thanh toán mô phỏng gửi kết quả thành công có chữ ký hợp lệ tới `POST /api/payments/callback` trong thời hạn giữ ghế, vé chuyển sang `CONFIRMED`. Kiểm tra trạng thái bằng `GET /api/bookings/{bookingId}`.
+
+Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các yêu cầu mẫu](requests/).
 
 ## 7. Tài liệu chi tiết
 

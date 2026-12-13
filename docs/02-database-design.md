@@ -210,7 +210,7 @@ Một booking có thể có nhiều giao dịch. Khoản hoàn tham chiếu mã 
 | `seats_type` | VARCHAR | `OPEN_SEATING` hoặc `ASSIGNED_SEATING` |
 | `status` | VARCHAR | `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED` |
 | `created_at` | BIGINT | Mốc tạo (epoch ms) |
-| `booking_cutoff_minutes` | INT | Số phút đóng đặt/hủy trước giờ khởi hành |
+| `booking_cutoff_minutes` | INT | Số phút trước giờ khởi hành mà hệ thống ngừng nhận đặt và hủy vé |
 | `total_seats` | INT | Tổng số ghế mở bán |
 | `assigned_seat_names` | TEXT[] | Danh sách tên ghế mở bán; vị trí `i` ứng với bit `i` trong bitset |
 | `open_seating_booked` | INT | Số ghế đã giữ/đặt khi `OPEN_SEATING` |

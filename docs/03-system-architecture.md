@@ -108,7 +108,7 @@ Khi `TRIP_CACHE_ENABLED=true` (mặc định), `Main` bọc ba repository bằng
 2. `getMany` đọc hàng loạt qua `MGET` (`janitor:tripview:{tripId}`). Các chuyến có sẵn trong Redis được trả ngay không cần khóa.
 3. Với các ID bị miss, hệ thống chia lô tối đa 500 chuyến (`REHYDRATE_CHUNK = 500`), lấy lease không chặn (`SET NX PX` lên `janitor:tripview:lease:{tripId}`) rồi gọi `JPATripPublicViewRepository.getMany` (chia tiếp lô 5.000 ID cho mệnh đề `IN` của PostgreSQL).
 4. Trước khi ghi kết quả vào Redis (TTL mặc định 60 giây), luồng gọi `lease.renew()` (`SET ... IFEQ`) để đảm bảo lease chưa hết hạn hay bị luồng xóa cache chiếm mất; nếu mất lease thì bỏ qua bản ghi cũ thay vì ghi đè stale data. Lease được nhả trong `finally` bằng `DELEX ... IFEQ`.
-5. Nếu còn ID đang được luồng/instance khác rebuild, luồng hiện tại poll Redis mỗi 50 ms tối đa 10 giây (`TRIP_CACHE_WAIT_TIMEOUT_MS`); hết hạn sẽ trả `503 Service Unavailable`.
+5. Nếu một luồng hoặc phiên bản ứng dụng khác đang cập nhật cache cho chuyến đó, luồng hiện tại kiểm tra Redis mỗi 50 ms tối đa 10 giây (`TRIP_CACHE_WAIT_TIMEOUT_MS`); hết hạn sẽ trả `503 Service Unavailable`.
 
 ### Xóa cache hai mức (`TripCacheInvalidationQueue`)
 
