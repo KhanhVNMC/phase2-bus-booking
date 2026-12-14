@@ -54,8 +54,9 @@ function hasDeparted(trip) {
 	return Date.parse(trip.departureTime + 'Z') <= nowInVietnamMs();
 }
 
+// salesClosed comes from the server: it turns true bookingCutoffMinutes before departure.
 function isBookable(trip) {
-	return trip.status === 'SCHEDULED' && trip.availableSeats > 0 && !hasDeparted(trip);
+	return trip.status === 'SCHEDULED' && trip.availableSeats > 0 && !trip.salesClosed;
 }
 
 function tripDurationMinutes(trip) {
@@ -133,6 +134,8 @@ function tripCardMarkup(trip) {
 		action = badge(TRIP_STATUS, trip.status);
 	} else if (hasDeparted(trip)) {
 		action = '<span class="badge">Đã khởi hành</span>';
+	} else if (trip.salesClosed) {
+		action = '<span class="badge">Ngừng bán vé</span>';
 	} else {
 		action = '<span class="badge danger">Hết chỗ</span>';
 	}
@@ -388,7 +391,8 @@ function drawTripList(trips, state) {
 		if (state.assignedOnly && trip.seatsType !== 'ASSIGNED_SEATING') {
 			continue;
 		}
-		if (state.availableOnly && !isBookable(trip)) {
+		// "Còn chỗ" filters on seats only; trips past the sales cutoff stay listed with their badge.
+		if (state.availableOnly && (trip.status !== 'SCHEDULED' || trip.availableSeats === 0)) {
 			continue;
 		}
 		if (state.buckets.length > 0) {
@@ -533,7 +537,7 @@ export async function tripPage(context) {
 
 	let blockedNotice = '';
 	if (!bookable) {
-		blockedNotice = '<div class="notice warning">Chuyến này hiện không nhận đặt vé (' + (hasDeparted(trip) ? 'đã khởi hành' : (trip.availableSeats === 0 ? 'hết chỗ' : TRIP_STATUS[trip.status].label.toLowerCase())) + ').</div>';
+		blockedNotice = '<div class="notice warning">Chuyến này hiện không nhận đặt vé (' + (trip.status !== 'SCHEDULED' ? TRIP_STATUS[trip.status].label.toLowerCase() : (hasDeparted(trip) ? 'đã khởi hành' : (trip.salesClosed ? 'đã ngừng bán vé trước giờ khởi hành' : 'hết chỗ'))) + ').</div>';
 	} else if (session.isAdmin()) {
 		blockedNotice = '<div class="notice">Tài khoản quản trị không thể đặt vé. Hãy đăng nhập bằng tài khoản khách hàng.</div>';
 	}
@@ -691,11 +695,15 @@ function ticketMarkup(booking, trip) {
 		+ '</div></article>';
 }
 
+// The server refuses every cancellation, holds included, once sales close.
 function canCancel(booking, trip) {
+	if (trip === null || trip.salesClosed) {
+		return false;
+	}
 	if (booking.status === 'PAYMENT_HOLDING') {
 		return true;
 	}
-	return booking.status === 'CONFIRMED' && trip !== null && trip.status === 'SCHEDULED' && !hasDeparted(trip);
+	return booking.status === 'CONFIRMED' && trip.status === 'SCHEDULED';
 }
 
 async function cancelBooking(booking) {

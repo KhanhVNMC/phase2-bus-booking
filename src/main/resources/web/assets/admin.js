@@ -126,7 +126,7 @@ export async function dashboardPage(context) {
 			+ '<td>' + escapeHtml(trip.origin) + ' → ' + escapeHtml(trip.destination) + '</td>'
 			+ '<td>' + escapeHtml(trip.operatorName) + '</td>'
 			+ '<td class="numeric">' + (trip.totalSeats - trip.availableSeats) + ' / ' + trip.totalSeats + '</td>'
-			+ '<td>' + badge(TRIP_STATUS, trip.status) + '</td></tr>';
+			+ '<td>' + badge(TRIP_STATUS, trip.status) + (trip.status === 'SCHEDULED' && trip.salesClosed ? '<div class="muted small">Đã ngừng bán</div>' : '') + '</td></tr>';
 	}
 	if (rows === '') {
 		rows = emptyTable(5, 'Hôm nay không có chuyến nào.');
@@ -203,7 +203,7 @@ export async function tripsPage(context) {
 				+ '<td class="nowrap"><div class="mono">' + escapeHtml(vehicle ? vehicle.licensePlate : '-') + '</div><div class="muted small">' + escapeHtml(trip.vehicleType) + '</div></td>'
 				+ '<td class="numeric">' + formatMoney(trip.price) + '</td>'
 				+ '<td class="numeric"><div>' + trip.availableSeats + ' / ' + trip.totalSeats + '</div><div class="muted small">' + escapeHtml(SEATS_TYPE[trip.seatsType] || trip.seatsType) + '</div></td>'
-				+ '<td>' + badge(TRIP_STATUS, trip.status) + '</td>'
+				+ '<td>' + badge(TRIP_STATUS, trip.status) + (trip.status === 'SCHEDULED' && trip.salesClosed ? '<div class="muted small">Đã ngừng bán</div>' : '') + '</td>'
 				+ '<td class="actions">'
 				+ '<a class="button ghost small" href="#/admin/bookings?tripId=' + encodeURIComponent(trip.id) + '">Vé</a>'
 				+ (editable ? '<button class="button ghost small" data-edit="' + escapeHtml(trip.id) + '">Sửa</button><button class="button ghost small" data-cancel="' + escapeHtml(trip.id) + '" style="color:var(--danger)">Huỷ</button>' : '')

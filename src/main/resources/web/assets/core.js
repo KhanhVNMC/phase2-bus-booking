@@ -127,6 +127,7 @@ const ERROR_MESSAGES = {
 	FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
 	NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu.',
 	TRIP_CONFLICT: 'Xe đã có chuyến khác trùng thời gian.',
+	TRIP_SALES_CLOSED: 'Chuyến đã ngừng nhận đặt vé và huỷ vé vì sắp khởi hành.',
 	UNAVAILABLE: 'Hệ thống đang bận. Vui lòng thử lại sau.',
 	INTERNAL_ERROR: 'Đã có lỗi xảy ra phía máy chủ. Vui lòng thử lại.',
 };
