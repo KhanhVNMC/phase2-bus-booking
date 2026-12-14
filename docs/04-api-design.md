@@ -104,13 +104,17 @@ Quy tắc chính:
 - `resend-verification` trả chung mã `202` kể cả với email chưa đăng ký, đã xác minh hoặc `INACTIVE` để tránh dò tài khoản.
 - Mật khẩu băm bằng PBKDF2-HMAC-SHA256; JWT ký bằng HS256 (mặc định hết hạn sau 3.600 giây).
 
+**Phân trang:** `page` là chỉ số trang, bắt đầu từ `0`; `size` là số phần tử mỗi trang, từ `1` đến `1000`. Phân trang chỉ áp dụng khi gửi đủ cả hai tham số; thiếu một trong hai thì trả toàn bộ danh sách. Giá trị không hợp lệ (không phải số, `page` âm, `size` ngoài khoảng `1..1000`) trả `400 VALIDATION_ERROR`. Các endpoint có phân trang trả header `X-Total-Items` là tổng số phần tử khớp bộ lọc trước khi phân trang.
+
+Lưu ý hành vi hiện tại: với `GET /api/trips`, nếu `page * size` vượt quá tổng số chuyến thì API trả toàn bộ danh sách; với các endpoint booking, trang vượt quá thì trả danh sách rỗng.
+
 ### 4.3.2. User Profile và Booking History
 
 | API | Ý nghĩa | Quy tắc chính |
 |---|---|---|
 | `GET /api/users/me` | Xem hồ sơ | Trả `200 UserResponse` theo user của JWT (đọc lại từ DB; trả `401` nếu tài khoản không còn tồn tại) |
 | `PUT /api/users/me` | Sửa hồ sơ | Bắt buộc `fullName`, `phone`; trả `200 UserResponse`; không cho tự sửa email, role, mật khẩu hay trạng thái |
-| `GET /api/users/me/bookings` | Lịch sử booking cá nhân | Trả `200 List<BookingHistoryResponse>` của tài khoản hiện tại, sắp xếp mới nhất trước |
+| `GET /api/users/me/bookings` | `page`, `size` (tùy chọn, xem **Phân trang** ở trên) | Trả `200 List<BookingHistoryResponse>` của tài khoản hiện tại, sắp xếp mới nhất trước; kèm header `X-Total-Items` |
 
 ```json
 {
@@ -124,7 +128,7 @@ Quy tắc chính:
 | API | Tham số | Ý nghĩa |
 |---|---|---|
 | `GET /api/locations` | `q` (tùy chọn) | Danh sách địa điểm; lọc không phân biệt dấu và hoa thường trên `name`, `province`, `address` |
-| `GET /api/trips` | `originId`, `destinationId`, `departureDate` (đều tùy chọn) | Tìm chuyến xe sắp xếp theo giờ khởi hành; `departureDate` dạng `yyyy-MM-dd` |
+| `GET /api/trips` | `originId`, `destinationId`, `departureDate`, `page`, `size` (đều tùy chọn) | Tìm chuyến xe sắp xếp theo giờ khởi hành; `departureDate` dạng `yyyy-MM-dd`; kèm header `X-Total-Items` |
 | `GET /api/trips/{tripId}` | `tripId` | Chi tiết một chuyến xe |
 
 ```http
@@ -245,7 +249,7 @@ Chỉ chấp nhận `USER` hoặc `ADMIN`. Không thể đổi vai trò của m�
 | `POST /api/admin/trips` | `routeId`, `vehicleId`, `departureTime`, `arrivalTime`, `price`, tùy chọn `seatsType`, `totalSeats`, `maskedSeatNames`, `bookingCutoffMinutes` | Tạo chuyến `SCHEDULED`; `seatsType` mặc định `OPEN_SEATING`, `bookingCutoffMinutes` mặc định 15 (`10..1440`) |
 | `PUT /api/admin/trips/{tripId}` | Các trường `TripRequest` | Chỉ sửa chuyến `SCHEDULED` chưa khởi hành; `seatsType` và `bookingCutoffMinutes` bất biến |
 | `DELETE /api/admin/trips/{tripId}` | `tripId` | Hủy chuyến `SCHEDULED` hoặc `IN_PROGRESS`, bỏ các hold và hủy + tạo refund cho các booking `CONFIRMED` |
-| `GET /api/admin/bookings` | `userId`, `tripId`, `status` (tùy chọn) | Xem danh sách booking toàn hệ thống |
+| `GET /api/admin/bookings` | `userId`, `tripId`, `status`, `page`, `size` (đều tùy chọn) | Xem danh sách booking toàn hệ thống; kèm header `X-Total-Items` |
 
 Ví dụ tạo chuyến `ASSIGNED_SEATING`:
 
