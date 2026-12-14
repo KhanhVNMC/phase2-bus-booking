@@ -1,8 +1,11 @@
 package dev.busbooking.impl.externals;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -92,5 +95,50 @@ class AsyncVerificationMailerTest {
 		mailer.sendVerificationCode("after@example.com", "100004", 10);
 
 		assertEquals(List.of("a@example.com", "b@example.com", "c@example.com"), delivered);
+	}
+
+	@Test
+	void rejectsInvalidConstructorArguments() {
+		IVerificationMailer noop = (email, code, validMinutes) -> {};
+
+		assertThrows(IllegalArgumentException.class, () -> new AsyncVerificationMailer(null, 1, 16, 10, 1_000));
+		assertThrows(IllegalArgumentException.class, () -> new AsyncVerificationMailer(noop, null));
+		assertThrows(IllegalArgumentException.class, () -> new AsyncVerificationMailer(noop, -1, 16, 10, 1_000));
+		assertThrows(IllegalArgumentException.class, () -> new AsyncVerificationMailer(noop, 1, 0, 10, 1_000));
+		assertThrows(IllegalArgumentException.class, () -> new AsyncVerificationMailer(noop, 1, 16, -1, 1_000));
+		assertThrows(IllegalArgumentException.class, () -> new AsyncVerificationMailer(noop, 1, 16, 10, -1));
+	}
+
+	@Test
+	void dropsOverflowMailsWithoutBlockingCallerWhenQueueIsFull() throws Exception {
+		CountDownLatch firstStarted = new CountDownLatch(1);
+		CountDownLatch releaseFirst = new CountDownLatch(1);
+		List<String> delivered = new CopyOnWriteArrayList<>();
+
+		IVerificationMailer stub = (email, code, validMinutes) -> {
+			if (email.equals("first@example.com")) {
+				firstStarted.countDown();
+				try {
+					releaseFirst.await(2, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return;
+				}
+			}
+			delivered.add(email);
+		};
+
+		try (var mailer = new AsyncVerificationMailer(stub, 0, 1, 0, 2_000)) {
+			mailer.sendVerificationCode("first@example.com", "111111", 10);
+			assertTrue(firstStarted.await(2, TimeUnit.SECONDS));
+			mailer.sendVerificationCode("queued@example.com", "222222", 10);
+			assertTimeoutPreemptively(
+				Duration.ofMillis(300),
+				() -> mailer.sendVerificationCode("dropped@example.com", "333333", 10)
+			);
+			releaseFirst.countDown();
+		}
+
+		assertEquals(List.of("first@example.com", "queued@example.com"), delivered);
 	}
 }
