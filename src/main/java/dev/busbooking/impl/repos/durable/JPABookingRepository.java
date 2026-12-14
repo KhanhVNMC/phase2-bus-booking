@@ -43,10 +43,10 @@ public class JPABookingRepository implements IBookingRepository {
 	
 	@Override
 	public List<Booking> listByUser(@Nullable QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) {
-		String cond = "WHERE b.userId = :user_id ORDER BY b.id DESC";
+		String cond = "WHERE b.userId = :user_id";
 		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(
-				"SELECT b FROM BookingEntity b " + cond,
+				"SELECT b FROM BookingEntity b " + cond + " ORDER BY b.id DESC",
 				BookingEntity.class
 			);
 			query.setParameter("user_id", userId);
@@ -58,7 +58,8 @@ public class JPABookingRepository implements IBookingRepository {
 				totalBookings.i64 = man.createQuery(
 					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
 					Long.class
-				).getSingleResult();
+				).setParameter("user_id", userId)
+				.getSingleResult();
 			}
 			return toModels(query.getResultList());
 		}
@@ -70,10 +71,12 @@ public class JPABookingRepository implements IBookingRepository {
 		if (userId != null) cond += " AND b.userId = :user_id";
 		if (tripId != null) cond += " AND b.tripId = :trip_id";
 		if (status != null) cond += " AND b.status = :status";
-		cond += " ORDER BY b.id DESC";
 		
 		try (var man = db.openEntityManager()) {
-			var query = man.createQuery("SELECT b FROM BookingEntity b " + cond, BookingEntity.class);
+			var query = man.createQuery(
+				"SELECT b FROM BookingEntity b " + cond + " ORDER BY b.id DESC", 
+				BookingEntity.class
+			);
 			if (userId != null) query.setParameter("user_id", userId);
 			if (tripId != null) query.setParameter("trip_id", tripId);
 			if (status != null) query.setParameter("status", status);
@@ -85,7 +88,10 @@ public class JPABookingRepository implements IBookingRepository {
 				totalBookings.i64 = man.createQuery(
 					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
 					Long.class
-				).getSingleResult();
+				).setParameter("user_id", userId)
+				.setParameter("trip_id", tripId)
+				.setParameter("status", status)
+				.getSingleResult();
 			}
 			return toModels(query.getResultList());
 		}
