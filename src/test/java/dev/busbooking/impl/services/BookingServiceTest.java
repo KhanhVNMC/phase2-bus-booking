@@ -169,7 +169,7 @@ class BookingServiceTest {
 		assertEquals(ServiceFailure.NOT_FOUND, assertThrows(ServiceException.class, () -> service.hold(1L, 999L, "A", "0901234567", 1, null)).failure);
 		assertEquals(ServiceFailure.BUSINESS_ERROR, assertThrows(ServiceException.class, () -> service.hold(1L, 12L, "A", "0901234567", 1, null)).failure);
 		assertEquals(ServiceFailure.BUSINESS_ERROR, assertThrows(ServiceException.class, () -> service.hold(1L, 13L, "A", "0901234567", 1, null)).failure);
-		assertEquals(ServiceFailure.CONFLICT, assertThrows(ServiceException.class, () -> service.hold(1L, 14L, "A", "0901234567", 1, null)).failure);
+		assertEquals(ServiceFailure.TRIP_SALES_CLOSED, assertThrows(ServiceException.class, () -> service.hold(1L, 14L, "A", "0901234567", 1, null)).failure);
 
 		assertEquals(0, bookings.reserveCount());
 		assertEquals(0, psp.intentCalls().size());
@@ -321,7 +321,7 @@ class BookingServiceTest {
 
 		assertEquals(ServiceFailure.NOT_FOUND, assertThrows(ServiceException.class, () -> service.cancel(1L, false, 999L)).failure);
 		assertEquals(ServiceFailure.FORBIDDEN, assertThrows(ServiceException.class, () -> service.cancel(2L, false, 500L)).failure);
-		assertEquals(ServiceFailure.CONFLICT, assertThrows(ServiceException.class, () -> service.cancel(1L, false, 501L)).failure);
+		assertEquals(ServiceFailure.TRIP_SALES_CLOSED, assertThrows(ServiceException.class, () -> service.cancel(1L, false, 501L)).failure);
 		assertEquals(ServiceFailure.BUSINESS_ERROR, assertThrows(ServiceException.class, () -> service.cancel(1L, false, 502L)).failure);
 		assertEquals(ServiceFailure.BUSINESS_ERROR, assertThrows(ServiceException.class, () -> service.cancel(1L, false, 503L)).failure);
 
