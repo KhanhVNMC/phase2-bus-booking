@@ -1,13 +1,13 @@
 package dev.busbooking;
 
-import dev.busbooking.api.AdminResourceController;
-import dev.busbooking.api.AuthController;
 import dev.busbooking.api.AuthenticationMiddleware;
-import dev.busbooking.api.BookingController;
 import dev.busbooking.api.BusBookingAPI;
-import dev.busbooking.api.PaymentController;
-import dev.busbooking.api.ResponseMapper;
-import dev.busbooking.api.TripController;
+import dev.busbooking.api.controllers.AdminResourceController;
+import dev.busbooking.api.controllers.AuthController;
+import dev.busbooking.api.controllers.BookingController;
+import dev.busbooking.api.controllers.PaymentController;
+import dev.busbooking.api.controllers.TripController;
+import dev.busbooking.api.dto.ResponseMapper;
 import dev.busbooking.composition.ApplicationConfig;
 import dev.busbooking.composition.HibernateRuntime;
 import dev.busbooking.composition.RedisRuntime;

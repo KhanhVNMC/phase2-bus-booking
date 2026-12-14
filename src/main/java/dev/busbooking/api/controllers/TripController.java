@@ -1,8 +1,11 @@
-package dev.busbooking.api;
+package dev.busbooking.api.controllers;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.busbooking.api.APIUtils;
+import dev.busbooking.api.Access;
+import dev.busbooking.api.dto.ResponseMapper;
 import dev.busbooking.api.dto.inbound.TripRequest;
 import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.TripStatus;
