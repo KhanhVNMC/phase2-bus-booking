@@ -43,25 +43,7 @@ public class JPABookingRepository implements IBookingRepository {
 	
 	@Override
 	public List<Booking> listByUser(@Nullable QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) {
-		String cond = "WHERE b.userId = :user_id ORDER BY b.id DESC";
-		try (var man = db.openEntityManager()) {
-			var query = man.createQuery(
-				"SELECT b FROM BookingEntity b " + cond,
-				BookingEntity.class
-			);
-			query.setParameter("user_id", userId);
-			// this is extremely loose, but i dont care
-			if (pageIndex != null && pageSize != null && totalBookings != null) {
-				query.setFirstResult((int) (pageIndex * pageSize));
-				query.setMaxResults((int) (long)(pageSize));
-				// only count when we NEED to count
-				totalBookings.i64 = man.createQuery(
-					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
-					Long.class
-				).getSingleResult();
-			}
-			return toModels(query.getResultList());
-		}
+		return adminSearch(totalBookings, userId, null, null, pageIndex, pageSize);
 	}
 	
 	@Override
@@ -70,22 +52,23 @@ public class JPABookingRepository implements IBookingRepository {
 		if (userId != null) cond += " AND b.userId = :user_id";
 		if (tripId != null) cond += " AND b.tripId = :trip_id";
 		if (status != null) cond += " AND b.status = :status";
-		cond += " ORDER BY b.id DESC";
-		
 		try (var man = db.openEntityManager()) {
-			var query = man.createQuery("SELECT b FROM BookingEntity b " + cond, BookingEntity.class);
+			var query = man.createQuery("SELECT b FROM BookingEntity b " + cond + " ORDER BY b.id DESC", BookingEntity.class);
 			if (userId != null) query.setParameter("user_id", userId);
 			if (tripId != null) query.setParameter("trip_id", tripId);
 			if (status != null) query.setParameter("status", status);
 			// this is extremely loose, but i dont care
 			if (pageIndex != null && pageSize != null && totalBookings != null) {
-				query.setFirstResult((int) (pageIndex * pageSize));
-				query.setMaxResults((int) (long)(pageSize));
-				// only count when we NEED to count
-				totalBookings.i64 = man.createQuery(
-					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
-					Long.class
-				).getSingleResult();
+				var count = man.createQuery("SELECT COUNT(b) FROM BookingEntity b " + cond, Long.class);
+				for (var parameter : query.getParameters()) {
+					count.setParameter(parameter.getName(), query.getParameterValue(parameter.getName()));
+				}
+				totalBookings.i64 = count.getSingleResult();
+				if (totalBookings.i64 == 0 || pageIndex > (totalBookings.i64 - 1) / pageSize) {
+					return List.of();
+				}
+				query.setFirstResult(Math.toIntExact(pageIndex * pageSize));
+				query.setMaxResults(Math.toIntExact(pageSize));
 			}
 			return toModels(query.getResultList());
 		}

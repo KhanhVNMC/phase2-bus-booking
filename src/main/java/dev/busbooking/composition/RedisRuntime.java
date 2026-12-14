@@ -36,6 +36,8 @@ public final class RedisRuntime implements AutoCloseable {
 		poolConfig.setMinIdle(config.getRedisPoolMinimumIdle());
 		poolConfig.setMaxIdle(config.getRedisPoolMaximumIdle());
 		poolConfig.setMaxTotal(config.getRedisPoolMaximumTotal());
+		// Bound the wait behind stalled cache reads so callers can fall back to PostgreSQL.
+		poolConfig.setMaxWait(java.time.Duration.ofMillis(config.getRedisConnectionTimeoutMs()));
 		poolConfig.setTestWhileIdle(true);
 		this.client = connect(RedisClient.builder()
 			.hostAndPort(JedisURIHelper.getHostAndPort(redisUri))

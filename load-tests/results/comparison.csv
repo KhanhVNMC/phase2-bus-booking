@@ -1,0 +1,17 @@
+mode,users,p1_rps,p2_rps,rps_ratio,p1_p95_ms,p2_p95_ms,p95_change_pct,p1_warnings,p2_warnings,p2_cache_status
+read,1,1031.16,2407.93,2.335,1.489,0.508,-65.88,,,normal
+read,5,2559.14,8985.11,3.511,3.272,0.857,-73.81,,,normal
+read,10,2700.27,10881.33,4.03,6.751,1.543,-77.14,"shared CPU high, CPU throttling observed",shared CPU high,normal
+read,20,2615.38,11777.97,4.503,14.932,2.896,-80.61,"shared CPU high, CPU throttling observed",shared CPU high,normal
+read,50,2600.14,11813.32,4.543,58.014,7.475,-87.12,"shared CPU high, CPU throttling observed",shared CPU high,normal
+read,100,2582.9,11512.95,4.457,135.171,19.084,-85.88,"shared CPU high, CPU throttling observed","shared CPU high, CPU throttling observed",normal
+read,200,2554.38,11238.83,4.4,288.478,45.314,-84.29,"shared CPU high, CPU throttling observed","shared CPU high, CPU throttling observed",normal
+varied,20,2590.61,11741.63,4.532,15.042,2.898,-80.73,"shared CPU high, CPU throttling observed",shared CPU high,normal
+varied,50,2558.69,11849.97,4.631,57.407,7.355,-87.19,"shared CPU high, CPU throttling observed","shared CPU high, CPU throttling observed",normal
+varied,100,2549.38,11584.56,4.544,134.55,18.723,-86.08,"shared CPU high, CPU throttling observed","shared CPU high, CPU throttling observed",normal
+profile,20,1670.4,4357.51,2.609,22.977,9.4,-59.09,"shared CPU high, CPU throttling observed",CPU throttling observed,normal
+profile,50,1891.46,4708.51,2.489,56.061,23.648,-57.82,"shared CPU high, CPU throttling observed","client CPU high, shared CPU high",normal
+profile,100,1867.24,4600.22,2.464,132.072,51.311,-61.15,"shared CPU high, CPU throttling observed","client CPU high, shared CPU high",normal
+legacy,20,900.71,1492.53,1.657,34.522,19.343,-43.97,,"Redis exited (-11), cache invalidation error x1454",degraded
+legacy,50,907.18,1469.3,1.62,113.199,76.158,-32.72,,"Redis exited (-11), cache invalidation error x3730",degraded
+legacy,100,897.82,1463.63,1.63,249.061,181.407,-27.16,,"Redis exited (-11), cache invalidation error x5794, shared CPU high",degraded

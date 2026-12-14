@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import dev.busbooking.domain.settings.ITripCacheSettings;
 import dev.busbooking.domain.consts.ServiceFailure;
@@ -20,6 +21,7 @@ import dev.busbooking.utils.Sputnik;
 import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
 import dev.busbooking.domain.services.ServiceException;
 import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.exceptions.JedisException;
 
 // reads never lock: whatever redis has is served as is
 // a miss takes the trip's rebuild lease (one per trip, across all instances), rebuilds from the db, releases
@@ -28,6 +30,8 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 	public static final String VIEW_PREFIX = "janitor:tripview";
 	public static final String LEASE_PREFIX = "janitor:tripview:lease";
 	private static final int REHYDRATE_CHUNK = 500;
+	private static final long RETRY_DELAY_MS = 5_000;
+	private final AtomicLong retryAt = new AtomicLong();
 	
 	private final ITripPublicViewRepository database;
 	private final RedisDict<TripPublicView> cachedPublicViews;
@@ -73,6 +77,29 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 	@Override
 	public List<TripPublicView> getMany(List<Long> tripIds) {
 		final LinkedHashSet<Long> uniqueTrips = new LinkedHashSet<>(tripIds);  // make sure no dupes
+		if (uniqueTrips.isEmpty()) return List.of();
+		long retry = retryAt.get();
+		long now = System.currentTimeMillis();
+		// During an outage only one caller probes Redis each interval.
+		if (retry != 0 && (now < retry || !retryAt.compareAndSet(retry, now + RETRY_DELAY_MS))) {
+			return database.getMany(List.copyOf(uniqueTrips));
+		}
+		try {
+			List<TripPublicView> views = readCached(uniqueTrips);
+			if (retry != 0 && retryAt.compareAndSet(now + RETRY_DELAY_MS, 0)) {
+				System.err.println("[TRIP CACHE] Redis reads restored");
+			}
+			return views;
+		} catch (JedisException e) {
+			// A failed MGET, lease, publish or release must not take down trip reads.
+			if (retryAt.compareAndSet(0, System.currentTimeMillis() + RETRY_DELAY_MS) || retry != 0) {
+				System.err.println("[TRIP CACHE] PostgreSQL fallback: " + e.getClass().getSimpleName());
+			}
+			return database.getMany(List.copyOf(uniqueTrips));
+		}
+	}
+
+	private List<TripPublicView> readCached(Set<Long> uniqueTrips) {
 		final long giveupTimestamp = System.currentTimeMillis() + this.waitTimeoutMs;
 		
 		Map<Long, TripPublicView> foundViews = new HashMap<>();

@@ -1,0 +1,108 @@
+{
+  "phase": 2,
+  "flyway": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18"
+  ],
+  "shared_psp": "in_process",
+  "shared_enabled": true,
+  "features_enabled": true,
+  "comparable": [
+    "read",
+    "varied",
+    "profile",
+    "legacy"
+  ],
+  "suite": "stress",
+  "write_levels": [
+    20,
+    50,
+    100
+  ],
+  "soak_seconds": 300,
+  "warmup_seconds": 20,
+  "startup_seconds": 6.12,
+  "unpaced": true,
+  "native_reader": true,
+  "client_processes": 2,
+  "effective_cpus": 4,
+  "quick": false,
+  "levels": [
+    1,
+    5,
+    10,
+    20,
+    50,
+    100,
+    200
+  ],
+  "seconds": 60,
+  "write_users": 100,
+  "jar_sha256": "2f1b1c34364edc3fe86c2cd7db22146fcfccd27dd28d8ed8dea15cd1edd122f5",
+  "java": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)\n",
+  "cpus": 4,
+  "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+  "trip_cache": true,
+  "search_cache": true,
+  "postgres": "psql (PostgreSQL) 15.10",
+  "redis": "Redis server v=8.4.0 sha=00000000:1 malloc=libc bits=64 build=8074e0f306cc24ba",
+  "completed": true,
+  "passed": true,
+  "contracts": "passed",
+  "contention": [
+    {
+      "users": 100,
+      "quantity": 1,
+      "winners": 4,
+      "capacity_conflicts": 96
+    },
+    {
+      "users": 100,
+      "quantity": 2,
+      "winners": 2,
+      "capacity_conflicts": 98
+    }
+  ],
+  "audit": {
+    "seat_mismatches": 0,
+    "remaining_holds": 0,
+    "bad_refunds": 0,
+    "missing_payments": 0,
+    "legacy_count_difference": 0,
+    "mixed_count_difference": 0,
+    "soak_count_difference": 0,
+    "hold_count_difference": 0
+  },
+  "shared_failures": 0,
+  "shared_passed": true,
+  "shared_stages": 25,
+  "phase2_only": {
+    "populated_v16_to_v18": "passed",
+    "enrique_and_clean_flyway": "passed",
+    "bundled_web_assets": "passed",
+    "pagination_roles_filters_totals": "passed",
+    "sales_cutoff": "passed",
+    "enrique_approve_replay_refund_decline_expire": "passed",
+    "gateway_sha256": "0c1bed60c91eaeff7fd76aff04d80ce61218ea0965898244f2cd482e41e51d95",
+    "users": 20,
+    "seconds": 15,
+    "failures": 0,
+    "passed": true
+  }
+}

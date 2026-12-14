@@ -47,6 +47,7 @@ import dev.busbooking.integration.IntegrationTestSupport.IntegrationSettings;
 import dev.busbooking.support.InMemoryBookingRepository;
 import dev.busbooking.support.InMemoryTripRepository;
 import dev.busbooking.utils.Snowflake;
+import redis.clients.jedis.RedisClient;
 
 class TripCacheRedisIT {
 	private static RedisRuntime redis;
@@ -151,6 +152,32 @@ class TripCacheRedisIT {
 
 		try (RedisLease next = dispenser.acquireNow("trip-1")) {
 			assertNotNull(next);
+		}
+	}
+
+	@Test
+	void tripReadsFallBackToDatabaseWhenRedisDisconnects() throws Exception {
+		long first = Snowflake.get().nextId();
+		long second = Snowflake.get().nextId();
+		TripPublicView a = sampleView(first);
+		TripPublicView b = sampleView(second);
+		CountingTripViewRepo db = new CountingTripViewRepo(Map.of(first, a, second, b));
+		// Accept the client connection then immediately drop it, leaving shared Redis alone.
+		try (var socket = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"));
+			 var client = RedisClient.create("127.0.0.1", socket.getLocalPort())) {
+			Thread drop = Thread.startVirtualThread(() -> {
+				try {
+					socket.accept().close();
+				} catch (java.io.IOException e) {
+					throw new java.io.UncheckedIOException(e);
+				}
+			});
+			var cached = new CachedTripPublicViewRepository(IntegrationTestSupport.defaultSettings(), client, db);
+			assertEquals(List.of(b, a), cached.getMany(List.of(second, first, second, -1L)));
+			drop.join(2000);
+			assertFalse(drop.isAlive());
+			assertEquals(List.of(a), cached.getMany(List.of(first)));
+			assertEquals(2, db.getManyCalls.get());
 		}
 	}
 

@@ -1,28 +1,89 @@
-# Đo tải liên tục trên Kaggle · Pha 2
+# Kiểm thử tải cao · Pha 2
 
-Dùng [notebook không giới hạn tốc độ](./notebook/busbooking-phase2-unpaced.ipynb) để đo khi người dùng gửi yêu cầu liên tục. Chạy riêng từng pha trên CPU trong phiên mới với cùng cấu hình. Có thể đính kèm cả hai JAR và một tệp `busbooking-runtime.bundle`. Notebook chọn `busbooking-1.0-SNAPSHOT.jar`. Chọn Run All. Dùng `QUICK=True` để kiểm tra nhanh.
+## Kết quả trên Kaggle ngày 15/12/2026
 
-- Mỗi mức chạy 60 giây, không có thời gian nghỉ giữa các vòng, không đặt trần RPS hay số yêu cầu. Mỗi người dùng chờ phản hồi trước khi gửi tiếp. Mức đọc là 1, 5, 10 và 20 người dùng. Các lượt ghi dùng 20 người. Lượt legacy tự bổ sung chuyến khi cần.
-- Kiểm tra `native_reader` trong `manifest.json`. Trình tạo tải đọc dùng g++ và kết nối HTTP tái sử dụng. Nếu thiếu g++, notebook chuyển sang Python. Dùng cùng loại trình tạo tải cho hai pha.
-- Xem `warnings` trong `summary.csv` và mẫu CPU trong `jvm.csv`. Cột `client_mean_cpu_pct` dùng 100% cho một lõi. Cột `container_mean_pct` dùng 100% cho toàn bộ hạn mức CPU nhìn thấy trong cgroup v2. Khi CPU dùng chung bị giới hạn, kết quả phản ánh năng lực của cả phiên Kaggle. Không suy ra công suất tối đa của riêng backend.
-- Chỉ so sánh trực tiếp read và legacy giữa hai lần chạy liên tục. Giữ riêng kết quả có thời gian nghỉ bên dưới.
+[Pha 1, phiên bản 5](https://www.kaggle.com/code/lordhaden/busbooking-phase1-regression/output?scriptVersionId=382880734) và Pha 2 chạy đủ 25 lượt trong hai phiên CPU riêng. Cả hai dùng 4 CPU, Java 25, PostgreSQL 15.10, Python 3.13.18, hai tiến trình tạo tải và cùng trình đọc C++. Mỗi pha làm nóng 20 giây, đo 60 giây mỗi mức và chạy soak 300 giây. Tất cả người dùng dự kiến đều tham gia. Hai pha lần lượt ghi nhận 2.910.584 và 9.185.294 yêu cầu, tính cả làm nóng. Không có lỗi yêu cầu hay sai lệch đối soát dữ liệu.
+
+| Kịch bản | Người dùng | RPS Pha 1 | RPS Pha 2 | P95 Pha 1 (ms) | P95 Pha 2 (ms) |
+|---|---:|---:|---:|---:|---:|
+| Đọc chuyến | 20 | 2.615 | 11.778 | 14,93 | 2,90 |
+| Đọc chuyến | 100 | 2.583 | 11.513 | 135,17 | 19,08 |
+| Đọc chuyến | 200 | 2.554 | 11.239 | 288,48 | 45,31 |
+| Tìm kiếm đổi ngày | 100 | 2.549 | 11.585 | 134,55 | 18,72 |
+| Hồ sơ cá nhân | 100 | 1.867 | 4.600 | 132,07 | 51,31 |
+
+Ở 200 người dùng, Pha 2 xử lý lượng yêu cầu đọc mỗi giây gấp 4,40 lần Pha 1 và giảm P95 khoảng 84,3%. Cả hai phiên đều bị giới hạn CPU ở mức này. Kết quả phản ánh một lượt chạy trên mỗi pha. Chưa thể tách riêng đóng góp của Redis hay suy ra giới hạn của máy chủ thực tế.
+
+**Sự cố Redis.** Redis thoát với mã `-11` trong lượt soak Pha 2. Backend chuyển sang PostgreSQL và hoàn thành 497.405 yêu cầu trong lượt đó. Ba lượt legacy chạy sau sự cố nên được đánh dấu `degraded` trong [bảng chi tiết](./results/comparison.csv). Không dùng chúng để kết luận về hiệu năng khi Redis hoạt động bình thường. Không so trực tiếp hold, mixed hoặc soak do quy trình thanh toán khác nhau.
+
+**Tính năng riêng.** [Lượt kiểm tra độc lập](./results/features_p2_busbooking/phase2_only/summary.csv) dùng 3 người trong 5 giây mỗi bài. Cả 17.430 yêu cầu đều thành công. Các kiểm tra chuyển đổi dữ liệu, phân quyền, hạn bán và thanh toán đều đạt. Lượt này dùng cùng JAR Pha 2 và được thống kê riêng.
+
+Xem [số liệu Pha 1](./results/busbooking_phase1_stress/summary.csv) và [số liệu Pha 2](./results/busbooking_phase2/summary.csv). Kho mã lưu cấu hình, kết quả tổng hợp, mẫu tài nguyên và số liệu theo khoảng thời gian. Các tệp `requests.csv` đầy đủ nằm trong ZIP gốc của từng lượt chạy.
+
+## Cách chạy
+
+**Nếu đã có kết quả phần chung**, giữ nguyên ZIP cũ và mở [notebook riêng cho tính năng Pha 2](./notebook/busbooking-phase2-features.ipynb) trong phiên Kaggle CPU mới. Đính kèm `busbooking-runtime.bundle` và `busbooking-1.0-SNAPSHOT.jar`, rồi chọn **Run All**. Notebook bỏ qua 25 lượt chung, kể cả soak. Ba bài phân trang chạy với 3 người dùng trong 5 giây mỗi bài. Tải riêng `features_p2_busbooking_*.zip` và xem `manifest.json`. Không gộp các số liệu này vào bảng so sánh hai pha.
+
+Để so sánh hai pha, chạy [notebook stress Pha 1](./notebook/busbooking-phase1-stress.ipynb) với `busbooking-0.0.1-SNAPSHOT.jar` và `busbooking-runtime.bundle` trước. Dùng `QUICK=False` và **Save & Run All**. Lưu ZIP đầu ra riêng cho mỗi pha.
+
+Import [notebook stress Pha 2](./notebook/busbooking-phase2-stress.ipynb) vào phiên Kaggle CPU mới. **Thay JAR Pha 2 cũ** bằng `target/kaggle-phase2/busbooking-1.0-SNAPSHOT.jar`. Bản này có Flyway, giao diện web và bản sửa truy vấn đếm khi phân trang booking. Nếu tự build từ mã nguồn hiện tại, dùng JDK 25 và `mvn package`, lấy `target/busbooking-1.0-SNAPSHOT.jar`. Chỉ đính kèm một bản JAR Pha 2. Giữ nguyên JAR Pha 1 và `busbooking-runtime.bundle`. Không cần tải thêm script thanh toán.
+
+Giữ `RUN_SHARED=True`, `RUN_FEATURES=True`, `QUICK=False` và chọn **Run All**. Để kiểm tra nhanh, đổi `QUICK=True`. Để chỉ chạy phần tính năng mới, chọn `RUN_SHARED=False`. Hai pha cần phiên riêng, cùng số CPU, cùng cấu hình thời lượng và cùng loại trình đọc. Kiểm tra `effective_cpus`, `native_reader`, `quick` và `jar_sha256` trong manifest trước khi đối chiếu.
+
+| Lượt | Người dùng đồng thời | Mục đích |
+|---|---|---|
+| contention | 100 | Tranh 4 ghế với đơn 1 vé hoặc 2 vé. Lần lượt kỳ vọng 4 và 2 đơn thành công |
+| warmup | 20 | Làm nóng JVM trong 20 giây, tách riêng số liệu |
+| read | 1, 5, 10, 20, 50, 100, 200 | Đo thông lượng và p95 khi tăng tải |
+| recovery | 20 | Đối chiếu với read ở 20 người sau đỉnh tải và khoảng nghỉ xuất CSV |
+| varied | 20, 50, 100 | Đổi ngẫu nhiên ngày trong 200 ngày của cùng tuyến. Cùng tỷ lệ tìm kiếm và chi tiết 3 trên 1 như read |
+| profile | 20, 50, 100 | Kiểm tra JWT, điện thoại và quyền của từng tài khoản qua GET /api/users/me |
+| create_cancel hoặc hold | 20, 50, 100 | Tạo vé xác nhận ở Pha 1 hoặc giữ chỗ ở Pha 2, sau đó hủy |
+| mixed | 20, 50, 100 | Mỗi vòng 5 yêu cầu, gồm đọc số ghế ở Pha 1 hoặc duyệt thanh toán ở Pha 2 |
+| soak | 100 | Duy trì luồng mixed trong 5 phút, so sánh độ trễ đầu và cuối lượt |
+| legacy | 20, 50, 100 | Xác nhận ngay, dùng dải chuyến mới ở mỗi mức |
+
+Mỗi lượt thông thường kéo dài 60 giây. Tổng thời gian tạo tải của 25 lượt chung khoảng 28 phút 20 giây mỗi pha, chưa gồm khởi tạo, kiểm tra nghiệp vụ, ghi và nén CSV. Công cụ vẫn là Python với trình đọc C++ như bài unpaced. Không đặt trần RPS. Xem `active_users` và `warnings` trong `summary.csv`. Dùng `windows.csv` để kiểm tra từng khoảng 10 giây theo thời điểm bắt đầu yêu cầu. Khoảng cuối có thể không đủ 10 giây. Các lỗi 409 dự kiến khi tranh ghế nằm riêng trong `manifest.json`.
+
+Đối chiếu trực tiếp **read, varied, profile và legacy** ở cùng số người dùng. Các lượt đọc chung không gửi page hay size. Hai pha gửi cùng thông tin hành khách cho legacy, với ID số ở Pha 1 và ID chuỗi ở Pha 2. Hãy báo cáo riêng hold, mixed và soak vì vòng đời thanh toán khác nhau. Không cộng warmup hoặc kết quả tính năng riêng vào thông lượng so sánh. Đo nhiều lần nếu cần đánh giá độ ổn định. CPU Kaggle dùng chung có thể bão hòa, còn RAM trong CSV chỉ tính JVM.
+
+Kaggle có thể lưu ZIP thành công dù bài đo có lỗi. Trong `manifest.json`, `completed` cho biết đã chạy hết các lượt đã chọn, còn `passed` chỉ đúng nếu mọi kiểm tra đều đạt. Khi có yêu cầu lỗi, xem `failures.csv` ở thư mục gốc hoặc trong `phase2_only/` để biết thao tác, mã HTTP, loại lỗi, số lần và thời điểm đầu tiên. Đối với ZIP cũ, lọc cột `error` khác rỗng trong `requests.csv`. Công cụ từ chối so sánh nếu phần chung có lỗi.
+
+### Khi Redis gặp sự cố trong lúc đo
+
+Sau khi ứng dụng đã khởi động, nếu Jedis báo lỗi khi đọc hoặc cập nhật cache chuyến xe, backend đọc trực tiếp PostgreSQL. Trong thời gian lỗi, mỗi 5 giây một yêu cầu được thử lại với Redis. Nhật ký ghi nhận khi kết nối đọc phục hồi. Các yêu cầu của công cụ tạo tải vẫn chạy một lần và giữ nguyên điều kiện kiểm tra.
+
+Kiểm tra cột `warnings` của từng lượt trong `summary.csv`. `cache fallback` đếm số lần backend ghi nhận chuyển sang PostgreSQL hoặc thử kết nối lại thất bại. `cache invalidation error` đếm lỗi xóa cache. `Redis exited` kèm mã thoát của tiến trình. Số lần ghi nhật ký có thể khác số yêu cầu bị ảnh hưởng. Nếu một lượt có các cảnh báo này, hãy báo cáo riêng kết quả khi mất cache và chạy lại với Redis ổn định để so sánh hiệu năng.
+
+### Đối chiếu hai lượt stress
+
+Chạy từ thư mục dự án với Python 3, thay tên hai tệp theo kết quả Kaggle. Công cụ nhận ZIP gốc hoặc thư mục đã giải nén, kiểm tra cấu hình, thứ tự tải và số người dùng thực tế. Nếu một lượt chạy nhanh và lượt kia chạy đầy đủ, công cụ từ chối so sánh.
+
+```powershell
+python load-tests/scripts/compare_stress.py load-tests/results/busbooking_phase1_stress load-tests/results/busbooking_phase2 > comparison.csv
+```
+
+CSV có 16 dòng cho bốn loại tải. Tách riêng những dòng có `p2_cache_status=degraded` khi đánh giá hiệu năng bình thường. `rps_ratio` lớn hơn 1 nghĩa là Pha 2 xử lý nhiều yêu cầu hơn mỗi giây. `p95_change_pct` âm nghĩa là p95 giảm. Đọc cả hai cột cảnh báo CPU trước khi diễn giải. Cùng cấu hình không đảm bảo hai phiên Kaggle dùng phần cứng vật lý giống nhau.
+
+## Kiểm tra riêng Pha 2
+
+Sau phần chung, notebook dừng backend và Redis, tạo cơ sở dữ liệu mới, khởi động lại Redis không lưu dữ liệu và chạy Enrique qua HTTP cục bộ. Phần chung dùng PSP giả lập trong JVM. Các CSV chung nằm ở thư mục gốc của ZIP. Ba bài tải riêng nằm trong `phase2_only/`, mặc định 3 người dùng đồng thời trong 5 giây mỗi bài (2 giây nếu bật `QUICK`). Không giới hạn RPS. Lượt soak 100 người của phần chung vẫn giữ nguyên.
+
+| Bài | Nội dung |
+|---|---|
+| p2_trips | Đổi giữa hai trang tìm kiếm, kiểm tra thứ tự ID và X-Total-Items |
+| p2_history | Kiểm tra từng tài khoản chỉ thấy vé của mình, mới nhất trước |
+| p2_admin | Đọc hai trang booking đã xác nhận bằng tài khoản quản trị thử nghiệm |
+
+Xem `shared_passed`, `phase2_only` và `passed` trong `manifest.json`. Notebook kiểm tra cả quyền truy cập, bộ lọc quản trị kết hợp, trang ngoài phạm vi, hạn bán vé, tài nguyên HTML/CSS/JS, thanh toán thành công, gửi lại, từ chối, hết hạn và hoàn tiền. Phần giao diện chỉ kiểm tra HTTP. Script Enrique trong notebook là bản chụp của `tools/fake_psp.py`, cần cập nhật khi giao thức thay đổi.
+
+Flyway chạy trên cơ sở dữ liệu trống với `DATABASE_SCHEMA_MODE=validate`. Một cơ sở dữ liệu tạm khác chạy lại SQL V1–V16 từ JAR, chèn dữ liệu mẫu rồi chạy V17–V18 để kiểm tra chuyển đổi người dùng, ghế, tiền và vé. Bài này không sử dụng dữ liệu cá nhân hay nâng cấp cơ sở dữ liệu thật.
 
 ---
 
-# Kiểm thử tải BusBooking
+## Các thử nghiệm trước đây
 
-## Chạy kiểm thử Pha 2
-
-Dùng [notebook kiểm thử Pha 2](./notebook/busbooking-phase2-regression.ipynb) với Java 25, Javalin, PostgreSQL và Redis 8.4. Notebook tự tạo môi trường tạm, 1.000 chuyến và 20 tài khoản giả lập. Không dùng dữ liệu thật.
-
-1. Import tệp `.ipynb` vào Kaggle. Chọn CPU và tắt Internet.
-2. Đính kèm hai tệp từ `target/` dưới dạng dữ liệu riêng tư. Dùng `busbooking-1.0-SNAPSHOT.jar` của bản build cần đo và `busbooking-runtime.bundle` có sẵn. Nếu vừa thay đổi mã nguồn, build lại JAR bằng JDK 25 với `mvn clean package -DskipTests` **sau khi sao lưu bundle ra ngoài target**. Không tải lên JAR có tiền tố `original-`.
-3. Chọn Run All. Dùng `QUICK=True` để chạy thử 3 giây mỗi mức. Mặc định mỗi mức chạy 60 giây, tổng cộng 7 phút đo tải, cộng thời gian thiết lập và kiểm tra nghiệp vụ. Môi trường cần Python với requests, psutil, tar, make, gcc và g++ để biên dịch dịch vụ còn thiếu từ bundle.
-4. Tải tệp ZIP trong Output. Xem `manifest.json` để kiểm tra SHA-256 của JAR, cấu hình, kết quả đối soát và trạng thái `passed`. Xem `summary.csv` theo từng API, `requests.csv` cho từng yêu cầu và `jvm.csv` cho CPU/RAM của Java. Dòng ALL là tổng của một lượt đo.
-
-Notebook kiểm tra đăng nhập và quyền truy cập, lọc chuyến, tranh chấp ghế, giữ chỗ, hết hạn, thanh toán, hoàn tiền và callback lặp. Các lượt đo gồm đọc với 1/5/10/20 người dùng, giữ và hủy chỗ, quy trình thanh toán giả lập và đặt vé kiểu cũ với 20 người dùng. API giữ chỗ là `POST /api/v2/bookings`. API cũ là `POST /api/bookings`.
-
-Để so sánh bộ nhớ đệm, chạy lại toàn bộ notebook trong phiên mới với cùng JAR và cấu hình CPU. Dùng `TRIP_CACHE=True` và lần lượt bật/tắt `SEARCH_CACHE` để đo ảnh hưởng của bộ nhớ đệm ID chuyến. Tắt cả hai để đo truy vấn trực tiếp. Các lỗi 409 dự kiến trong bài tranh chấp được kiểm tra riêng. Mọi lỗi trong lượt đo tải đều làm bài kiểm thử thất bại.
+Các notebook cũ đo tối đa 20 người dùng và không có bước làm nóng riêng. [Phiên bản trước của bộ kiểm thử](https://github.com/KhanhVNMC/phase2-bus-booking/tree/cf5bad02747ca30c4534cc6bde304691dda2b13c/load-tests) lưu hướng dẫn và dữ liệu tương ứng. Chỉ dùng hai notebook stress để đối chiếu đủ 25 lượt.
 
 ## Kết quả đã lưu của Pha 1
 
