@@ -318,7 +318,7 @@ public class BookingService implements IBookingService {
 	// after departure, cutoff nothing moves anymore, except paying a hold you already have
 	private static void requireBeforeCutoff(Trip trip, long now) {
 		if (trip.hasSalesClosed(now)) {
-			throw ServiceException.conflict("Bookings for this trip closed " + trip.bookingCutoffMinutes() + " minutes before departure");
+			throw ServiceException.failed(ServiceFailure.TRIP_SALES_CLOSED, "Bookings for this trip closed " + trip.bookingCutoffMinutes() + " minutes before departure");
 		}
 	}
 	

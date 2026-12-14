@@ -197,6 +197,6 @@ flowchart LR
     APP -->|Jedis Pool| RD[(Redis 8.4+)]
 ```
 
-- Server Javalin bật Virtual Threads (`config.concurrency.useVirtualThreads = true`), mặc định chạy ở `0.0.0.0:8080`. Nếu có thư mục `playground/` cùng cấp nơi chạy, Javalin phục vụ thêm static files từ đó.
+- Server Javalin bật Virtual Threads (`config.concurrency.useVirtualThreads = true`), mặc định chạy ở `0.0.0.0:8080`. Javalin phục vụ giao diện web (HTML, CSS, JS thuần) đóng gói trong jar từ `src/main/resources/web`, tại đường dẫn `/`.
 - Khi tiến trình nhận tín hiệu dừng, shutdown hook `busbooker-shutdown` lần lượt dừng Javalin, các tác vụ định kỳ và mailer, flush nốt hàng đợi xóa cache, đóng pool Redis và đóng Hibernate/HikariCP.
 - Benchmark hiệu năng trên Kaggle CPU chạy Java 25, PostgreSQL 15.10, Redis 8.4 và Locust trong cùng notebook; xem chi tiết tại [`../load-tests/README.md`](../load-tests/README.md).
