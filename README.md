@@ -225,6 +225,15 @@ PSP_STUB_ENABLED=false
 
 Dịch vụ `enrique-psp` lắng nghe tại `http://localhost:9090` (`ENRIQUE_PSP_PORT`), lưu trạng thái trong volume `enrique_data`, và gửi callback tới `backend`. Nếu chỉ đặt một trong hai dòng, PSP chạy mà không được dùng, hoặc backend gọi tới PSP không tồn tại và mọi lượt giữ ghế đều thất bại. Cần Docker Compose 2.20 trở lên.
 
+### Giao diện web
+
+Backend phục vụ giao diện web (HTML, CSS, JavaScript thuần, không framework) tại `http://localhost:8080/` (Docker: `http://localhost:8086/`). Mã nguồn nằm trong [`src/main/resources/web`](src/main/resources/web) và được đóng gói vào jar.
+
+- Khách hàng: tìm chuyến, lọc và sắp xếp, chọn ghế trên sơ đồ, giữ chỗ và thanh toán, xem, in và huỷ vé, quản lý tài khoản, đăng ký và xác minh email.
+- Quản trị (`ADMIN`, `SUPER_ADMIN`): tổng quan trong ngày, chuyến xe, đặt vé, tuyến đường, phương tiện và sơ đồ ghế, nhà xe, địa điểm, phân quyền (chỉ `SUPER_ADMIN`).
+
+Trang thanh toán tự cập nhật khi PSP gửi callback. Với PSP giả lập trong backend (`PSP_STUB_ENABLED=true`), liên kết thanh toán không mở được; dùng PSP Enrique để thanh toán thật trên trình duyệt.
+
 ## 6. REST API
 
 Base URL mặc định: `http://localhost:8080`. API cần xác thực sử dụng header `Authorization: Bearer <token>`.
