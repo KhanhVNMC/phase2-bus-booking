@@ -4,18 +4,21 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.ReserveResult;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.entities.Booking;
+import dev.busbooking.utils.QWordPtr;
 
 public interface IBookingRepository {
 	Optional<Booking> get(long bookingId);
-	
-	List<Booking> listByUser(long userId);
-	
+
+	List<Booking> listByUser(@Nullable QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize);
+
 	// null filters are ignored
-	List<Booking> adminSearch(Long userId, Long tripId, BookingStatus status);
+	List<Booking> adminSearch(@Nullable QWordPtr totalBookings, Long userId, Long tripId, BookingStatus status, Long pageIndex, Long pageSize);
 	
 	// claims the seats on the trip and inserts the booking (PAYMENT_HOLDING), all or nothing
 	// anything but RESERVED writes nothing

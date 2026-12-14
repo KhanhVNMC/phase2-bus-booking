@@ -13,6 +13,7 @@ import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.domain.settings.IApiSettings;
 import dev.busbooking.domain.services.IAuthService.Principal;
 import dev.busbooking.domain.services.IBookingService.PaymentHold;
+import dev.busbooking.utils.QWordPtr;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.router.JavalinDefaultRoutingApi;
@@ -103,16 +104,30 @@ public class BookingController {
 		ctx.json(this.mapper.booking(booking, null));
 	}
 	
+	// &page=PAGE&size=SIZE, optional like the trips search
 	public void history(Context ctx) {
 		Principal principal = APIUtils.principal(ctx);
-		ctx.json(this.mapper.history(this.bookingService.history(principal.userId())));
+		QWordPtr outTotal = new QWordPtr();
+		ctx.json(this.mapper.history(this.bookingService.history(
+			outTotal,
+			principal.userId(),
+			APIUtils.queryPageIndex(ctx),
+			APIUtils.queryPageSize(ctx)
+		)));
+		APIUtils.headerTotalItems(ctx, outTotal);
 	}
-	
+
+	// &page=PAGE&size=SIZE, optional like the trips search
 	public void adminList(Context ctx) {
+		QWordPtr outTotal = new QWordPtr();
 		ctx.json(this.mapper.bookings(this.bookingService.adminSearch(
+			outTotal,
 			APIUtils.queryId(ctx, "userId"),
 			APIUtils.queryId(ctx, "tripId"),
-			APIUtils.queryEnum(ctx, "status", BookingStatus.class)
+			APIUtils.queryEnum(ctx, "status", BookingStatus.class),
+			APIUtils.queryPageIndex(ctx),
+			APIUtils.queryPageSize(ctx)
 		)));
+		APIUtils.headerTotalItems(ctx, outTotal);
 	}
 }

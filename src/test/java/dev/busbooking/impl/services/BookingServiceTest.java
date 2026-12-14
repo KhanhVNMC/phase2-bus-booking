@@ -120,7 +120,7 @@ class BookingServiceTest {
 		ServiceException rejected = assertThrows(ServiceException.class, () -> service.hold(1L, 10L, "A", "0901234567", 1, null));
 		assertEquals(ServiceFailure.BUSINESS_ERROR, rejected.failure);
 		assertEquals(1, bookings.releaseCount());
-		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.listByUser(1L).getFirst().status());
+		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.listByUser(null, 1L, null, null).getFirst().status());
 		assertEquals(0, ledger.createCount());
 
 		psp.rejectIntentsWith(null);
@@ -128,7 +128,7 @@ class BookingServiceTest {
 		ServiceException thrown = assertThrows(ServiceException.class, () -> service.hold(2L, 10L, "B", "0901234567", 1, null));
 		assertEquals(ServiceFailure.BUSINESS_ERROR, thrown.failure);
 		assertEquals(2, bookings.releaseCount());
-		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.listByUser(2L).getFirst().status());
+		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.listByUser(null, 2L, null, null).getFirst().status());
 		assertEquals(0, ledger.createCount());
 	}
 
@@ -138,7 +138,7 @@ class BookingServiceTest {
 		ServiceException ex = assertThrows(ServiceException.class, () -> service.hold(1L, 10L, "A", "0901234567", 1, null));
 		assertEquals(ServiceFailure.BUSINESS_ERROR, ex.failure);
 		assertEquals(1, bookings.releaseCount());
-		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.listByUser(1L).getFirst().status());
+		assertEquals(BookingStatus.ABANDONED_PAYMENT, bookings.listByUser(null, 1L, null, null).getFirst().status());
 		assertEquals(0, ledger.createCount());
 	}
 

@@ -81,6 +81,7 @@ import dev.busbooking.support.RecordingVerificationMailer;
 import dev.busbooking.support.StubPaymentServiceProvider;
 import dev.busbooking.support.StubVerificationCodes;
 import dev.busbooking.support.TestSettings;
+import dev.busbooking.utils.QWordPtr;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 import io.javalin.Javalin;
@@ -552,8 +553,8 @@ class BusBookingApiHttpTest {
 		}
 
 		@Override public Booking get(long userId, boolean admin, long bookingId) { return delegate.get(userId, admin, bookingId); }
-		@Override public List<Booking> history(long userId) { return delegate.history(userId); }
-		@Override public List<Booking> adminSearch(Long userId, Long tripId, BookingStatus status) { return delegate.adminSearch(userId, tripId, status); }
+		@Override public List<Booking> history(QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) { return delegate.history(totalBookings, userId, pageIndex, pageSize); }
+		@Override public List<Booking> adminSearch(QWordPtr totalBookings, Long userId, Long tripId, BookingStatus status, Long pageIndex, Long pageSize) { return delegate.adminSearch(totalBookings, userId, tripId, status, pageIndex, pageSize); }
 		@Override public Booking cancel(long userId, boolean admin, long bookingId) { return delegate.cancel(userId, admin, bookingId); }
 		@Override public int sweepExpiredHolds() { return delegate.sweepExpiredHolds(); }
 	}

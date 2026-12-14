@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.PaymentOutcome;
 import dev.busbooking.domain.entities.Booking;
+import dev.busbooking.utils.QWordPtr;
 
 public interface IBookingService {
 	// a fresh hold plus the token the gateway pay page is opened with
@@ -34,10 +35,10 @@ public interface IBookingService {
 	// owner or admin only
 	Booking get(long userId, boolean admin, long bookingId);
 	
-	List<Booking> history(long userId);
-	
+	List<Booking> history(@Nullable QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize);
+
 	// null filters are ignored
-	List<Booking> adminSearch(Long userId, Long tripId, BookingStatus status);
+	List<Booking> adminSearch(@Nullable QWordPtr totalBookings, Long userId, Long tripId, BookingStatus status, Long pageIndex, Long pageSize);
 	
 	// owner or admin, before the trip's booking cutoff only
 	// a hold is abandoned (seats freed now), a paid booking is cancelled with a full refund

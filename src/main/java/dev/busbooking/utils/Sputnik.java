@@ -89,11 +89,33 @@ public class Sputnik {
 		return String.valueOf(value);
 	}
 	
-	public static boolean ensurePagingSize(List<?> list, Long index, Long size) {
+	public static boolean optionalPagingSize(int totalSize, Long index, Long size) {
 		if (index == null || size == null || index < 0 || size <= 0) {
 			return false;
 		}
-		return index * size >= list.size();
+		return index * size < totalSize;
+	}
+	
+	// 0-based, so 0 is the first page. null when null or blank
+	public static Long parsePageIndex(String value) {
+		return parsePaging(value, 0, Long.MAX_VALUE); // fuck it
+	}
+	
+	// null when null or blank, 1 to 1000
+	public static Long parsePageSize(String value) {
+		return parsePaging(value, 1, 1000);
+	}
+	
+	private static Long parsePaging(String value, long minimum, long maximum) {
+		String trimmed = Sputnik.trimToNull(value);
+		if (trimmed == null) {
+			return null;
+		}
+		long parsed = Long.parseLong(trimmed);
+		if (parsed < minimum || parsed > maximum) {
+			throw new IllegalArgumentException("paging value must be between " + minimum + " and " + maximum);
+		}
+		return parsed;
 	}
 	
 	// specialized, null is -1

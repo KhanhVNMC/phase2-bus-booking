@@ -170,7 +170,7 @@ class BookingConcurrencyIT {
 		assertEquals(1L, reserved);
 		assertEquals(3L, unavailable);
 		assertEquals(1, tripRepo.get(trip.id()).orElseThrow().openSeatingBooked());
-		assertEquals(1, bookingRepo.adminSearch(null, trip.id(), null).size());
+		assertEquals(1, bookingRepo.adminSearch(null, null, trip.id(), null, null, null).size());
 	}
 
 	@Test
@@ -204,7 +204,7 @@ class BookingConcurrencyIT {
 		assertEquals(1L, reserved);
 		assertEquals(3L, unavailable);
 		assertEquals(SeatSet.of(0), tripRepo.get(trip.id()).orElseThrow().assignedSeatingBooked());
-		assertEquals(1, bookingRepo.adminSearch(null, trip.id(), null).size());
+		assertEquals(1, bookingRepo.adminSearch(null, null, trip.id(), null, null, null).size());
 	}
 
 	@Test
@@ -227,7 +227,7 @@ class BookingConcurrencyIT {
 
 		assertEquals(1L, outcomes.stream().filter("HELD"::equals).count());
 		assertEquals(1L, outcomes.stream().filter("CONFLICT"::equals).count());
-		assertEquals(1, bookingRepo.adminSearch(user.id(), null, BookingStatus.PAYMENT_HOLDING).size());
+		assertEquals(1, bookingRepo.adminSearch(null, user.id(), null, BookingStatus.PAYMENT_HOLDING, null, null).size());
 		int totalBooked = tripRepo.get(trip1.id()).orElseThrow().openSeatingBooked()
 			+ tripRepo.get(trip2.id()).orElseThrow().openSeatingBooked();
 		assertEquals(1, totalBooked);

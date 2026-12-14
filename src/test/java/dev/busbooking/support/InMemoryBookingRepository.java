@@ -14,6 +14,7 @@ import dev.busbooking.domain.consts.ReserveResult;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
+import dev.busbooking.utils.QWordPtr;
 
 public class InMemoryBookingRepository implements IBookingRepository {
 	private final Map<Long, Booking> bookings = new LinkedHashMap<>();
@@ -69,7 +70,7 @@ public class InMemoryBookingRepository implements IBookingRepository {
 	}
 
 	@Override
-	public List<Booking> listByUser(long userId) {
+	public List<Booking> listByUser(QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) {
 		List<Booking> result = new ArrayList<>();
 		for (Booking booking : bookings.values()) {
 			if (booking.userId() == userId) {
@@ -80,7 +81,7 @@ public class InMemoryBookingRepository implements IBookingRepository {
 	}
 
 	@Override
-	public List<Booking> adminSearch(Long userId, Long tripId, BookingStatus status) {
+	public List<Booking> adminSearch(QWordPtr totalBookings, Long userId, Long tripId, BookingStatus status, Long pageIndex, Long pageSize) {
 		List<Booking> result = new ArrayList<>();
 		for (Booking booking : bookings.values()) {
 			if (userId != null && booking.userId() != userId) {

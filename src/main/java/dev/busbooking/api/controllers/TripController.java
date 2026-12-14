@@ -11,7 +11,7 @@ import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.services.ITripService;
-import dev.busbooking.utils.DWordPtr;
+import dev.busbooking.utils.QWordPtr;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.router.JavalinDefaultRoutingApi;
@@ -38,7 +38,7 @@ public class TripController {
     // &page=PAGE&size=SIZE
     public void search(Context ctx) {
 		long[] window = Venera.dayWindow(ctx.queryParam("departureDate"), "departureDate");
-		DWordPtr outTotal = new DWordPtr();
+		QWordPtr outTotal = new QWordPtr();
 		ctx.json(ResponseMapper.trips(tripService.searchPublic(outTotal,
 			APIUtils.queryId(ctx, "originId"),
 			APIUtils.queryId(ctx, "destinationId"),

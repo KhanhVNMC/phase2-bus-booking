@@ -3,7 +3,8 @@ package dev.busbooking.api;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.domain.services.IAuthService.Principal;
-import dev.busbooking.utils.DWordPtr;
+import dev.busbooking.utils.QWordPtr;
+import dev.busbooking.utils.Sputnik;
 import io.javalin.http.Context;
 
 public class APIUtils {
@@ -75,16 +76,25 @@ public class APIUtils {
 		}
 	}
 	
+	// 0-based index, 0 is the first page
 	public static Long queryPageIndex(Context ctx) {
-		return APIUtils.queryId(ctx, "pageIndex");
+		try {
+			return Sputnik.parsePageIndex(ctx.queryParam("page"));
+		} catch (IllegalArgumentException e) {
+			throw ServiceException.invalid("page is not a valid page index");
+		}
 	}
 	
 	public static Long queryPageSize(Context ctx) {
-		return APIUtils.queryId(ctx, "pageSize");
+		try {
+			return Sputnik.parsePageSize(ctx.queryParam("size"));
+		} catch (IllegalArgumentException e) {
+			throw ServiceException.invalid("size is not a valid page size");
+		}
 	}
 	
-	public static void headerTotalItems(Context ctx, DWordPtr ptr) {
-		ctx.header("X-Total-Items", String.valueOf(ptr.i32));
+	public static void headerTotalItems(Context ctx, QWordPtr ptr) {
+		if (ptr.i64 > 0) ctx.header("X-Total-Items", String.valueOf(ptr.i64));
 	}
 }
 
