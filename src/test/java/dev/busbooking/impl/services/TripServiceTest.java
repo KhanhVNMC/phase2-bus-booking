@@ -30,6 +30,7 @@ import dev.busbooking.support.InMemoryTripPublicViewRepository;
 import dev.busbooking.support.InMemoryTripRepository;
 import dev.busbooking.support.InMemoryVehicleRepository;
 import dev.busbooking.support.TestSettings;
+import dev.busbooking.utils.DWordPtr;
 import dev.busbooking.utils.Snowflake;
 
 class TripServiceTest {
@@ -80,7 +81,7 @@ class TripServiceTest {
 		tripViews.setSearchResultIds(List.of(100L));
 
 		assertEquals(view, service.getPublic(100L));
-		assertEquals(List.of(view), service.searchPublic(1L, 2L, now, now + 5 * HOUR_MS));
+		assertEquals(List.of(view), service.searchPublic(new DWordPtr(), 1L, 2L, now, now + 5 * HOUR_MS, 0L, 0L));
 		assertEquals(t1, service.get(100L));
 		assertEquals(ServiceFailure.NOT_FOUND, assertThrows(ServiceException.class, () -> service.getPublic(999L)).failure);
 		assertEquals(ServiceFailure.NOT_FOUND, assertThrows(ServiceException.class, () -> service.get(999L)).failure);

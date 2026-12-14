@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -86,6 +87,13 @@ public class Sputnik {
 	
 	public static String i64ToString(long value) {
 		return String.valueOf(value);
+	}
+	
+	public static boolean ensurePagingSize(List<?> list, Long index, Long size) {
+		if (index == null || size == null || index < 0 || size <= 0) {
+			return false;
+		}
+		return index * size >= list.size();
 	}
 	
 	// specialized, null is -1

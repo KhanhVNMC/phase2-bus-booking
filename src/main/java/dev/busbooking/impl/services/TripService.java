@@ -24,6 +24,7 @@ import dev.busbooking.domain.repos.durable.ITripRepository;
 import dev.busbooking.domain.repos.durable.IVehicleRepository;
 import dev.busbooking.domain.services.ITripService;
 import dev.busbooking.domain.services.ServiceException;
+import dev.busbooking.utils.DWordPtr;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 
@@ -66,9 +67,18 @@ public class TripService implements ITripService {
 	}
 	
 	@Override
-	public List<TripPublicView> searchPublic(Long originId, Long destinationId, Long departureFrom, Long departureTo) {
+	public List<TripPublicView> searchPublic(DWordPtr totalTrips,
+		Long originId, Long destinationId, Long departureFrom, Long departureTo,
+		Long pageIndex, Long pageSize
+	) {
 		// which trips match is always fresh from the db, only their contents come from the cache
 		List<Long> tripIds = tripViewRepo.searchIds(originId, destinationId, departureFrom, departureTo);
+		totalTrips.i32 = tripIds.size();
+		// pagination in effect, its VERY loose, cry about it
+		if (Sputnik.ensurePagingSize(tripIds, pageIndex, pageSize)) {
+			int pidx = (int)(long) pageIndex, psize = (int)(long) pageSize, offset = (pidx * psize); // holy
+			return tripViewRepo.getMany(tripIds.subList(offset, offset + psize));
+		}
 		return tripViewRepo.getMany(tripIds);
 	}
 	

@@ -3,6 +3,7 @@ package dev.busbooking.api;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.services.ServiceException;
 import dev.busbooking.domain.services.IAuthService.Principal;
+import dev.busbooking.utils.DWordPtr;
 import io.javalin.http.Context;
 
 public class APIUtils {
@@ -72,6 +73,18 @@ public class APIUtils {
 		} catch (IllegalArgumentException e) {
 			throw ServiceException.invalid(name + " is not a valid " + enumClass.getSimpleName());
 		}
+	}
+	
+	public static Long queryPageIndex(Context ctx) {
+		return APIUtils.queryId(ctx, "pageIndex");
+	}
+	
+	public static Long queryPageSize(Context ctx) {
+		return APIUtils.queryId(ctx, "pageSize");
+	}
+	
+	public static void headerTotalItems(Context ctx, DWordPtr ptr) {
+		ctx.header("X-Total-Items", String.valueOf(ptr.i32));
 	}
 }
 

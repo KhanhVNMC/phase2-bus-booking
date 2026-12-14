@@ -39,6 +39,7 @@ import dev.busbooking.domain.entities.Vehicle;
 import dev.busbooking.domain.services.ILocationService;
 import dev.busbooking.domain.services.IOperatorService;
 import dev.busbooking.domain.services.ITripService;
+import dev.busbooking.utils.DWordPtr;
 
 class ResponseMapperTest {
 	private static final long SAMPLE_TIME = Instant.parse("2026-12-31T01:30:00Z").toEpochMilli();
@@ -229,7 +230,7 @@ class ResponseMapperTest {
 		}
 
 		@Override public TripPublicView getPublic(long tripId) { return views.get(tripId); }
-		@Override public List<TripPublicView> searchPublic(Long originId, Long destinationId, Long departureFrom, Long departureTo) { return List.of(); }
+		@Override public List<TripPublicView> searchPublic(DWordPtr totalTrips, Long originId, Long destinationId, Long departureFrom, Long departureTo, Long pageIndex, Long pageSize) { return List.of(); }
 		@Override public List<Trip> adminSearch(Long routeId, TripStatus status, Long departureFrom, Long departureTo) { return List.of(); }
 		@Override public Trip create(long routeId, long vehicleId, Long departureTime, Long arrivalTime, Long price, SeatsType seatsType, Integer totalSeats, List<String> maskedSeatNames, Integer bookingCutoffMinutes) { throw new UnsupportedOperationException(); }
 		@Override public Trip update(long tripId, long routeId, long vehicleId, Long departureTime, Long arrivalTime, Long price, SeatsType seatsType, Integer totalSeats, List<String> maskedSeatNames, Integer bookingCutoffMinutes) { throw new UnsupportedOperationException(); }
