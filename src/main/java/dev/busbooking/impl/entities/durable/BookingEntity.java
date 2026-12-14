@@ -19,7 +19,7 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "bookings", indexes = {
-	@Index(name = "idx_bookings_user", columnList = "user_id"),
+	@Index(name = "idx_bookings_user_and_booking_id", columnList = "user_id, booking_id DESC"),
 	@Index(name = "idx_bookings_trip", columnList = "trip_id"),
 	// for the hold gc sweep
 	@Index(name = "idx_bookings_status_payment_start", columnList = "status, payment_start_time")
