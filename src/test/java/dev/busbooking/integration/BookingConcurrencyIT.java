@@ -238,7 +238,7 @@ class BookingConcurrencyIT {
 		User user = IntegrationTestSupport.seedUser(userRepo, tracker, tag, "payer", UserRole.USER, true);
 		Trip trip = IntegrationTestSupport.seedTrip(tripRepo, tracker, route.id(), openVehicle.id(), SeatsType.OPEN_SEATING, 10, List.of());
 		PaymentHold hold = bookingService.hold(user.id(), trip.id(), "Alice", "0901234567", 2, null);
-		String txnId = extractTxnId(hold.paymentToken());
+		String txnId = extractTxnId(hold.paymentUrl());
 
 		List<String> outcomes = runConcurrently(2, index -> {
 			bookingService.settlePayment(txnId, PaymentOutcome.APPROVED);
@@ -259,7 +259,7 @@ class BookingConcurrencyIT {
 		Trip trip = IntegrationTestSupport.seedTrip(tripRepo, tracker, route.id(), openVehicle.id(), SeatsType.OPEN_SEATING, 10, List.of());
 
 		PaymentHold paidHold = bookingService.hold(paidUser.id(), trip.id(), "Paid User", "0901234567", 2, null);
-		String paidTxnId = extractTxnId(paidHold.paymentToken());
+		String paidTxnId = extractTxnId(paidHold.paymentUrl());
 		bookingService.settlePayment(paidTxnId, PaymentOutcome.APPROVED);
 
 		PaymentHold unpaidHold = bookingService.holdWithoutPayment(holdUser.id(), trip.id(), "Hold User", "0901234568", 1, null);

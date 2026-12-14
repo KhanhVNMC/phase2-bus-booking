@@ -89,7 +89,7 @@ class BookingServiceTest {
 		assertEquals(400_000L, booking.totalAmount());
 		assertEquals(BookingStatus.PAYMENT_HOLDING, booking.status());
 		assertEquals(0L, booking.bookedAt());
-		assertEquals("/pay/gateway/TXN-1", hold.paymentToken());
+		assertEquals("/pay/gateway/TXN-1", hold.paymentUrl());
 		assertEquals(1, psp.intentCalls().size());
 		assertEquals(400_000L, psp.intentCalls().getFirst().amountVnd());
 
@@ -146,7 +146,7 @@ class BookingServiceTest {
 	void holdWithoutPaymentAndBookLegacySkipPspAndLedger() {
 		PaymentHold hold = service.holdWithoutPayment(1L, 10L, "Alice", "0901234567", 2, null);
 		assertEquals(BookingStatus.PAYMENT_HOLDING, hold.booking().status());
-		assertNull(hold.paymentToken());
+		assertNull(hold.paymentUrl());
 		assertEquals(0L, hold.booking().bookedAt());
 
 		@SuppressWarnings("deprecation")

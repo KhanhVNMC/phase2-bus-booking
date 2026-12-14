@@ -10,7 +10,7 @@ import dev.busbooking.domain.entities.Booking;
 
 public interface IBookingService {
 	// a fresh hold plus the token the gateway pay page is opened with
-	record PaymentHold(Booking booking, @Nullable String paymentToken) {}
+	record PaymentHold(Booking booking, @Nullable String paymentUrl) {}
 	
 	// claims the seats as PAYMENT_HOLDING, paid later through the gateway. one hold per user
 	// ASSIGNED_SEATING: seats (names) required, quantity ignored. OPEN_SEATING: quantity required, seats ignored

@@ -111,7 +111,7 @@ public class Main {
 			var routeService = new RouteService(routeRepo, locationRepo);
 			var vehicleService = new VehicleService(vehicleRepo, operatorRepo);
 			var tripService = new TripService(config, tripRepo, tripViewRepo, routeRepo, vehicleRepo, ledgerRepo);
-			var psp = new FakePaymentServiceProvider(BookingController.PAY_PAGE_PREFIX);
+			var psp = new FakePaymentServiceProvider("shit.com");
 			var bookingService = new BookingService(
 				config, hibernateToolkit, bookingRepo, tripRepo, userRepo, ledgerRepo, psp
 			);

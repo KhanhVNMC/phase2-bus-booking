@@ -16,15 +16,15 @@ public class Promise<T> {
 	private final ReentrantLock lock = new ReentrantLock();
 	
 	private final List<CheckedConsumer<T>> successHandlers = new ArrayList<>();
-	private final List<CheckedConsumer<Exception>> errorHandlers = new ArrayList<>();
+	private final List<CheckedConsumer<Throwable>> errorHandlers = new ArrayList<>();
 	
 	private volatile boolean completed = false;
 	private volatile boolean failed = false;
 	
 	/** The successful result value, if completed successfully. */
 	private T value;
-	/** The exception, if completed with failure. */
-	private Exception error;
+	/** The throwable, if completed with failure. */
+	private Throwable error;
 	
 	/**
 	 * Registers a success handler.
@@ -48,7 +48,7 @@ public class Promise<T> {
 		this.onSuccess(t -> {
 			try {
 				handler.apply(t).onSuccess(nextPromise::fulfill).except(nextPromise::reject);
-			} catch (Exception e) {
+			} catch (Throwable e) {
 				nextPromise.reject(e);
 			}
 		});
@@ -68,7 +68,7 @@ public class Promise<T> {
 		this.onSuccess(t -> {
 			try {
 				nextPromise.fulfill(handler.apply(t));
-			} catch (Exception e) {
+			} catch (Throwable e) {
 				nextPromise.reject(e);
 			}
 		});
@@ -90,7 +90,7 @@ public class Promise<T> {
 			} else if (!failed) {
 				handler.accept(value);
 			}
-		} catch (Exception e) {
+		} catch (Throwable e) {
 			reject(e);
 		} finally {
 			lock.unlock();
@@ -104,7 +104,7 @@ public class Promise<T> {
 	 * @param handler the handler to run with the failure exception
 	 * @return this promise for chaining
 	 */
-	public Promise<T> except(CheckedConsumer<Exception> handler) {
+	public Promise<T> except(CheckedConsumer<Throwable> handler) {
 		lock.lock();
 		try {
 			if (!completed) {
@@ -137,7 +137,7 @@ public class Promise<T> {
 			for (CheckedConsumer<T> handler : successHandlers) {
 				handler.accept(result);
 			}
-		} catch (Exception e) {
+		} catch (Throwable e) {
 			reject(e);
 		} finally {
 			successHandlers.clear();
@@ -152,7 +152,7 @@ public class Promise<T> {
 	 * @param exception the cause of the failure
 	 * @throws IllegalStateException if already completed
 	 */
-	public void reject(Exception exception) {
+	public void reject(Throwable throwable) {
 		if (completed) {
 			throw new IllegalStateException("[Promise] Promise already completed!");
 		}
@@ -160,11 +160,11 @@ public class Promise<T> {
 		try {
 			this.completed = true;
 			this.failed = true;
-			this.error = exception;
-			for (CheckedConsumer<Exception> handler : errorHandlers) {
+			this.error = throwable;
+			for (CheckedConsumer<Throwable> handler : errorHandlers) {
 				try {
-					handler.accept(exception);
-				} catch (Exception e) {
+					handler.accept(throwable);
+				} catch (Throwable e) {
 					e.printStackTrace();
 				}
 			}
@@ -189,7 +189,7 @@ public class Promise<T> {
 		
 		try {
 			return future.get();
-		} catch (Exception e) {
+		} catch (Throwable e) {
 			throw new RuntimeException("[Promise] Await failed: " + e.getMessage(), e);
 		}
 	}
@@ -214,7 +214,7 @@ public class Promise<T> {
 	 * @param <T> the result type
 	 * @return the rejected promise
 	 */
-	public static <T> Promise<T> rejected(Exception e) {
+	public static <T> Promise<T> rejected(Throwable e) {
 		Promise<T> p = new Promise<>();
 		p.reject(e);
 		return p;

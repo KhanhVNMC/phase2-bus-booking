@@ -16,8 +16,6 @@ import io.javalin.router.JavalinDefaultRoutingApi;
 
 // bookings for the logged in user, plus the admin list
 public class BookingController {
-	public static final String PAY_PAGE_PREFIX = "https://very.sss.us/pay/gateway/";// infinite monet generator
-	
 	private final IBookingService bookingService;
 	private final ResponseMapper mapper;
 	private final IApiSettings settings;
@@ -70,7 +68,7 @@ public class BookingController {
 			request.passengerName(), request.passengerPhone(), 
 			request.quantity(), request.seats()
 		);
-		ctx.json(this.mapper.booking(hold.booking(), hold.paymentToken()));
+		ctx.json(this.mapper.booking(hold.booking(), hold.paymentUrl()));
 	}
 	
 	// phase 1 behaviour: instant bookin, either ret CONFIRMED or 409
