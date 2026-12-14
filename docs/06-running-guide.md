@@ -180,7 +180,7 @@ Invoke-RestMethod http://localhost:8080/api/health
 5. Dùng tài khoản `SUPER_ADMIN` (hoặc `ADMIN`) tạo `Location`, `Operator`, `Vehicle`, `Route`, `Trip`.
 6. Gọi `POST /api/v2/bookings` để giữ ghế. PSP gửi kết quả tới `POST /api/payments/callback`. Gọi `DELETE /api/bookings/{bookingId}` để hủy trước hạn chốt.
 
-**Thanh toán qua PSP Enrique (tùy chọn).** Mặc định backend dùng PSP giả lập trong tiến trình, `paymentUrl` trả về không mở được. Để thanh toán thật trên trình duyệt, chạy PSP Enrique với cùng `PSP_WEBHOOK_SECRET` của backend, rồi khởi động backend với `PSP_STUB_ENABLED=false`:
+**Thanh toán qua PSP Enrique (tùy chọn).** Mặc định backend dùng PSP giả lập trong tiến trình, `paymentUrl` trả về không mở được. Để thử luồng thanh toán trên trình duyệt, chạy PSP Enrique (PSP giả lập nhưng hoạt động như PSP thật qua HTTP và webhook có chữ ký, không xử lý tiền thật) với cùng `PSP_WEBHOOK_SECRET` của backend, rồi khởi động backend với `PSP_STUB_ENABLED=false`:
 
 ```powershell
 python tools\fake_psp.py --backend http://localhost:8080 serve --proper-pay

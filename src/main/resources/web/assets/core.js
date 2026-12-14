@@ -133,6 +133,11 @@ const ERROR_MESSAGES = {
 };
 
 export async function api(method, path, body) {
+	const result = await apiPaged(method, path, body);
+	return result.data;
+}
+
+export async function apiPaged(method, path, body) {
 	const headers = {};
 	if (session.token !== null) {
 		headers['Authorization'] = 'Bearer ' + session.token;
@@ -151,7 +156,7 @@ export async function api(method, path, body) {
 	}
 
 	if (response.status === 204) {
-		return null;
+		return { data: null, totalItems: 0 };
 	}
 	const text = await response.text();
 	let data = null;
@@ -163,7 +168,10 @@ export async function api(method, path, body) {
 		}
 	}
 	if (response.ok) {
-		return data;
+		const headerVal = response.headers.get('X-Total-Items');
+		const parsedTotal = headerVal !== null ? Number(headerVal) : NaN;
+		const totalItems = Number.isFinite(parsedTotal) ? parsedTotal : (Array.isArray(data) ? data.length : 0);
+		return { data: data, totalItems: totalItems };
 	}
 
 	const code = data !== null && data.error ? data.error : 'HTTP_' + response.status;
@@ -376,6 +384,58 @@ export function emptyState(iconName, title, text, actionMarkup) {
 		+ '<p>' + escapeHtml(text) + '</p>'
 		+ (actionMarkup ? '<div style="margin-top:16px">' + actionMarkup + '</div>' : '')
 		+ '</div>';
+}
+
+export function parsePageParam(raw) {
+	const parsed = Number.parseInt(raw, 10);
+	return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+export function paginationMarkup(pageIndex, pageSize, totalItems) {
+	const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+	if (totalPages <= 1) {
+		return '';
+	}
+	const current = Math.min(Math.max(0, pageIndex), totalPages - 1);
+	const pages = new Set([0, totalPages - 1]);
+	for (let p = Math.max(0, current - 1); p <= Math.min(totalPages - 1, current + 1); ++p) {
+		pages.add(p);
+	}
+	const sorted = Array.from(pages).sort((a, b) => a - b);
+
+	let buttons = '<button type="button" class="button ghost small" data-page="' + (current - 1) + '"'
+		+ (current === 0 ? ' disabled' : '') + '>Trước</button>';
+	let prev = -1;
+	for (const p of sorted) {
+		if (prev !== -1 && p - prev > 1) {
+			buttons += '<span class="pagination-ellipsis">…</span>';
+		}
+		buttons += '<button type="button" class="button ' + (p === current ? 'secondary' : 'ghost') + ' small'
+			+ (p === current ? ' active' : '') + '" data-page="' + p + '"'
+			+ (p === current ? ' aria-current="page"' : '') + '>' + (p + 1) + '</button>';
+		prev = p;
+	}
+	buttons += '<button type="button" class="button ghost small" data-page="' + (current + 1) + '"'
+		+ (current >= totalPages - 1 ? ' disabled' : '') + '>Sau</button>';
+
+	return '<div class="pagination">'
+		+ '<span class="muted small">Trang ' + (current + 1) + ' / ' + totalPages + ' (' + totalItems + ' kết quả)</span>'
+		+ '<div class="pagination-pages">' + buttons + '</div>'
+		+ '</div>';
+}
+
+export function bindPagination(container, onPageChange) {
+	for (const button of container.querySelectorAll('.pagination [data-page]')) {
+		button.addEventListener('click', () => {
+			if (button.disabled) {
+				return;
+			}
+			const nextPage = Number.parseInt(button.dataset.page, 10);
+			if (Number.isFinite(nextPage) && nextPage >= 0) {
+				onPageChange(nextPage);
+			}
+		});
+	}
 }
 
 export function optionList(items, selectedValue, placeholder) {

@@ -4,11 +4,14 @@
 // bookings and role changes. Lists come back whole from the API; tables show the first MAX_ROWS rows.
 
 import {
-	api, session, render, isStale, handleSubmit, toast, confirmAction, openFormDialog,
+	api, apiPaged, session, render, isStale, handleSubmit, toast, confirmAction, openFormDialog,
 	escapeHtml, formatMoney, formatDate, formatDateTime, formatDuration, timeOf, todayInVietnam, addDays,
 	badge, icon, loadingMarkup, emptyState, optionList,
+	paginationMarkup, bindPagination,
 	BOOKING_STATUS, TRIP_STATUS, ACTIVE_STATUS, VEHICLE_STATUS, SEATS_TYPE, ROLES,
 } from './core.js';
+
+const ADMIN_BOOKINGS_PAGE_SIZE = 20;
 
 const MAX_ROWS = 200;
 
@@ -416,16 +419,18 @@ export async function bookingsAdminPage(context) {
 		+ '<button type="submit" class="button secondary">Tra cứu</button>'
 		+ '</form><div id="booking-table">' + loadingMarkup() + '</div></div>';
 
+	let page = 0;
 	const load = async () => {
 		const table = document.getElementById('booking-table');
 		table.innerHTML = loadingMarkup();
-		const bookings = await api('GET', '/admin/bookings' + filterQuery(filters));
+		const query = filterQuery(Object.assign({}, filters, { page: String(page), size: String(ADMIN_BOOKINGS_PAGE_SIZE) }));
+		const { data: bookings, totalItems } = await apiPaged('GET', '/admin/bookings' + query);
 		if (isStale(context.version)) {
 			return;
 		}
 		bookings.sort((left, right) => String(right.paymentStartTime || right.bookedAt).localeCompare(String(left.paymentStartTime || left.bookedAt)));
 		let rows = '';
-		for (const booking of bookings.slice(0, MAX_ROWS)) {
+		for (const booking of bookings) {
 			const seats = booking.seats && booking.seats.length > 0 ? escapeHtml(booking.seats.join(', ')) : booking.quantity + ' vé';
 			const cancellable = booking.status === 'PAYMENT_HOLDING' || booking.status === 'CONFIRMED';
 			rows += '<tr>'
@@ -444,7 +449,11 @@ export async function bookingsAdminPage(context) {
 			rows = emptyTable(8, 'Không có đơn nào khớp bộ lọc.');
 		}
 		table.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Mã vé</th><th>Hành khách</th><th>Chuyến</th><th>Chỗ</th><th class="numeric">Tổng tiền</th><th>Thời gian</th><th>Trạng thái</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-			+ tableFooter(Math.min(bookings.length, MAX_ROWS), bookings.length);
+			+ (paginationMarkup(page, ADMIN_BOOKINGS_PAGE_SIZE, totalItems) || tableFooter(bookings.length, totalItems));
+		bindPagination(table, (nextPage) => {
+			page = nextPage;
+			load();
+		});
 
 		for (const button of table.querySelectorAll('[data-cancel]')) {
 			button.addEventListener('click', async () => {
@@ -469,6 +478,7 @@ export async function bookingsAdminPage(context) {
 	document.getElementById('booking-filters').addEventListener('submit', (event) => {
 		event.preventDefault();
 		Object.assign(filters, Object.fromEntries(new FormData(event.target)));
+		page = 0;
 		load();
 	});
 	await load();

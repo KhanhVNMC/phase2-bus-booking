@@ -21,7 +21,9 @@ flowchart TB
     CACHE["Trip Cache Decorators + Invalidation Queue"] -.->|decorates| DOM
     EPH["Ephemeral Redis Repos"] -.->|implements| DOM
     SEC["Security (JWT, PBKDF2, HMAC OTP)"] -.->|implements| DOM
-    MAIL["ConsoleVerificationMailer"] -.->|implements| DOM
+    MAIL["Mailer (Console / SMTP)"] -.->|implements| DOM
+    PSP["PSP (Fake / Enrique)"] -.->|implements| DOM
+    PSP -.->|Webhook| API
     JPA --> PG[(PostgreSQL)]
     CACHE --> RD[(Redis 8.4+)]
     EPH --> RD
@@ -38,7 +40,7 @@ flowchart TB
 | Services | `impl/services/` | 8 lớp xử lý nghiệp vụ: Auth, User, Location, Operator, Vehicle, Route, Trip, Booking |
 | Durable Data | `impl/entities/durable/`, `impl/repos/durable/` | 8 Hibernate `@Entity` và 9 JPA repository |
 | Cache & Redis | `impl/repos/cached/`, `impl/repos/ephemeral/`, `impl/toolkit/` | Cache đọc chuyến công khai, hàng đợi xóa cache, lưu OTP và 3 primitive `RedisDict`, `RedisCounter`, `RedisLeaseDispenser` |
-| Security & Mail | `impl/security/`, `impl/externals/` | `HmacJwtTokens`, `HmacVerificationCodes`, `Pbkdf2PasswordHasher`, `ConsoleVerificationMailer` |
+| Security, Mail & PSP | `impl/security/`, `impl/externals/` | `HmacJwtTokens`, `HmacVerificationCodes`, `Pbkdf2PasswordHasher`, `ConsoleVerificationMailer`, `SmtpVerificationMailer`, `FakePaymentServiceProvider`, `EnriquePaymentServiceProvider` |
 | Utilities | `utils/` | `Snowflake` (ID 64-bit) và `Sputnik` (chuẩn hóa dữ liệu, ngày giờ `Asia/Ho_Chi_Minh`, `ObjectMapper`) |
 
 ### API layer

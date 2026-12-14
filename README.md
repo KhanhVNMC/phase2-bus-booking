@@ -41,6 +41,9 @@ flowchart TD
     P --> DB[(PostgreSQL)]
     B --> D
     B --> E[Console hoặc SMTP]
+    B --> PSP[PSP giả lập hoặc Enrique PSP]
+    PSP -->|Webhook| A
+    C -.->|Thanh toán| PSP
 ```
 
 | Thành phần | Công nghệ Phase 2 |
@@ -116,7 +119,9 @@ stateDiagram-v2
     ABANDONED_PAYMENT --> [*]
 ```
 
-Mặc định giữ ghế 900 giây. PSP mô phỏng cấp mã giao dịch và URL. Backend nhận kết quả tại `POST /api/payments/callback`. Có hai PSP: bản giả lập chạy trong backend (mặc định) và PSP Enrique chạy riêng (`tools/fake_psp.py`) có trang thanh toán thật; chọn bằng `PSP_STUB_ENABLED`. Xem [`tools/README.md`](tools/README.md).
+Mặc định giữ ghế 900 giây. PSP mô phỏng cấp mã giao dịch và URL. Backend nhận kết quả tại `POST /api/payments/callback`. Có hai PSP: bản giả lập chạy trong backend (mặc định) và PSP Enrique chạy riêng (`tools/fake_psp.py`); chọn bằng `PSP_STUB_ENABLED`. Xem [`tools/README.md`](tools/README.md).
+
+> **Lưu ý:** PSP Enrique là PSP giả lập nhưng mô phỏng đầy đủ luồng của một PSP thật (chạy độc lập qua HTTP, có trang thanh toán trên trình duyệt và gửi webhook callback có chữ ký), không kết nối ngân hàng hay xử lý giao dịch tiền thật.
 
 ## 5. Cài đặt và chạy local
 
@@ -248,15 +253,15 @@ Base URL mặc định: `http://localhost:8080`. API cần xác thực sử dụ
 | GET | `/api/auth/me`, `/api/users/me` | Xem hồ sơ |
 | PUT | `/api/users/me` | Cập nhật hồ sơ |
 | GET | `/api/locations` | Tìm địa điểm |
-| GET | `/api/trips` | Tìm chuyến theo `originId`, `destinationId`, `departureDate` |
+| GET | `/api/trips` | Tìm chuyến theo `originId`, `destinationId`, `departureDate` (hỗ trợ `page`, `size` và header `X-Total-Items`) |
 | GET | `/api/trips/{tripId}` | Chi tiết chuyến |
 | POST | `/api/v2/bookings` | Giữ ghế và trả URL thanh toán |
 | POST | `/api/bookings` | Đặt vé trực tiếp, tương thích Phase 1 |
 | POST | `/api/payments/callback` | Nhận kết quả từ PSP qua webhook có chữ ký |
 | GET | `/api/bookings/{bookingId}` | Chi tiết booking |
 | DELETE | `/api/bookings/{bookingId}` | Hủy booking |
-| GET | `/api/users/me/bookings` | Lịch sử đặt vé |
-| GET | `/api/admin/bookings` | Tra cứu booking |
+| GET | `/api/users/me/bookings` | Lịch sử đặt vé (hỗ trợ `page`, `size` và header `X-Total-Items`) |
+| GET | `/api/admin/bookings` | Tra cứu booking (hỗ trợ `page`, `size` và header `X-Total-Items`) |
 | GET, POST | `/api/admin/trips` | Danh sách, tạo chuyến |
 | PUT, DELETE | `/api/admin/trips/{tripId}` | Sửa, hủy chuyến |
 | GET, POST | `/api/admin/{locations,operators,routes,vehicles}` | Danh sách, tạo tài nguyên |

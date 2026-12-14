@@ -3,13 +3,17 @@
 // Customer pages: home, search results, seat selection, payment, bookings, account and authentication.
 
 import {
-	api, session, render, navigate, isStale, handleSubmit, toast, confirmAction,
+	api, apiPaged, session, render, navigate, isStale, handleSubmit, toast, confirmAction,
 	escapeHtml, formatMoney, formatDate, formatDateLong, formatDateTime, formatDuration, timeOf, datePartOf,
 	minutesBetween, todayInVietnam, addDays, weekdayShort, nowInVietnamMs,
 	badge, icon, loadingMarkup, emptyState, optionList,
+	parsePageParam, paginationMarkup, bindPagination,
 	BOOKING_STATUS, TRIP_STATUS, SEATS_TYPE, ROLES, initials,
 	rememberPaymentLink, paymentLinkFor, ApiError,
 } from './core.js';
+
+const SEARCH_PAGE_SIZE = 10;
+const BOOKINGS_PAGE_SIZE = 10;
 
 // Matches the backend default MAX_SEATS_PER_BOOKING; the server still enforces its own limit.
 const MAX_SEATS_PER_BOOKING = 6;
@@ -252,21 +256,33 @@ export async function searchPage(context) {
 	bindSearchForm();
 	renderDateStrip(from, to, date);
 
-	const params = new URLSearchParams({ departureDate: date });
+	const page = parsePageParam(context.query.get('page'));
+	const params = new URLSearchParams({ departureDate: date, page: String(page), size: String(SEARCH_PAGE_SIZE) });
 	if (from !== '') {
 		params.set('originId', from);
 	}
 	if (to !== '') {
 		params.set('destinationId', to);
 	}
-	const trips = await api('GET', '/trips?' + params.toString());
+	const { data: trips, totalItems } = await apiPaged('GET', '/trips?' + params.toString());
 	if (isStale(context.version)) {
 		return;
 	}
 
 	const fromName = locationName(locations, from, 'Mọi điểm đi');
 	const toName = locationName(locations, to, 'mọi điểm đến');
-	renderResults(trips, fromName + ' → ' + toName, date);
+	renderResults(trips, fromName + ' → ' + toName, date, {
+		page: page,
+		pageSize: SEARCH_PAGE_SIZE,
+		totalItems: totalItems,
+		onPageChange: (nextPage) => {
+			const nextParams = new URLSearchParams({ from: from, to: to, date: date });
+			if (nextPage > 0) {
+				nextParams.set('page', String(nextPage));
+			}
+			navigate('/search?' + nextParams.toString());
+		},
+	});
 }
 
 function locationName(locations, locationId, fallback) {
@@ -300,7 +316,7 @@ function renderDateStrip(from, to, selectedDate) {
 	}
 }
 
-function renderResults(trips, routeTitle, date) {
+function renderResults(trips, routeTitle, date, paging) {
 	const operators = [];
 	for (const trip of trips) {
 		if (operators.indexOf(trip.operatorName) === -1) {
@@ -372,6 +388,15 @@ function renderResults(trips, routeTitle, date) {
 		});
 	}
 	draw();
+	if (paging) {
+		const paginationHtml = paginationMarkup(paging.page, paging.pageSize, paging.totalItems);
+		if (paginationHtml !== '') {
+			const pager = document.createElement('div');
+			pager.innerHTML = paginationHtml;
+			results.appendChild(pager);
+			bindPagination(pager, paging.onPageChange);
+		}
+	}
 }
 
 function checkedValues(container, name) {
@@ -886,7 +911,8 @@ export async function bookingsPage(context) {
 	render('<div class="container page"><div class="page-head"><div><h1>Vé của tôi</h1><p class="muted">Theo dõi, thanh toán và huỷ các đơn đặt vé.</p></div></div>'
 		+ '<div id="bookings">' + loadingMarkup('Đang tải danh sách vé...') + '</div></div>');
 
-	const bookings = await api('GET', '/users/me/bookings');
+	const page = parsePageParam(context.query.get('page'));
+	const { data: bookings, totalItems } = await apiPaged('GET', '/users/me/bookings?page=' + page + '&size=' + BOOKINGS_PAGE_SIZE);
 	const tripIds = [];
 	for (const booking of bookings) {
 		tripIds.push(booking.tripId);
@@ -930,7 +956,19 @@ export async function bookingsPage(context) {
 		if (items === '') {
 			items = emptyState('ticket', 'Không có vé nào ở mục này', 'Các đơn đặt vé phù hợp sẽ hiển thị tại đây.');
 		}
-		container.innerHTML = tabsMarkup + '<div class="card">' + items + '</div>';
+		container.innerHTML = tabsMarkup + '<div class="card">' + items
+			+ paginationMarkup(page, BOOKINGS_PAGE_SIZE, totalItems) + '</div>';
+		bindPagination(container, (nextPage) => {
+			const nextParams = new URLSearchParams();
+			if (nextPage > 0) {
+				nextParams.set('page', String(nextPage));
+			}
+			if (activeTab) {
+				nextParams.set('tab', activeTab);
+			}
+			const qs = nextParams.toString();
+			navigate('/bookings' + (qs ? '?' + qs : ''));
+		});
 
 		for (const tabButton of container.querySelectorAll('.tab')) {
 			tabButton.addEventListener('click', () => {
