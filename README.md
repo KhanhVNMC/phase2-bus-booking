@@ -116,7 +116,7 @@ stateDiagram-v2
     ABANDONED_PAYMENT --> [*]
 ```
 
-Mặc định giữ ghế 900 giây. PSP mô phỏng cấp mã giao dịch và URL. Backend nhận kết quả tại `POST /api/payments/callback`.
+Mặc định giữ ghế 900 giây. PSP mô phỏng cấp mã giao dịch và URL. Backend nhận kết quả tại `POST /api/payments/callback`. Có hai PSP: bản giả lập chạy trong backend (mặc định) và PSP Enrique chạy riêng (`tools/fake_psp.py`) có trang thanh toán thật; chọn bằng `PSP_STUB_ENABLED`. Xem [`tools/README.md`](tools/README.md).
 
 ## 5. Cài đặt và chạy local
 
@@ -177,6 +177,8 @@ $rng.Dispose()
 | `VERIFICATION_MAX_ATTEMPTS` | 5 |
 | `VERIFICATION_RESEND_COOLDOWN_SECONDS` | 60 giây |
 | `JWT_TTL_SECONDS` | 3600 giây |
+| `PSP_STUB_ENABLED` | `true`: PSP giả lập trong backend; `false`: PSP Enrique qua HTTP |
+| `PSP_BASE_URL` | `http://localhost:9090`; địa chỉ PSP Enrique khi tắt bản giả lập |
 
 Xem toàn bộ cấu hình trong [`ApplicationConfig.java`](src/main/java/dev/busbooking/composition/ApplicationConfig.java).
 
@@ -213,6 +215,15 @@ docker compose ps
 ```
 
 Khi backend đã khởi động, chạy `Invoke-RestMethod http://localhost:8086/api/health`. Kết quả mong đợi là `status` có giá trị `UP`. Mở [Mailpit](http://localhost:8026) để đọc email chứa mã OTP.
+
+Để chạy kèm PSP Enrique, bỏ comment **cả hai** dòng sau trong `.env` rồi chạy lại `docker compose up -d --build`:
+
+```
+COMPOSE_PROFILES=enrique
+PSP_STUB_ENABLED=false
+```
+
+Dịch vụ `enrique-psp` lắng nghe tại `http://localhost:9090` (`ENRIQUE_PSP_PORT`), lưu trạng thái trong volume `enrique_data`, và gửi callback tới `backend`. Nếu chỉ đặt một trong hai dòng, PSP chạy mà không được dùng, hoặc backend gọi tới PSP không tồn tại và mọi lượt giữ ghế đều thất bại. Cần Docker Compose 2.20 trở lên.
 
 ## 6. REST API
 

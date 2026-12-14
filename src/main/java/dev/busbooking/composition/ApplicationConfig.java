@@ -117,6 +117,10 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private boolean smtpStarttls = envBoolean("SMTP_STARTTLS", false);
 	private int smtpTimeoutMs = envInt("SMTP_TIMEOUT_MS", 5_000);
 	
+	// PSP
+	private boolean pspStubEnabled = envBoolean("PSP_STUB_ENABLED", true); // true: in-process FakePaymentServiceProvider, false: Enrique PSP over HTTP.
+	private String pspBaseUrl = env("PSP_BASE_URL", "http://localhost:9090"); // Enrique PSP, used only when the stub is off.
+
 	// REFUND ISSUER (unstamped REFUND_OUT rows are retried every tick until the PSP takes them, no give-up)
 	private int refundIssueIntervalMs = envInt("REFUND_ISSUE_INTERVAL_MS", 60_000); // refunds take days to land anyway
 	

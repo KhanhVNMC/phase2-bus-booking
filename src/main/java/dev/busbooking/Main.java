@@ -15,6 +15,7 @@ import dev.busbooking.composition.Repeater;
 import dev.busbooking.impl.repos.cached.TripCacheInvalidationQueue;
 import dev.busbooking.impl.externals.AsyncVerificationMailer;
 import dev.busbooking.impl.externals.ConsoleVerificationMailer;
+import dev.busbooking.impl.externals.EnriquePaymentServiceProvider;
 import dev.busbooking.impl.externals.FakePaymentServiceProvider;
 import dev.busbooking.impl.externals.SmtpVerificationMailer;
 import dev.busbooking.impl.repos.cached.CacheTicketingBookingRepository;
@@ -44,6 +45,7 @@ import dev.busbooking.impl.services.TripService;
 import dev.busbooking.impl.services.UserService;
 import dev.busbooking.impl.services.VehicleService;
 import dev.busbooking.impl.toolkit.HibernateToolkit;
+import dev.busbooking.domain.externals.IPaymentServiceProvider;
 import dev.busbooking.domain.externals.IVerificationMailer;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
 import dev.busbooking.domain.repos.durable.ITripPublicViewRepository;
@@ -111,7 +113,14 @@ public class Main {
 			var routeService = new RouteService(routeRepo, locationRepo);
 			var vehicleService = new VehicleService(vehicleRepo, operatorRepo);
 			var tripService = new TripService(config, tripRepo, tripViewRepo, routeRepo, vehicleRepo, ledgerRepo);
-			var psp = new FakePaymentServiceProvider("shit.com");
+			IPaymentServiceProvider psp;
+			if (config.isPspStubEnabled()) {
+				psp = new FakePaymentServiceProvider("shit.com");
+				System.out.println("[system] PSP is the in-process stub");
+			} else {
+				psp = new EnriquePaymentServiceProvider(config.getPspBaseUrl());
+				System.out.println("[system] PSP is Enrique (" + config.getPspBaseUrl() + ")");
+			}
 			var bookingService = new BookingService(
 				config, hibernateToolkit, bookingRepo, tripRepo, userRepo, ledgerRepo, psp
 			);

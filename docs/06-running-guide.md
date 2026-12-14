@@ -77,6 +77,8 @@ Những lần khởi động lại sau chỉ cần chạy `docker start busbooki
 | Bootstrap | `BOOTSTRAP_SUPER_ADMIN_EMAIL` | `""` | Nếu đặt và DB chưa có `SUPER_ADMIN`, tự tạo tài khoản `SUPER_ADMIN` đã xác minh email lúc khởi động |
 | Bootstrap | `BOOTSTRAP_SUPER_ADMIN_PASSWORD` | `""` | Mật khẩu từ 8 đến 128 ký tự cho tài khoản quản trị được tạo lúc khởi động |
 | Bootstrap | `BOOTSTRAP_SUPER_ADMIN_FULL_NAME`, `BOOTSTRAP_SUPER_ADMIN_PHONE` | `Super Admin`, `0900000000` | Họ tên và số điện thoại Việt Nam |
+| PSP | `PSP_STUB_ENABLED` | `true` | `true`: PSP giả lập chạy trong tiến trình backend; `false`: gọi PSP Enrique (`tools/fake_psp.py`) qua HTTP |
+| PSP | `PSP_BASE_URL` | `http://localhost:9090` | Địa chỉ PSP Enrique, chỉ dùng khi `PSP_STUB_ENABLED=false` |
 
 ### Các biến tinh chỉnh tùy chọn
 
@@ -177,6 +179,14 @@ Invoke-RestMethod http://localhost:8080/api/health
 4. `GET /api/auth/me`, `GET /api/locations`, `GET /api/trips` - kiểm tra xác thực và tra cứu công khai.
 5. Dùng tài khoản `SUPER_ADMIN` (hoặc `ADMIN`) tạo `Location`, `Operator`, `Vehicle`, `Route`, `Trip`.
 6. Gọi `POST /api/v2/bookings` để giữ ghế. PSP gửi kết quả tới `POST /api/payments/callback`. Gọi `DELETE /api/bookings/{bookingId}` để hủy trước hạn chốt.
+
+**Thanh toán qua PSP Enrique (tùy chọn).** Mặc định backend dùng PSP giả lập trong tiến trình, `paymentUrl` trả về không mở được. Để thanh toán thật trên trình duyệt, chạy PSP Enrique với cùng `PSP_WEBHOOK_SECRET` của backend, rồi khởi động backend với `PSP_STUB_ENABLED=false`:
+
+```powershell
+python tools\fake_psp.py --backend http://localhost:8080 serve --proper-pay
+```
+
+Mở `paymentUrl` trong phản hồi giữ ghế và bấm PAY; PSP gửi callback có chữ ký tới backend. Endpoint và tham số của PSP được mô tả trong [`../tools/README.md`](../tools/README.md).
 
 Khi chạy các file mẫu trong `requests/*.http`, đổi `@baseUrl` sang `http://localhost:8080` và thay các ID mẫu bằng Snowflake ID thật trả về từ API.
 

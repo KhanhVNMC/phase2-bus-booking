@@ -36,6 +36,27 @@ services:
       timeout: 3s
       retries: 20
 
+  # Enrique PSP (tools/fake_psp.py). Starts only with the enrique profile:
+  #   COMPOSE_PROFILES=enrique and PSP_STUB_ENABLED=false, set together.
+  enrique-psp:
+    image: python:3.13-alpine
+    restart: unless-stopped
+    profiles: ["enrique"]
+    ports:
+      - "127.0.0.1:${ENRIQUE_PSP_PORT:-9090}:9090"
+    environment:
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:?Set PSP_WEBHOOK_SECRET}
+    volumes:
+      - ./tools:/tools:ro
+      - enrique_data:/data
+    # paymentUrl must be reachable from the host browser, so it uses the published port.
+    command: >
+      python -u /tools/fake_psp.py --backend http://backend:8080
+      serve --host 0.0.0.0 --port 9090
+      --public-url http://localhost:${ENRIQUE_PSP_PORT:-9090}
+      --state-file /data/enrique_psp_state.json
+      ${ENRIQUE_PSP_ARGS---proper-pay}
+
   backend:
     restart: unless-stopped
     build: .
@@ -56,7 +77,12 @@ services:
       SMTP_FROM: "${SMTP_FROM:-no-reply@busbooking.local}"
       SMTP_AUTH: "false"
       SMTP_STARTTLS: "false"
+      PSP_STUB_ENABLED: "${PSP_STUB_ENABLED:-true}"
+      PSP_BASE_URL: http://enrique-psp:9090
     depends_on:
+      enrique-psp:
+        condition: service_started
+        required: false # absent unless the enrique profile is active
       mailpit:
         condition: service_healthy
       postgres:
@@ -66,3 +92,4 @@ services:
 
 volumes:
   phase2_data:
+  enrique_data:
