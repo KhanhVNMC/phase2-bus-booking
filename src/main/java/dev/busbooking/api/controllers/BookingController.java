@@ -1,5 +1,8 @@
-package dev.busbooking.api;
+package dev.busbooking.api.controllers;
 
+import dev.busbooking.api.APIUtils;
+import dev.busbooking.api.Access;
+import dev.busbooking.api.dto.ResponseMapper;
 import dev.busbooking.api.dto.inbound.BookingRequest;
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.PaymentOutcome;
@@ -30,9 +33,7 @@ public class BookingController {
 		router.get("/api/bookings/{bookingId}", this::get, Access.LOGGED_IN);
 		router.delete("/api/bookings/{bookingId}", this::cancel, Access.LOGGED_IN);
 		router.get("/api/users/me/bookings", this::history, Access.USER);
-		router.get("/api/admin/bookings", this::adminList, Access.ADMIN);
 		router.post("/api/v2/bookings", this::create, Access.USER);
-		
 		// DEPRECATED: this is FOR PHASE 1 BACKWARDS COMPATIBLITY
 		if (this.settings.isApiV1Enabled()) {
 			router.post("/api/bookings", this::legacyCreate, Access.USER);
@@ -41,6 +42,7 @@ public class BookingController {
 				throw ServiceException.failed(ServiceFailure.GONE, "Legacy booking is disabled on this server, use POST /api/v2/bookings");
 			}, Access.PUBLIC);
 		}
+		router.get("/api/admin/bookings", this::adminList, Access.ADMIN);
 	}
 	
 	// phase 2 proper behavior: a hold + the gateway link

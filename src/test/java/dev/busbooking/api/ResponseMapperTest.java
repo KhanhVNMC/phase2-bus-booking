@@ -12,6 +12,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.busbooking.api.dto.ResponseMapper;
 import dev.busbooking.api.dto.outbound.BookingHistoryResponse;
 import dev.busbooking.api.dto.outbound.BookingResponse;
 import dev.busbooking.api.dto.outbound.LocationResponse;

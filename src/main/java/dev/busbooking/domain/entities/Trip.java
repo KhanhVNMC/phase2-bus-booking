@@ -23,4 +23,12 @@ public record Trip(
 	
 	int openSeatingBooked, // blind if ASSIGNED_SEATING
 	SeatSet assignedSeatingBooked // bit i -> assignedSeatNames[i]; blind if OPEN_SEATING
-) {}
+) {
+	public boolean hasSalesClosed() {
+		return this.hasSalesClosed(System.currentTimeMillis());
+	}
+	
+	public boolean hasSalesClosed(long now) {
+		return now >= this.departureTime() - this.bookingCutoffMinutes() * 60_000L;
+	}
+}

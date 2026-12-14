@@ -22,6 +22,7 @@ public record TripResponse(
 	int availableSeats,
 	TripStatus status,
 	// == PHASE 2 EXCLUSIVE FIELDS BEGIN ==
+	boolean salesClosed, // cutoff (go 2 Trip to see)
 	SeatsType seatsType,
 	int totalSeats,
 	List<String> assignedSeatNames, // ASSIGNED_SEATING: the seat map, empty otherwise

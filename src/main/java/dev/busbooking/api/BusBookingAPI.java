@@ -2,6 +2,11 @@ package dev.busbooking.api;
 
 import java.time.LocalDateTime;
 
+import dev.busbooking.api.controllers.AdminResourceController;
+import dev.busbooking.api.controllers.AuthController;
+import dev.busbooking.api.controllers.BookingController;
+import dev.busbooking.api.controllers.PaymentController;
+import dev.busbooking.api.controllers.TripController;
 import dev.busbooking.api.dto.outbound.ErrorResponse;
 import dev.busbooking.domain.consts.ServiceFailure;
 import dev.busbooking.domain.services.ServiceException;
@@ -106,6 +111,7 @@ public class BusBookingAPI {
 			case EMAIL_ALREADY_EXISTS:
 			case ACCOUNT_NOT_ELIGIBLE:
 			case TRIP_CONFLICT:
+			case TRIP_SALES_CLOSED:
 			case INSUFFICIENT_SEATS:
 			case CONFLICT: return HttpStatus.CONFLICT;
 			case GONE: return HttpStatus.GONE;
