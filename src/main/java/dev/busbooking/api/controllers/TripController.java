@@ -1,13 +1,17 @@
-package dev.busbooking.api;
+package dev.busbooking.api.controllers;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.busbooking.api.APIUtils;
+import dev.busbooking.api.Access;
+import dev.busbooking.api.dto.ResponseMapper;
 import dev.busbooking.api.dto.inbound.TripRequest;
 import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.services.ITripService;
+import dev.busbooking.utils.QWordPtr;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.router.JavalinDefaultRoutingApi;
@@ -31,15 +35,20 @@ public class TripController {
     }
 
     // ?originId=&destinationId=&departureDate=yyyy-MM-dd, all optional like phase 1
+    // &page=PAGE&size=SIZE
     public void search(Context ctx) {
-        long[] window = Venera.dayWindow(ctx.queryParam("departureDate"), "departureDate");
-        ctx.json(ResponseMapper.trips(tripService.searchPublic(
-            APIUtils.queryId(ctx, "originId"),
-            APIUtils.queryId(ctx, "destinationId"),
-            window == null ? null : window[0],
-            window == null ? null : window[1]
-        )));
-    }
+		long[] window = Venera.dayWindow(ctx.queryParam("departureDate"), "departureDate");
+		QWordPtr outTotal = new QWordPtr();
+		ctx.json(ResponseMapper.trips(tripService.searchPublic(outTotal,
+			APIUtils.queryId(ctx, "originId"),
+			APIUtils.queryId(ctx, "destinationId"),
+			window == null ? null : window[0],
+			window == null ? null : window[1],
+			APIUtils.queryPageIndex(ctx), // optional, if nil return everything
+			APIUtils.queryPageSize(ctx) // same thing
+		)));
+		APIUtils.headerTotalItems(ctx, outTotal);
+	}
 
     public void get(Context ctx) {
         ctx.json(ResponseMapper.trip(tripService.getPublic(APIUtils.pathId(ctx, "tripId"))));

@@ -19,6 +19,7 @@ import dev.busbooking.impl.entities.durable.UserEntity;
 import dev.busbooking.impl.entities.durable.VehicleEntity;
 import dev.busbooking.impl.repos.durable.JPABookingRepository;
 
+import org.flywaydb.core.Flyway;
 import org.hibernate.cfg.JdbcSettings;
 import org.hibernate.jpa.HibernatePersistenceConfiguration;
 
@@ -49,6 +50,10 @@ public final class HibernateRuntime implements AutoCloseable {
 		this.dataSource = new HikariDataSource(createPoolConfig(config));
 		EntityManagerFactory entityManagerFactory = null;
 		try {
+			// flyway only runs under validate, dont do that in other modes, it'd blow up
+			if (config.getDatabaseSchemaMode().equals("validate")) {
+				migrateSchema(this.dataSource);
+			}
 			entityManagerFactory = new HibernatePersistenceConfiguration(config.getDatabaseName())
 				.transactionType(PersistenceUnitTransactionType.RESOURCE_LOCAL)
 				.managedClasses(MANAGED_ENTITIES)
@@ -61,7 +66,11 @@ public final class HibernateRuntime implements AutoCloseable {
 				)
 			.createEntityManagerFactory();
 			ensurePostgresExtensions(entityManagerFactory, config.isDatabaseInstallExtensions());
-			ensurePartialIndexes(entityManagerFactory);
+			// only install partial indexes if hibernate is the one doing the db shit
+			// otherwise the migration does its job, go figure
+			if (config.getDatabaseSchemaMode().equals("update")) {
+				ensurePartialIndexes(entityManagerFactory);
+			}
 		} catch (RuntimeException e) {
 			if (entityManagerFactory != null) {
 				entityManagerFactory.close();
@@ -100,6 +109,15 @@ public final class HibernateRuntime implements AutoCloseable {
 				throw e;
 			}
 		}
+	}
+	
+	// flyway owns the schema (phase 1 V1..V16, then phase 2 from V17), hibernate only validates it after
+	private static void migrateSchema(HikariDataSource dataSource) {
+		Flyway flyway = Flyway.configure()
+			.dataSource(dataSource)
+			.locations("classpath:db/migration")
+			.load();
+		flyway.migrate();
 	}
 	
 	// hibernate annotations cannot declare a partial index, so these are made by hand

@@ -1,4 +1,4 @@
-package dev.busbooking.api;
+package dev.busbooking.api.dto;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -99,8 +99,10 @@ public class ResponseMapper {
 			view.vehicleType(), view.operatorName(),
 			Sputnik.timeFmtLocal(trip.departureTime()),
 			Sputnik.timeFmtLocal(trip.arrivalTime()),
-			trip.price(), view.availableSeats(),
-			trip.status(), trip.seatsType(),
+			trip.price(), view.availableSeats(), trip.status(),
+			// PHASE 2 EXCLUSIVE FIELDS
+			trip.hasSalesClosed(),
+			trip.seatsType(),
 			trip.totalSeats(), trip.seatsType() == SeatsType.ASSIGNED_SEATING ? trip.assignedSeatNames() : List.of(),
 			view.bookedSeatNames()
 		);

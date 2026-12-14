@@ -6,8 +6,8 @@
 
 - Cho phép người dùng đăng ký tài khoản, xác minh email bằng mã OTP 6 chữ số và đăng nhập bằng JWT.
 - Tra cứu địa điểm (hỗ trợ tìm tiếng Việt không dấu), tìm kiếm chuyến xe theo điểm đi, điểm đến, ngày khởi hành và xem chi tiết giá vé, tình trạng ghế.
-- Hỗ trợ hai kiểu bán ghế trên chuyến: bán theo số lượng (`OPEN_SEATING`) và chọn ghế cụ thể (`ASSIGNED_SEATING`), kết hợp cơ chế giữ chỗ chờ thanh toán (`PAYMENT_HOLDING`) và hạn chốt đặt/hủy vé.
-- Giữ tính nhất quán số ghế và vị trí ghế khi nhiều người đặt hoặc hủy cùng lúc, đồng thời tăng tốc truy vấn đọc chuyến công khai bằng cache trên Redis.
+- Với `OPEN_SEATING`, khách chọn số lượng ghế. Với `ASSIGNED_SEATING`, khách chọn ghế cụ thể. Khi đặt qua API v2, vé ở trạng thái `PAYMENT_HOLDING` trong lúc chờ thanh toán. Mỗi chuyến có hạn chót đặt và hủy vé.
+- Khi nhiều khách cùng đặt hoặc hủy vé, hệ thống phải cập nhật số ghế trống sau mỗi giao dịch và không bán quá sức chứa của xe. Với chuyến cho chọn ghế, mỗi ghế chỉ được giữ hoặc bán cho một khách tại một thời điểm.
 - Cho phép quản trị viên quản lý nhà xe, địa điểm, phương tiện (kèm sơ đồ ghế), tuyến đường, chuyến xe và tra cứu booking.
 - Phân quyền theo vai trò (`USER`, `ADMIN`, `SUPER_ADMIN`) và kiểm tra quyền sở hữu trên từng booking.
 
@@ -17,15 +17,14 @@
 
 - Tài khoản và bảo mật: đăng ký, xác minh/gửi lại OTP email, đăng nhập JWT, xem/cập nhật hồ sơ, bootstrap tài khoản `SUPER_ADMIN` đầu tiên, phân quyền `USER` / `ADMIN` / `SUPER_ADMIN`.
 - Tra cứu công khai: kiểm tra trạng thái hệ thống (`/api/health`), tìm địa điểm, tìm chuyến xe và xem chi tiết chuyến (kèm danh sách ghế trống/ghế đã đặt với chuyến chọn ghế).
-- Đặt vé: tạo booking giữ chỗ (`PAYMENT_HOLDING`) hoặc xác nhận trực tiếp (`?legacy`), xem lịch sử và chi tiết booking, hủy booking trước hạn chốt và giải phóng ghế (tự tạo bản ghi hoàn tiền nếu booking đã `CONFIRMED`).
+- Đặt vé: giữ ghế qua `POST /api/v2/bookings` hoặc xác nhận trực tiếp qua `POST /api/bookings`. Khách xem lịch sử và hủy trước giờ chốt.
 - Quản trị danh mục: xem, tạo và cập nhật nhà xe, địa điểm, phương tiện (có tùy chọn sơ đồ ghế `seatLabels`), tuyến đường cùng các ràng buộc trạng thái.
 - Quản trị vận hành: xem, tạo, cập nhật chuyến xe (hỗ trợ đổi phương tiện, khóa ghế không bán `maskedSeatNames`, đặt hạn chốt `bookingCutoffMinutes`), hủy chuyến kèm tự động xử lý booking liên quan và tra cứu booking toàn hệ thống.
 - Quản lý vai trò: chỉ `SUPER_ADMIN` được nâng/hạ vai trò giữa `USER` và `ADMIN`.
 
 ### 1.2.2. Ngoài phạm vi
 
-- Cổng thanh toán trực tuyến, trang thanh toán/webhook xác nhận thanh toán và worker xử lý hoàn tiền hoặc quét hold hết hạn tự động (tầng service/repository đã có sẵn hàm hỗ trợ và bảng `refunds`, chưa nối vào HTTP server và lịch chạy nền).
-- Gửi email qua máy chủ SMTP thật (mã OTP hiện in ra console qua `ConsoleVerificationMailer` để tiện test local).
+- Xử lý tiền thật qua nhà cung cấp thanh toán bên ngoài.
 - Ứng dụng frontend/mobile hoàn chỉnh.
 - Hệ thống nhân viên nhà xe riêng (`STAFF`), đánh giá, khuyến mãi, trò chuyện và thông báo thời gian thực.
 - Xóa vật lý dữ liệu nền tảng (nhà xe, địa điểm, phương tiện, tuyến đường, chuyến xe) và API quản trị danh sách hoặc khóa/mở tài khoản người dùng.
@@ -72,15 +71,15 @@ Các mã **FR** mô tả khả năng nghiệp vụ, không tương ứng một-m
 
 ### 1.4.3. Đặt vé, giữ chỗ và hủy vé
 
-**FR-11 - Tạo booking giữ chỗ.** Người dùng đã đăng nhập chọn số lượng ghế (với `OPEN_SEATING`) hoặc danh sách tên ghế (với `ASSIGNED_SEATING`). Nếu bỏ trống tên/số điện thoại hành khách, hệ thống tự điền theo hồ sơ tài khoản. Booking mới có trạng thái `PAYMENT_HOLDING`, lưu kèm `paymentToken` trên Redis và trả về `paymentUrl`.
+**FR-11 - Tạo booking giữ chỗ.** Tài khoản `USER` chọn số lượng hoặc tên ghế theo kiểu bán của chuyến. Nếu bỏ trống thông tin hành khách, hệ thống dùng hồ sơ người mua. Booking mới có trạng thái `PAYMENT_HOLDING`, API trả đường dẫn thanh toán `paymentUrl`.
 
-**FR-12 - Đặt vé trực tiếp (`?legacy`).** Khi truyền tham số query `?legacy`, booking được xác nhận thẳng sang `CONFIRMED` mà không qua bước giữ chỗ, dùng cho chế độ tương thích và đo tải.
+**FR-12 - Đặt vé trực tiếp.** Khi bật `LEGACY_ENABLE_PHASE_1_API`, `POST /api/bookings` tạo vé `CONFIRMED` theo cách của Phase 1.
 
 **FR-13 - Kiểm soát ghế đồng thời và giới hạn giữ chỗ.** Hệ thống đảm bảo không bán vượt số ghế trống hoặc bán trùng một ghế chỉ định khi có nhiều yêu cầu đồng thời. Mỗi người dùng chỉ được giữ tối đa một booking `PAYMENT_HOLDING` cùng lúc.
 
 **FR-14 - Xem booking.** Người dùng xem lịch sử và chi tiết booking của chính mình. `ADMIN` và `SUPER_ADMIN` được tra cứu booking toàn hệ thống theo người dùng, chuyến xe hoặc trạng thái.
 
-**FR-15 - Hủy booking.** Chủ booking hoặc `ADMIN`/`SUPER_ADMIN` được hủy booking trước hạn chốt `bookingCutoffMinutes` của chuyến. Booking `PAYMENT_HOLDING` chuyển thành `ABANDONED_PAYMENT` và nhả ghế ngay; booking `CONFIRMED` chuyển thành `CANCELLED`, nhả ghế và tạo bản ghi hoàn tiền (`Refund` ở trạng thái `PENDING`) trong cùng giao dịch.
+**FR-15 - Hủy booking.** Chủ vé hoặc quản trị viên có thể hủy trước giờ chốt. Hệ thống trả ghế ngay. Nếu đã thu tiền, hệ thống lập yêu cầu hoàn toàn bộ số tiền trong cùng giao dịch.
 
 ### 1.4.4. Quản trị danh mục và vận hành
 
@@ -93,6 +92,12 @@ Các mã **FR** mô tả khả năng nghiệp vụ, không tương ứng một-m
 **FR-19 - Quản lý tuyến đường.** `ADMIN`/`SUPER_ADMIN` xem, tạo và cập nhật tuyến có hướng `(originId, destinationId)` với thời gian dự kiến. Điểm đầu/cuối bị khóa khi tuyến đã từng có chuyến; không cho chuyển sang `INACTIVE` khi còn chuyến đang chạy hoặc đã lên lịch.
 
 **FR-20 - Quản lý chuyến xe.** `ADMIN`/`SUPER_ADMIN` xem, tạo, cập nhật (chỉ khi `SCHEDULED` và chưa khởi hành) và hủy chuyến (`SCHEDULED` hoặc `IN_PROGRESS`). Khi hủy chuyến, hệ thống tự động hủy giữ chỗ/booking liên quan và tạo yêu cầu hoàn tiền cho các booking đã thanh toán.
+
+**FR-21 - Xử lý kết quả thanh toán.** Hệ thống kiểm tra chữ ký webhook của cổng thanh toán mô phỏng. Nếu thanh toán thành công khi lượt giữ còn hiệu lực, vé chuyển sang `CONFIRMED`. Nếu tiền đến sau khi lượt giữ hết hiệu lực, hệ thống lập yêu cầu hoàn tiền. Mỗi giao dịch chỉ được chốt một lần.
+
+**FR-22 - Thu hồi ghế quá hạn.** Mặc định, cứ 30 giây hệ thống kiểm tra các lượt giữ. Lượt giữ quá 15 phút mà vẫn chờ thanh toán chuyển sang `ABANDONED_PAYMENT`. Khách khác có thể đặt lại ghế nếu chuyến còn mở bán.
+
+**FR-23 - Cập nhật trạng thái chuyến.** Mặc định, mỗi phút hệ thống đối chiếu giờ hiện tại với lịch chạy. Chuyến chuyển từ `SCHEDULED` sang `IN_PROGRESS` khi đến giờ khởi hành và sang `COMPLETED` khi đến giờ kết thúc theo lịch.
 
 ## 1.5. Quy tắc nghiệp vụ (Business Rules)
 
@@ -109,7 +114,7 @@ Các mã **FR** mô tả khả năng nghiệp vụ, không tương ứng một-m
 | **BR-09** | Booking chỉ tạo được cho chuyến `SCHEDULED`, trước hạn chốt `bookingCutoffMinutes` (mặc định 15 phút, tối thiểu 10 phút, tối đa 24 giờ trước giờ đi) và tối đa 6 ghế mỗi đơn (theo cấu hình). |
 | **BR-10** | Mỗi tài khoản chỉ được có tối đa một booking ở trạng thái `PAYMENT_HOLDING` tại cùng một lúc. |
 | **BR-11** | Booking giữ cố định `unitPrice` và `totalAmount` lúc đặt; đổi giá chuyến sau đó không làm đổi giá trị booking cũ. |
-| **BR-12** | Hủy booking chỉ hợp lệ trước `bookingCutoffMinutes` của chuyến. Hủy `PAYMENT_HOLDING` -> `ABANDONED_PAYMENT` (không hoàn tiền); hủy `CONFIRMED` -> `CANCELLED` (tạo bản ghi hoàn tiền toàn phần). Hủy lặp trả `409`. |
+| **BR-12** | Hủy trước giờ chốt. Lượt giữ chuyển sang `ABANDONED_PAYMENT`. Vé đã xác nhận chuyển sang `CANCELLED` và được lập khoản hoàn nếu có giao dịch thu thành công. Hủy vé đã hủy trả `400`. |
 | **BR-13** | Cập nhật chuyến chỉ áp dụng khi `SCHEDULED` và chưa khởi hành; `seatsType` và `bookingCutoffMinutes` bất biến. Đổi xe trên `ASSIGNED_SEATING` không được làm giảm tổng số ghế mở bán; đổi `totalSeats` trên `OPEN_SEATING` không được nhỏ hơn số ghế đã đặt. |
 | **BR-14** | Hủy chuyến áp dụng cho chuyến `SCHEDULED` hoặc `IN_PROGRESS`: chuyển chuyến sang `CANCELLED`, bỏ các booking `PAYMENT_HOLDING` sang `ABANDONED_PAYMENT`, hủy các booking `CONFIRMED` sang `CANCELLED` và tạo bản ghi hoàn tiền cho từng đơn đã thanh toán. |
 | **BR-15** | Tất cả ID thực thể là Snowflake 64-bit, trả về dạng chuỗi trong JSON để tránh sai số trên client JavaScript. |
@@ -123,7 +128,7 @@ flowchart TD
     A["Nhập thông tin đăng ký"] --> B{"Dữ liệu hợp lệ, email chưa tồn tại?"}
     B -- Không --> X["Trả lỗi 400 hoặc 409"]
     B -- Có --> C["Tạo USER chưa xác minh"]
-    C --> D["Lưu HMAC OTP lên Redis và in mã ra console"]
+    C --> D["Lưu HMAC OTP vào Redis, gửi mã qua console hoặc SMTP"]
     D --> E["Nhập OTP hoặc yêu cầu gửi lại"]
     E --> F{"Số lần thử <= 5 và OTP khớp?"}
     F -- Không --> G["Trả 400 hoặc 429 (hủy mã nếu quá 5 lần)"]
@@ -159,10 +164,10 @@ flowchart TD
     B --> C["Kiểm tra chuyến SCHEDULED và trước hạn cutoff"]
     C --> D{"Đủ ghế và chưa có hold khác?"}
     D -- Không --> E["Từ chối booking (409)"]
-    D -- Có --> F["Transaction DB: giữ ghế nguyên tử và lưu Booking"]
-    F --> G{"Dùng chế độ ?legacy?"}
+    D -- Có --> F["Giữ ghế và lưu booking trong cùng giao dịch"]
+    F --> G{"Dùng API đặt vé Phase 1?"}
     G -- Có --> H["Trả 201 BookingResponse (CONFIRMED)"]
-    G -- Không --> I["Lưu paymentToken vào Redis, trả 201 (PAYMENT_HOLDING + paymentUrl)"]
+    G -- Không --> I["Ghi khoản thu chờ xử lý, trả 201 và paymentUrl"]
 ```
 
 ### BF-04 - Hủy booking
@@ -174,8 +179,8 @@ flowchart TD
     C -- Không --> X["Trả 403 hoặc 409"]
     C -- Có --> D{"Trạng thái booking?"}
     D -- PAYMENT_HOLDING --> E["Đổi ABANDONED_PAYMENT và nhả ghế"]
-    D -- CONFIRMED --> F["Đổi CANCELLED, nhả ghế và tạo Refund PENDING"]
-    D -- Khác --> Y["Trả 409 Conflict"]
+    D -- CONFIRMED --> F["Đổi CANCELLED, nhả ghế và lập khoản hoàn nếu đã thu tiền"]
+    D -- Khác --> Y["Vé đã hủy hoặc đã bỏ giữ, trả 400"]
     E --> G["Đưa tripId vào hàng đợi xóa cache, trả 200"]
     F --> G
 ```
@@ -190,13 +195,13 @@ flowchart TD
     B -->|Cập nhật| E["Kiểm tra SCHEDULED, chưa khởi hành, sức chứa hợp lệ"]
     E --> F["Cập nhật Trip và xóa cache ngay, trả 200"]
     B -->|Hủy chuyến| G["Kiểm tra Trip SCHEDULED hoặc IN_PROGRESS"]
-    G --> H["Transaction: Trip -> CANCELLED, bỏ hold, hủy paid + tạo Refund"]
+    G --> H["Transaction: Trip -> CANCELLED, bỏ hold, hủy vé đã xác nhận và ghi khoản hoàn"]
     H --> I["Xóa cache ngay, trả 200"]
 ```
 
 ## 1.7. Yêu cầu chất lượng
 
 - Bảo mật: xác thực JWT HS256 stateless, băm mật khẩu PBKDF2-HMAC-SHA256 kèm so sánh giả chống timing attack, OTP lưu bằng HMAC-SHA256 trên Redis và đếm số lần thử nguyên tử trước khi so khớp.
-- Toàn vẹn dữ liệu: cập nhật ghế nguyên tử trong transaction PostgreSQL, ràng buộc 1 hold mỗi user bằng partial unique index và chống hoàn tiền trùng bằng unique `booking_id` trên bảng `refunds`.
+- PostgreSQL giữ ghế trong giao dịch, giới hạn một lượt giữ mỗi người và chống hoàn trùng bằng khóa duy nhất `refunding_for_txn_id`.
 - Hiệu năng đọc: dùng Redis Trip Cache với distributed lease để gom truy vấn rebuild khi cache miss, tránh đọc lặp trên PostgreSQL.
 - Đo lường tải: bộ kịch bản và kết quả chạy Locust trên Kaggle CPU được lưu tại [`../load-tests/README.md`](../load-tests/README.md).

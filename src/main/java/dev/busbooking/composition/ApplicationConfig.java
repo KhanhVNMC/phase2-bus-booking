@@ -44,7 +44,7 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private String databaseUrl = env("DATABASE_URL", "jdbc:postgresql://localhost:5432") + "/" + databaseName;
 	private String databaseUsername = env("DATABASE_USERNAME", "postgres");
 	private String databasePassword = env("DATABASE_PASSWORD", "123");
-	private String databaseSchemaMode = env("DATABASE_SCHEMA_MODE", "update");
+	private String databaseSchemaMode = env("DATABASE_SCHEMA_MODE", "validate"); // with VALIDATE: flyway OWNS the schema, hibernate verifies it
 	private boolean databaseInstallExtensions = envBoolean("DATABASE_INSTALL_EXTENSIONS", true);
 	private int databasePoolMinimumIdle = envInt("DATABASE_POOL_MINIMUM_IDLE", 2);
 	private int databasePoolMaximumSize = envInt("DATABASE_POOL_MAXIMUM_SIZE", 16);
@@ -117,6 +117,10 @@ public class ApplicationConfig implements IApiSettings, IAuthSettings, IBookingS
 	private boolean smtpStarttls = envBoolean("SMTP_STARTTLS", false);
 	private int smtpTimeoutMs = envInt("SMTP_TIMEOUT_MS", 5_000);
 	
+	// PSP
+	private boolean pspStubEnabled = envBoolean("PSP_STUB_ENABLED", true); // true: in-process FakePaymentServiceProvider, false: Enrique PSP over HTTP.
+	private String pspBaseUrl = env("PSP_BASE_URL", "http://localhost:9090"); // Enrique PSP, used only when the stub is off.
+
 	// REFUND ISSUER (unstamped REFUND_OUT rows are retried every tick until the PSP takes them, no give-up)
 	private int refundIssueIntervalMs = envInt("REFUND_ISSUE_INTERVAL_MS", 60_000); // refunds take days to land anyway
 	

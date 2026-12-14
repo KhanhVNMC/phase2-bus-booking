@@ -1,6 +1,9 @@
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5435}:5432"
     environment:
       POSTGRES_DB: busbooking
       POSTGRES_USER: busbooking_user
@@ -15,16 +18,51 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  backend:
-    build: .
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:8086:8080"
+      - "127.0.0.1:${MAILPIT_PORT:-8026}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Enrique PSP (tools/fake_psp.py). Starts only with the enrique profile:
+  #   COMPOSE_PROFILES=enrique and PSP_STUB_ENABLED=false, set together.
+  enrique-psp:
+    image: python:3.13-alpine
+    restart: unless-stopped
+    profiles: ["enrique"]
+    ports:
+      - "127.0.0.1:${ENRIQUE_PSP_PORT:-9090}:9090"
+    environment:
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:?Set PSP_WEBHOOK_SECRET}
+    volumes:
+      - ./tools:/tools:ro
+      - enrique_data:/data
+    # paymentUrl must be reachable from the host browser, so it uses the published port.
+    command: >
+      python -u /tools/fake_psp.py --backend http://backend:8080
+      serve --host 0.0.0.0 --port 9090
+      --public-url http://localhost:${ENRIQUE_PSP_PORT:-9090}
+      --state-file /data/enrique_psp_state.json
+      ${ENRIQUE_PSP_ARGS---proper-pay}
+
+  backend:
+    restart: unless-stopped
+    build: .
+    image: busbooking-backend # fixed name so CI can build it ahead and run with --no-build
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8086}:8080"
     environment:
       DATABASE_URL: jdbc:postgresql://postgres:5432
       DATABASE_NAME: busbooking
@@ -34,7 +72,20 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       EMAIL_OTP_SECRET: ${EMAIL_OTP_SECRET:?Set EMAIL_OTP_SECRET}
       PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:?Set PSP_WEBHOOK_SECRET}
+      SMTP_ENABLED: "${SMTP_ENABLED:-true}"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: "${SMTP_FROM:-no-reply@busbooking.local}"
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+      PSP_STUB_ENABLED: "${PSP_STUB_ENABLED:-true}"
+      PSP_BASE_URL: http://enrique-psp:9090
     depends_on:
+      enrique-psp:
+        condition: service_started
+        required: false # absent unless the enrique profile is active
+      mailpit:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:
@@ -42,3 +93,4 @@ services:
 
 volumes:
   phase2_data:
+  enrique_data:

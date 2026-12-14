@@ -2,10 +2,13 @@ package dev.busbooking.domain.services;
 
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.Trip;
 import dev.busbooking.domain.entities.TripPublicView;
+import dev.busbooking.utils.QWordPtr;
 
 // all times are epoch millis, the edge converts
 public interface ITripService {
@@ -13,7 +16,7 @@ public interface ITripService {
 	TripPublicView getPublic(long tripId);
 	
 	// null filters are ignored, the departure window is [from, to)
-	List<TripPublicView> searchPublic(Long originId, Long destinationId, Long departureFrom, Long departureTo);
+	List<TripPublicView> searchPublic(@Nullable QWordPtr totalTrips, Long originId, Long destinationId, Long departureFrom, Long departureTo, Long pageIndex, Long pageSize);
 	
     List<TripPublicView> getPublicMany(List<Long> tripIds);
     

@@ -11,6 +11,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,6 +20,10 @@ import lombok.Setter;
 @Entity
 @Table(name = "payment_ledger", indexes = {
 	@Index(name = "idx_payment_ledger_booking", columnList = "booking_id")
+}, uniqueConstraints = {
+	// if there's sổ cái, where's sổ đực
+	@UniqueConstraint(name = "uq_payment_ledger_txn_id", columnNames = "txn_id"),
+	@UniqueConstraint(name = "uq_payment_ledger_refunding_for_txn_id", columnNames = "refunding_for_txn_id")
 })
 @Getter @Setter
 @NoArgsConstructor
@@ -45,11 +50,11 @@ public class PaymentLedgerEntity implements DatabaseEntityObject {
 	private LedgerStatus status;
 	
 	@Setter(AccessLevel.NONE)
-	@Column(name = "txn_id", nullable = true, unique = true)
+	@Column(name = "txn_id", nullable = true)
 	private String txnId; // at most one ledger per txnId
 	
 	@Setter(AccessLevel.NONE)
-	@Column(name = "refunding_for_txn_id", nullable = true, unique = true)
+	@Column(name = "refunding_for_txn_id", nullable = true)
 	private String refundingForTxnId; // only for refunds, this points to the txn that led to this refund
 	
 	@Setter(AccessLevel.NONE)

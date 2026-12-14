@@ -6,6 +6,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.busbooking.domain.settings.ITripSettings;
 import dev.busbooking.domain.Venera;
 import dev.busbooking.domain.consts.ActiveStatus;
@@ -24,6 +26,7 @@ import dev.busbooking.domain.repos.durable.ITripRepository;
 import dev.busbooking.domain.repos.durable.IVehicleRepository;
 import dev.busbooking.domain.services.ITripService;
 import dev.busbooking.domain.services.ServiceException;
+import dev.busbooking.utils.QWordPtr;
 import dev.busbooking.utils.Snowflake;
 import dev.busbooking.utils.Sputnik;
 
@@ -66,9 +69,23 @@ public class TripService implements ITripService {
 	}
 	
 	@Override
-	public List<TripPublicView> searchPublic(Long originId, Long destinationId, Long departureFrom, Long departureTo) {
+	public List<TripPublicView> searchPublic(@Nullable QWordPtr outTotalTrips,
+		Long originId, Long destinationId, Long departureFrom, Long departureTo,
+		Long pageIndex, Long pageSize
+	) {
 		// which trips match is always fresh from the db, only their contents come from the cache
 		List<Long> tripIds = tripViewRepo.searchIds(originId, destinationId, departureFrom, departureTo);
+		int totalTrips = tripIds.size();
+		// pagination in effect, its VERY loose, cry about it
+		if (outTotalTrips != null && Sputnik.optionalPagingSize(totalTrips, pageIndex, pageSize)) {
+			outTotalTrips.i64 = totalTrips;
+			final int pidx = (int)(long) pageIndex, psize = (int)(long) pageSize;
+			final int offset = pidx * psize;
+			return tripViewRepo.getMany(tripIds.subList(
+				offset, Math.min(totalTrips, offset + psize)
+			));
+		}
+		// if want stricer, change this to a throw, done
 		return tripViewRepo.getMany(tripIds);
 	}
 	

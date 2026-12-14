@@ -16,7 +16,7 @@ public class FakePaymentServiceProvider implements IPaymentServiceProvider {
 	@Override
 	public Promise<PaymentIntent> createPaymentIntent(long bookingId, String message, long amountVnd, long expiresAtMs) {
 		String txnId = "TXN-" + UUID.randomUUID();
-		return Promise.resolved(new PaymentIntent(txnId, this.payPagePrefix + txnId));
+		return Promise.resolved(new PaymentIntent(txnId, this.payPagePrefix + "/" + txnId));
 	}
 	
 	// this one is not even wired up yet, phucking hell

@@ -12,6 +12,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,6 +21,9 @@ import lombok.Setter;
 @Entity
 @Table(name = "vehicles", indexes = {
 	@Index(name = "idx_vehicles_operator", columnList = "operator_id")
+}, uniqueConstraints = { 
+	// the LAW said so btw, circular 79/2024/TT-BCA (succeeding 24/2023/TT-BCA)
+	@UniqueConstraint(name = "uq_vehicles_license_plate", columnNames = "license_plate")
 })
 @Getter @Setter
 @NoArgsConstructor
@@ -32,7 +36,7 @@ public class VehicleEntity implements DatabaseEntityObject {
 	private long operatorId;
 	
 	@Setter(AccessLevel.NONE)
-	@Column(name = "license_plate", nullable = false, unique = true)
+	@Column(name = "license_plate", nullable = false)
 	private String licensePlate;
 	
 	@Setter(AccessLevel.NONE)

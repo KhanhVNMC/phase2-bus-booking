@@ -26,6 +26,7 @@ import dev.busbooking.domain.repos.durable.IBookingRepository;
 import dev.busbooking.domain.repos.durable.ITripRepository;
 import dev.busbooking.domain.repos.durable.IUserRepository;
 import dev.busbooking.domain.services.IBookingService;
+import dev.busbooking.utils.QWordPtr;
 import dev.busbooking.domain.repos.durable.IPaymentLedgerRepository;
 import dev.busbooking.domain.repos.durable.ITransactionExecutor;
 import dev.busbooking.domain.services.ServiceException;
@@ -168,13 +169,13 @@ public class BookingService implements IBookingService {
 	}
 	
 	@Override
-	public List<Booking> history(long userId) {
-		return bookingRepo.listByUser(userId);
+	public List<Booking> history(QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) {
+		return bookingRepo.listByUser(totalBookings, userId, pageIndex, pageSize);
 	}
-	
+
 	@Override
-	public List<Booking> adminSearch(Long userId, Long tripId, BookingStatus status) {
-		return bookingRepo.adminSearch(userId, tripId, status);
+	public List<Booking> adminSearch(QWordPtr totalBookings, Long userId, Long tripId, BookingStatus status, Long pageIndex, Long pageSize) {
+		return bookingRepo.adminSearch(totalBookings, userId, tripId, status, pageIndex, pageSize);
 	}
 	
 	@Override
@@ -317,8 +318,8 @@ public class BookingService implements IBookingService {
 	
 	// after departure, cutoff nothing moves anymore, except paying a hold you already have
 	private static void requireBeforeCutoff(Trip trip, long now) {
-		if (now >= trip.departureTime() - trip.bookingCutoffMinutes() * 60_000L) {
-			throw ServiceException.conflict("Bookings for this trip closed " + trip.bookingCutoffMinutes() + " minutes before departure");
+		if (trip.hasSalesClosed(now)) {
+			throw ServiceException.failed(ServiceFailure.TRIP_SALES_CLOSED, "Bookings for this trip closed " + trip.bookingCutoffMinutes() + " minutes before departure");
 		}
 	}
 	

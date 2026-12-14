@@ -14,6 +14,7 @@ import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.impl.entities.durable.BookingEntity;
 import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
+import dev.busbooking.utils.QWordPtr;
 
 public class JPABookingRepository implements IBookingRepository {
 	// this is the constraint NAME, not the ddl
@@ -41,30 +42,51 @@ public class JPABookingRepository implements IBookingRepository {
 	}
 	
 	@Override
-	public List<Booking> listByUser(long userId) {
+	public List<Booking> listByUser(@Nullable QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) {
+		String cond = "WHERE b.userId = :user_id ORDER BY b.id DESC";
 		try (var man = db.openEntityManager()) {
 			var query = man.createQuery(
-				"SELECT b FROM BookingEntity b WHERE b.userId = :user_id ORDER BY b.id DESC",
+				"SELECT b FROM BookingEntity b " + cond,
 				BookingEntity.class
 			);
 			query.setParameter("user_id", userId);
+			// this is extremely loose, but i dont care
+			if (pageIndex != null && pageSize != null && totalBookings != null) {
+				query.setFirstResult((int) (pageIndex * pageSize));
+				query.setMaxResults((int) (long)(pageSize));
+				// only count when we NEED to count
+				totalBookings.i64 = man.createQuery(
+					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
+					Long.class
+				).getSingleResult();
+			}
 			return toModels(query.getResultList());
 		}
 	}
 	
 	@Override
-	public List<Booking> adminSearch(Long userId, Long tripId, BookingStatus status) {
-		String jpql = "SELECT b FROM BookingEntity b WHERE 1 = 1";
-		if (userId != null) jpql += " AND b.userId = :user_id";
-		if (tripId != null) jpql += " AND b.tripId = :trip_id";
-		if (status != null)jpql += " AND b.status = :status";
-		jpql += " ORDER BY b.id DESC";
+	public List<Booking> adminSearch(@Nullable QWordPtr totalBookings, Long userId, Long tripId, BookingStatus status, Long pageIndex, Long pageSize) {
+		String cond = "WHERE 1 = 1";
+		if (userId != null) cond += " AND b.userId = :user_id";
+		if (tripId != null) cond += " AND b.tripId = :trip_id";
+		if (status != null) cond += " AND b.status = :status";
+		cond += " ORDER BY b.id DESC";
 		
 		try (var man = db.openEntityManager()) {
-			var query = man.createQuery(jpql, BookingEntity.class);
+			var query = man.createQuery("SELECT b FROM BookingEntity b " + cond, BookingEntity.class);
 			if (userId != null) query.setParameter("user_id", userId);
 			if (tripId != null) query.setParameter("trip_id", tripId);
 			if (status != null) query.setParameter("status", status);
+			// this is extremely loose, but i dont care
+			if (pageIndex != null && pageSize != null && totalBookings != null) {
+				query.setFirstResult((int) (pageIndex * pageSize));
+				query.setMaxResults((int) (long)(pageSize));
+				// only count when we NEED to count
+				totalBookings.i64 = man.createQuery(
+					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
+					Long.class
+				).getSingleResult();
+			}
 			return toModels(query.getResultList());
 		}
 	}

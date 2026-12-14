@@ -4,11 +4,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.busbooking.domain.consts.BookingStatus;
 import dev.busbooking.domain.consts.ReserveResult;
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.entities.Booking;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
+import dev.busbooking.utils.QWordPtr;
 
 // forwards everything; a successful seat change files an economy ticket for its trip
 // confirm does not move seats, so it files nothing
@@ -27,13 +30,13 @@ public class CacheTicketingBookingRepository implements IBookingRepository {
 	}
 	
 	@Override
-	public List<Booking> listByUser(long userId) {
-		return bookings.listByUser(userId);
+	public List<Booking> listByUser(@Nullable QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) {
+		return bookings.listByUser(totalBookings, userId, pageIndex, pageSize);
 	}
-	
+
 	@Override
-	public List<Booking> adminSearch(Long userId, Long tripId, BookingStatus status) {
-		return bookings.adminSearch(userId, tripId, status);
+	public List<Booking> adminSearch(@Nullable QWordPtr totalBookings, Long userId, Long tripId, BookingStatus status, Long pageIndex, Long pageSize) {
+		return bookings.adminSearch(totalBookings, userId, tripId, status, pageIndex, pageSize);
 	}
 	
 	@Override
