@@ -29,6 +29,7 @@ import hashlib
 import hmac
 import html
 import json
+import mimetypes
 import os
 import random
 import sys
@@ -118,12 +119,11 @@ def run_send(arguments):
 
 TOOLS_DIRECTORY = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_STATE_FILE = os.path.join(TOOLS_DIRECTORY, "enrique_psp_state.json")
-STATIC_FILES = {
-    "/static/enrique_branding.png": ("enrique_branding.png", "image/png"),
-    "/static/enrique_loading.gif": ("enrique_loading.gif", "image/gif"),
-    "/static/comic_neue_bold.ttf": ("comic_neue_bold.ttf", "font/ttf"),
-    "/static/payment_qr.png": ("payment_qr.png", "image/png"),
-}
+# Every file in tools/enrique/ is served at /enrique/<file name>.
+STATIC_DIRECTORY = os.path.join(TOOLS_DIRECTORY, "enrique")
+STATIC_PREFIX = "/enrique/"
+# Number of enrique_pay_<n>.png faces the brand image can swap to, n from 0 to FACE_MAX.
+FACE_MAX = 4
 
 
 # Gateway state, persisted to a JSON file after every change.
@@ -167,7 +167,7 @@ def render_pay_page(intent):
         "<h1>Fake payment gateway</h1>"
         "<p>Transaction: <code>" + html.escape(intent["txnId"]) + "</code></p>"
         "<p>Booking: " + str(intent["bookingId"]) + "</p>"
-        "<p>Amount: " + str(intent["amountVnd"]) + " VND</p>"
+        "<p>Amount: " + "{:,}".format(intent["amountVnd"]) + " VND</p>"
         "<p>" + html.escape(intent["message"]) + "</p>"
         "<form method=\"post\">" + buttons + "</form>"
         "</body></html>"
@@ -179,31 +179,36 @@ def render_pay_page(intent):
 # Font: the installed Comic Sans if present, otherwise the bundled Comic Neue (OFL).
 def render_proper_pay_page(intent):
     txn_id_json = json.dumps(intent["txnId"])
+    # Time left by the gateway's clock, so a skewed browser clock does not shift the countdown.
+    remaining_ms = max(0, intent["expiresAtMs"] - now_ms())
     return (
         "<!doctype html><html><head><meta charset=\"utf-8\"><title>Enrique Pay</title>"
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
         "<style>"
-        "@font-face{font-family:'Comic Neue Bundled';src:url('/static/comic_neue_bold.ttf') format('truetype')}"
+        "@font-face{font-family:'Comic Neue Bundled';src:url('/enrique/comic_neue_bold.ttf') format('truetype')}"
         "*{font-family:'Comic Sans MS','Comic Sans','Comic Neue Bundled',cursive}"
         "body{margin:0;min-height:100vh;background:#00ff00;"
         "display:flex;align-items:center;justify-content:center}"
         ".popup{background:#ffff00;border:5px solid #ff00ff;padding:24px;width:min(90vw,360px);text-align:center}"
         ".popup img{width:160px;height:auto}"
+        "#brand{cursor:pointer}"
         ".popup img.qr{display:block;width:200px;margin:8px auto;border:3px solid #000}"
         ".popup h1{margin:8px 0 4px;font-size:28px;color:#ff0000}"
         ".amount{font-size:24px;font-weight:bold;margin:8px 0;color:#0000ff}"
         ".pay{font-size:22px;padding:10px 40px;border:3px outset #888;"
         "background:#ff8800;color:#00ffff;cursor:pointer}"
+        ".timer{font-size:20px;font-weight:bold;color:#ff0000;background:#00ffff;border:3px dashed #0000ff;padding:4px;margin:8px 0}"
         ".hidden{display:none !important}"
         "</style></head><body>"
         "<div class=\"popup\">"
-        "<img id=\"brand\" src=\"/static/enrique_branding.png\" alt=\"Enrique\">"
-        "<img id=\"loading\" class=\"hidden\" src=\"/static/enrique_loading.gif\" alt=\"processing\">"
+        "<img id=\"brand\" src=\"/enrique/enrique_branding.png\" alt=\"Enrique\">"
+        "<img id=\"loading\" class=\"hidden\" src=\"/enrique/enrique_loading.gif\" alt=\"processing\">"
         "<h1>Enrique Pay</h1>"
         "<p>" + html.escape(intent["message"]) + "</p>"
-        "<p class=\"amount\">" + str(intent["amountVnd"]) + " VND</p>"
+        "<p class=\"amount\">" + "{:,}".format(intent["amountVnd"]) + " VND</p>"
+        "<p id=\"timer\" class=\"timer\"></p>"
         # Decorative only, the QR is not tied to the transaction.
-        "<img class=\"qr\" src=\"/static/payment_qr.png\" alt=\"payment QR\">"
+        "<img class=\"qr\" src=\"/enrique/payment_qr.png\" alt=\"payment QR\">"
         "<p id=\"status\"></p>"
         "<button id=\"pay\" class=\"pay\">PAY</button>"
         "</div>"
@@ -211,6 +216,30 @@ def render_proper_pay_page(intent):
         "const txnId=" + txn_id_json + ";"
         "const payButton=document.getElementById('pay');"
         "const statusText=document.getElementById('status');"
+        "const timerText=document.getElementById('timer');"
+        # Clicking the face swaps it for a random enrique_pay_<n>.png; ignored while the loading gif shows.
+        "const brand=document.getElementById('brand');"
+        "brand.addEventListener('click',function(){"
+        "if(brand.classList.contains('hidden')){return;}"
+        "brand.src='/enrique/enrique_pay_'+Math.floor(Math.random()*" + str(FACE_MAX + 1) + ")+'.png';"
+        "});"
+        "const deadline=Date.now()+" + str(remaining_ms) + ";"
+        "function tick(){"
+        "const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));"
+        "if(left===0){"
+        "clearInterval(timerId);"
+        "timerText.textContent='TIME IS UP!!';"
+        "if(!payButton.classList.contains('hidden')){"
+        "payButton.classList.add('hidden');"
+        "document.querySelector('.qr').classList.add('hidden');"
+        "statusText.textContent='Enrique says: this payment has expired.';"
+        "}"
+        "return;"
+        "}"
+        "timerText.textContent='Pay within '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');"
+        "}"
+        "const timerId=setInterval(tick,1000);"
+        "tick();"
         "payButton.addEventListener('click',async function(){"
         "payButton.classList.add('hidden');"
         "document.getElementById('brand').classList.add('hidden');"
@@ -225,6 +254,8 @@ def render_proper_pay_page(intent):
         "document.getElementById('loading').classList.add('hidden');"
         "document.getElementById('brand').classList.remove('hidden');"
         "statusText.textContent=resultText;"
+        "clearInterval(timerId);"
+        "timerText.classList.add('hidden');"
         "document.querySelector('.qr').classList.add('hidden');"
         "});"
         "</script></body></html>"
@@ -307,18 +338,25 @@ def make_handler(state, backend_url, public_url, signing_key, max_attempts, prop
         def write_error(self, status, message):
             self.write_json(status, {"error": message})
 
+        # Only plain file names directly inside tools/enrique/; anything with a path separator or a leading dot is refused.
         def serve_static_file(self, path):
-            file_name, content_type = STATIC_FILES[path]
-            file_path = os.path.join(TOOLS_DIRECTORY, file_name)
-            if not os.path.exists(file_path):
-                self.write_error(404, file_name + " is missing from tools/")
+            file_name = path[len(STATIC_PREFIX):]
+            if file_name == "" or "/" in file_name or "\\" in file_name or file_name.startswith("."):
+                self.write_error(404, "not found")
                 return
+            file_path = os.path.join(STATIC_DIRECTORY, file_name)
+            if not os.path.isfile(file_path):
+                self.write_error(404, file_name + " is missing from tools/enrique/")
+                return
+            content_type = mimetypes.guess_type(file_name)[0]
+            if content_type is None:
+                content_type = "application/octet-stream"
             with open(file_path, "rb") as file:
                 self.write_bytes(200, content_type, file.read())
 
         def do_GET(self):
             path = self.request_path()
-            if path in STATIC_FILES:
+            if path.startswith(STATIC_PREFIX):
                 self.serve_static_file(path)
                 return
             txn_id = self.read_pay_page_txn_id()

@@ -86,7 +86,7 @@ Response `200`:
 ### `GET /pay/gateway/{txnId}`
 Pay page.
 - Default mode: buttons `APPROVED`, `DECLINED`, `TIMED_OUT`.
-- `--proper-pay` mode: Enrique popup with the QR and a PAY button.
+- `--proper-pay` mode: Enrique popup with the QR, a PAY button and a countdown to `expiresAtMs` (gateway clock). At zero the PAY button is removed. Clicking the face (not while the loading gif plays) swaps it for a random `enrique_pay_0.png`–`enrique_pay_4.png`.
 
 | Status | When |
 |---|---|
@@ -114,8 +114,8 @@ Response `200`:
 | 404 | Unknown `txnId` |
 | 409 | Already settled, or the intent expired during the wait |
 
-### `GET /static/...`
-Page assets served from `tools/`: `enrique_branding.png`, `enrique_loading.gif`, `payment_qr.png`, `comic_neue_bold.ttf`.
+### `GET /enrique/{file}`
+Serves any file directly inside `tools/enrique/` (page images, loading gif, QR, Comic Neue font, `enrique_pay_<n>.png` faces). Subfolders and dot-files are not served.
 
 ## PSP → backend (callback)
 
