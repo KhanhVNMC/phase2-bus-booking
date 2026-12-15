@@ -89,8 +89,8 @@ public class Sputnik {
 		return String.valueOf(value);
 	}
 	
-	public static boolean optionalPagingSize(int totalSize, Long index, Long size) {
-		if (index == null || size == null || index < 0 || size <= 0) {
+	public static boolean hasItemsForPage(long totalSize, long index, long size) {
+		if (index < 0 || size <= 0) {
 			return false;
 		}
 		return index * size < totalSize;

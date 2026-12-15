@@ -77,13 +77,17 @@ public class TripService implements ITripService {
 		List<Long> tripIds = tripViewRepo.searchIds(originId, destinationId, departureFrom, departureTo);
 		int totalTrips = tripIds.size();
 		// pagination in effect, its VERY loose, cry about it
-		if (outTotalTrips != null && Sputnik.optionalPagingSize(totalTrips, pageIndex, pageSize)) {
-			outTotalTrips.i64 = totalTrips;
-			final int pidx = (int)(long) pageIndex, psize = (int)(long) pageSize;
-			final int offset = pidx * psize;
-			return tripViewRepo.getMany(tripIds.subList(
-				offset, Math.min(totalTrips, offset + psize)
-			));
+		if (outTotalTrips != null && pageIndex != null && pageSize != null) {
+			// INVARIANT: skip pagination entirely IF the supplied index & size is nonsensical
+			// OR there's literally nothing in it
+			if (totalTrips > 0 && Sputnik.hasItemsForPage(totalTrips, pageIndex, pageSize)) {
+				outTotalTrips.i64 = totalTrips;
+				final int pidx = (int)(long) pageIndex, psize = (int)(long) pageSize;
+				final int offset = pidx * psize;
+				return tripViewRepo.getMany(tripIds.subList(
+					offset, Math.min(totalTrips, offset + psize)
+				));
+			}
 		}
 		// if want stricer, change this to a throw, done
 		return tripViewRepo.getMany(tripIds);

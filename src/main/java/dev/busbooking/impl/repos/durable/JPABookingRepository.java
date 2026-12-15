@@ -15,6 +15,7 @@ import dev.busbooking.impl.entities.durable.BookingEntity;
 import dev.busbooking.impl.toolkit.HibernateToolkit;
 import dev.busbooking.domain.repos.durable.IBookingRepository;
 import dev.busbooking.utils.QWordPtr;
+import dev.busbooking.utils.Sputnik;
 
 public class JPABookingRepository implements IBookingRepository {
 	// this is the constraint NAME, not the ddl
@@ -43,26 +44,7 @@ public class JPABookingRepository implements IBookingRepository {
 	
 	@Override
 	public List<Booking> listByUser(@Nullable QWordPtr totalBookings, long userId, Long pageIndex, Long pageSize) {
-		String cond = "WHERE b.userId = :user_id";
-		try (var man = db.openEntityManager()) {
-			var query = man.createQuery(
-				"SELECT b FROM BookingEntity b " + cond + " ORDER BY b.id DESC",
-				BookingEntity.class
-			);
-			query.setParameter("user_id", userId);
-			// this is extremely loose, but i dont care
-			if (pageIndex != null && pageSize != null && totalBookings != null) {
-				query.setFirstResult((int) (pageIndex * pageSize));
-				query.setMaxResults((int) (long)(pageSize));
-				// only count when we NEED to count
-				totalBookings.i64 = man.createQuery(
-					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
-					Long.class
-				).setParameter("user_id", userId)
-				.getSingleResult();
-			}
-			return toModels(query.getResultList());
-		}
+		return this.adminSearch(totalBookings, userId, null, null, pageIndex, pageSize);
 	}
 	
 	@Override
@@ -82,16 +64,23 @@ public class JPABookingRepository implements IBookingRepository {
 			if (status != null) query.setParameter("status", status);
 			// this is extremely loose, but i dont care
 			if (pageIndex != null && pageSize != null && totalBookings != null) {
-				query.setFirstResult((int) (pageIndex * pageSize));
-				query.setMaxResults((int) (long)(pageSize));
 				// only count when we NEED to count
-				totalBookings.i64 = man.createQuery(
+				var countQuery = man.createQuery(
 					"SELECT COUNT(b) FROM BookingEntity b " + cond, 
 					Long.class
-				).setParameter("user_id", userId)
-				.setParameter("trip_id", tripId)
-				.setParameter("status", status)
-				.getSingleResult();
+				);
+				// apply the same params as above
+				for (var param : query.getParameters()) {
+					countQuery.setParameter(param.getName(), query.getParameterValue(param.getName()));
+				}
+				long totalItems = countQuery.getSingleResult();
+				// INVARIANT: skip pagination entirely IF the supplied index & size is nonsensical
+				// OR there's literally nothing in it
+				if (totalItems > 0 && Sputnik.hasItemsForPage(totalItems, pageIndex, pageSize)) {
+					totalBookings.i64 = totalItems;
+					query.setFirstResult((int) (pageIndex * pageSize));
+					query.setMaxResults((int) (long)(pageSize));
+				}
 			}
 			return toModels(query.getResultList());
 		}
