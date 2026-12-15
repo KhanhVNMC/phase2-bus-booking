@@ -200,7 +200,7 @@ mvn test
 mvn -DskipTests clean package
 ```
 
-Hướng dẫn chạy kiểm thử tải bằng Locust trên Kaggle CPU (dùng `target\busbooking-1.0-SNAPSHOT.jar`, Java 25, PostgreSQL 15.10 và Redis 8.4) nằm tại [`../load-tests/scripts/load_testing.md`](../load-tests/scripts/load_testing.md); kết quả đã đo nằm tại [`../load-tests/README.md`](../load-tests/README.md).
+[Kiểm thử tải trên Kaggle CPU](../load-tests/README.md) dùng Locust để so sánh hai pha và kiểm tra luồng giữ chỗ của Pha 2.
 
 ## 6.8. Xử lý lỗi thường gặp
 

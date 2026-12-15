@@ -1,0 +1,4 @@
+run,attempts,confirmed,conflicts,db_hot,inventory_mismatches,history_seed,book_including_warmup,holds,released,passed
+r1_p1,100,40,60,40,0,15000,27584,0,0,True
+r1_p2,100,40,60,40,0,15000,48025,16817,16817,True
+r1_p2_id,100,40,60,40,0,15000,46451,16547,16547,True

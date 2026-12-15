@@ -301,15 +301,7 @@ mvn test
 
 Lệnh trên chạy các unit test có trong nhánh đang checkout. Nhánh [test/unit-tests](https://github.com/KhanhVNMC/phase2-bus-booking/tree/c843f561f07cbfbd651fb8870b44e35a09b6e11d/src/test/java/dev/busbooking) có thêm test cho phân quyền API, xác minh OTP, chữ ký webhook và các service nghiệp vụ.
 
-Nhóm đã đo tải Phase 1 và Phase 2 trên cùng môi trường Kaggle CPU ngày 06/12/2026 (UTC), với 4 CPU logic Intel Xeon 2,20 GHz. Bảng trích ba kịch bản trong cùng đợt đo. RPS là số yêu cầu mỗi giây. p95 là thời gian mà 95% yêu cầu hoàn thành trong ngưỡng đó.
-
-| Kịch bản | Người dùng đồng thời | RPS Phase 1 | RPS Phase 2 | p95 Phase 1 | p95 Phase 2 |
-|---|---:|---:|---:|---:|---:|
-| Đọc chi tiết chuyến | 50 | 1.423,0 | 4.030,9 | 59 ms | 19 ms |
-| Đọc hỗn hợp | 100 | 867,5 | 979,0 | 200 ms | 200 ms |
-| Đặt vé trực tiếp (One-Shot POST) | 20 | 872,3 | 1.445,4 | 33 ms | 18 ms |
-
-Ở lượt đọc chi tiết chuyến với 50 người dùng, thông lượng tăng 183,3%. Với lượt đọc hỗn hợp ở 100 người dùng, thông lượng tăng 12,9% và p95 giữ ở 200 ms. Bảng đầy đủ còn có kịch bản tạo vé hoặc giữ chỗ rồi hủy. [Kết quả CSV](https://github.com/KhanhVNMC/phase2-bus-booking/blob/bb1ed45ec2a97cd14def9daba63cfda480ee5407/load-tests/results/busbooking_p1_vs_p2_same_cpu_results/p1_vs_p2_comparison.csv) · [Môi trường chạy và mã SHA-256 của hai JAR](https://github.com/KhanhVNMC/phase2-bus-booking/blob/bb1ed45ec2a97cd14def9daba63cfda480ee5407/load-tests/results/busbooking_p1_vs_p2_same_cpu_results/manifest.json).
+[Kiểm thử tải trên Kaggle](load-tests/README.md) mô tả cách chạy trên Kaggle, so sánh hai pha và kiểm tra riêng luồng giữ chỗ của Pha 2.
 
 ## 9. Trạng thái triển khai và hạn chế
 

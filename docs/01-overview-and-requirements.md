@@ -204,4 +204,4 @@ flowchart TD
 - Bảo mật: xác thực JWT HS256 stateless, băm mật khẩu PBKDF2-HMAC-SHA256 kèm so sánh giả chống timing attack, OTP lưu bằng HMAC-SHA256 trên Redis và đếm số lần thử nguyên tử trước khi so khớp.
 - PostgreSQL giữ ghế trong giao dịch, giới hạn một lượt giữ mỗi người và chống hoàn trùng bằng khóa duy nhất `refunding_for_txn_id`.
 - Hiệu năng đọc: dùng Redis Trip Cache với distributed lease để gom truy vấn rebuild khi cache miss, tránh đọc lặp trên PostgreSQL.
-- Đo lường tải: bộ kịch bản và kết quả chạy Locust trên Kaggle CPU được lưu tại [`../load-tests/README.md`](../load-tests/README.md).
+- [Kiểm thử tải trên Kaggle CPU](../load-tests/README.md) dùng Locust để so sánh hai pha và kiểm tra luồng giữ chỗ của Pha 2.
