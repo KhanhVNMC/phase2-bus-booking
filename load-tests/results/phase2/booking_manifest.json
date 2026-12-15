@@ -1,0 +1,17 @@
+{
+  "workload": "Mixed Phase 2 POST /api/v2/bookings (hold+cancel, ?instantly, hot contention, mixed GET)",
+  "virtual_users": 20,
+  "duration_seconds": 60,
+  "synthetic_users": 20,
+  "payment_settlement_tested": false,
+  "instant_confirmation_tested": true,
+  "assigned_seat_smoke_test": "passed",
+  "active_holds_after_run": 0,
+  "confirmed_bookings_after_run": 466,
+  "abandoned_holds_after_run": 967,
+  "seat_balance_mismatches": 0,
+  "overbooked_trips": 0,
+  "run_java_cpu_avg_pct": 39.41612903225807,
+  "run_java_rss_max_mib": 468.8515625,
+  "run_system_cpu_avg_pct": 18.74032258064516
+}

@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "flyway_version": 19,
+  "timestamp_utc": "2026-12-15T07:34:45.735252+00:00",
+  "application": "Phase 2 BusBooking Javalin",
+  "offline_bundle_sha256": "704d86c11decbf536e1df0eb954d8294230fb2c0f58f96c47bc651278d7e520b",
+  "trip_cache_enabled": true,
+  "build_commit": "eaff6f5",
+  "jar_filename": "busbooking-1.0-SNAPSHOT.jar",
+  "jar_sha256": "9ae8bf4213d34901e2b9f89e982f91cb25ce1cf3d4e34ebba5d5707bef5e1e49",
+  "java_version": "openjdk version \"25.0.5.1\" 2026-11-17 LTS",
+  "postgres_client_version": "psql (PostgreSQL) 15.10",
+  "redis_version": "Redis server v=8.4.0 sha=00000000:1 malloc=libc bits=64 build=b8458f4223c55675",
+  "locust_version": "locust 2.38.1 from /usr/local/lib/python3.13/dist-packages/locust (Python 3.13.18)",
+  "psutil_version": "5.9.5",
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "logical_cpus": 4,
+  "fixture": {
+    "trips": 1000,
+    "seats_per_trip": 4,
+    "open_seating_trips": 999,
+    "assigned_seating_trips": 1,
+    "source": "synthetic SQL generated in notebook"
+  },
+  "load_levels": [
+    1,
+    5,
+    10,
+    20,
+    50,
+    100
+  ],
+  "duration_each_seconds": 60,
+  "warmup_seconds": 10,
+  "request_mix": {
+    "GET /api/trips?page&size": 3,
+    "GET /api/trips/{id}": 1
+  },
+  "wait_time_seconds": "uniform 0.2-0.6",
+  "booking_workload": {
+    "workload": "Mixed Phase 2 POST /api/v2/bookings (hold+cancel, ?instantly, hot contention, mixed GET)",
+    "virtual_users": 20,
+    "duration_seconds": 60,
+    "synthetic_users": 20,
+    "payment_settlement_tested": false,
+    "instant_confirmation_tested": true,
+    "assigned_seat_smoke_test": "passed",
+    "active_holds_after_run": 0,
+    "confirmed_bookings_after_run": 466,
+    "abandoned_holds_after_run": 967,
+    "seat_balance_mismatches": 0,
+    "overbooked_trips": 0,
+    "run_java_cpu_avg_pct": 39.41612903225807,
+    "run_java_rss_max_mib": 468.8515625,
+    "run_system_cpu_avg_pct": 18.74032258064516
+  },
+  "legacy_booking_workload": {
+    "skipped": false,
+    "workload": "POST /api/bookings (legacy CONFIRMED)",
+    "virtual_users": 20,
+    "duration_seconds": 60,
+    "trips_allocated": 1000,
+    "seats_per_trip": 4,
+    "confirmed_bookings_created": 2862,
+    "trips_with_incorrect_seat_balance": 0,
+    "overbooked_trips": 0
+  },
+  "measurement_note": "Java, PostgreSQL, Redis, and Locust share the Kaggle CPU instance."
+}

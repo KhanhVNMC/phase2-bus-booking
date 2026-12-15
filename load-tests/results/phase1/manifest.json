@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "jar_sha256": "cdf2c40491cd3389a424cd08d467d8b4d499440792d0da5290b2d88352b06d1f",
+  "logical_cpus": 4,
+  "list_rows": 1000,
+  "list_bytes": 490894,
+  "levels": [
+    1,
+    5,
+    10,
+    20,
+    50,
+    100
+  ],
+  "seconds": 60,
+  "legacy": {
+    "skipped": false,
+    "workload": "POST /api/bookings (legacy CONFIRMED)",
+    "virtual_users": 20,
+    "duration_seconds": 60,
+    "trips_allocated": 1000,
+    "seats_per_trip": 4,
+    "confirmed_bookings_created": 2817,
+    "trips_with_incorrect_seat_balance": 0,
+    "overbooked_trips": 0
+  }
+}

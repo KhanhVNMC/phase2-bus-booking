@@ -1,0 +1,2 @@
+endpoint,requests,failures,rps,avg_ms,p50_ms,p95_ms,p99_ms,error_pct,java_cpu_avg_pct,java_rss_max_mib,system_cpu_avg_pct
+POST /api/bookings (legacy),2790,0,47.28642023137296,11.240072607167228,10,16,26,0.0,42.24838709677419,680.390625,16.70967741935484
