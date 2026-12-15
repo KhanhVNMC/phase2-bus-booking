@@ -174,4 +174,4 @@ flowchart TD
 
 - Chạy kiểm thử Maven: `mvn test` (dùng JUnit Jupiter 5.11.0 và Surefire 3.5.4 khai báo trong `pom.xml`).
 - Bộ request thử nghiệm thủ công nằm trong `requests/*.http` (chỉnh `@baseUrl` về `http://localhost:8080` và ID thực tế trước khi chạy).
-- Kịch bản và kết quả kiểm thử tải trên Kaggle CPU nằm trong `load-tests/`.
+- [Kiểm thử tải trên Kaggle CPU](../load-tests/README.md) dùng Locust để so sánh hai pha và kiểm tra luồng giữ chỗ của Pha 2.

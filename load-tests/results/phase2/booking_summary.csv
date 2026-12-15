@@ -1,6 +1,0 @@
-endpoint,requests,failures,rps,avg_ms,p50_ms,p95_ms,p99_ms,error_pct
-DELETE /api/bookings/{id},956,0,16.185032609306553,9.616831916319,9,14,17,0.0
-GET /api/trips/{id} (mixed),949,0,16.06652295630954,4.244259856689863,4,6,9,0.0
-POST /api/v2/bookings (hold),956,0,16.185032609306553,12.03561837656868,11,16,20,0.0
-POST /api/v2/bookings?instantly,441,0,7.466108138811915,12.600335356012108,12,16,21,0.0
-POST /api/v2/bookings?instantly (hot),468,0,7.923216800371828,5.280422508545427,4,7,26,0.0

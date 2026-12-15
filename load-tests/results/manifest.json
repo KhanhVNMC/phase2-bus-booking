@@ -1,0 +1,65 @@
+{
+  "utc": "2026-12-15T13:20:31.694845+00:00",
+  "cpu": "AMD EPYC 7B12",
+  "cpus": 4,
+  "affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "quota": "400000 100000",
+  "java": "openjdk version \"25.0.5.1\" 2026-11-17 LTS",
+  "postgres": "psql (PostgreSQL) 15.10",
+  "redis": "Redis server v=8.4.0 sha=00000000:1 malloc=libc bits=64 build=b7694d5aa8f6a25b",
+  "python": "3.13.18",
+  "locust": "2.38.1",
+  "heap_mib": [
+    512,
+    1024
+  ],
+  "users": 300,
+  "smoke": false,
+  "rounds": 1,
+  "postgres_data_root": "/dev/shm",
+  "postgres_fs": "tmpfs",
+  "postgres_on_tmpfs": true,
+  "schedule": [
+    [
+      "p1",
+      "p2",
+      "p2_id"
+    ]
+  ],
+  "variants": [
+    "p1",
+    "p2",
+    "p2_id"
+  ],
+  "bundle_sha256": "a31658e2c8563fbc61e3c24651c904e6495f5c3d24d9294fd498c761f33f6a3d",
+  "jar_sha256": {
+    "p1": "8f69305281a407954e46506acdd267f07cec13d68ddf9ac65edf06ddbade4ed1",
+    "p2": "aa58b8c4027271ddf6f7fd7ae0a2679703d5699903cabcb704f82d5c4943deec",
+    "p2_id": "2b8547cdebc29cd6f17a1edb8d1219ed4335fc4aff1483c58ba8b09ff78c8923"
+  },
+  "worker_sha256": "bec561bbb6a7136c2ffb57d41bf701abf182dfe61b7a525af799550d0edc5021",
+  "warmup_s": 5,
+  "seconds": 15,
+  "day": "2026-12-17",
+  "runs": {
+    "r1_p1": {
+      "audit": true,
+      "stages": true
+    },
+    "r1_p2": {
+      "audit": true,
+      "stages": true
+    },
+    "r1_p2_id": {
+      "audit": true,
+      "stages": true
+    }
+  },
+  "complete": true,
+  "passed": true
+}
