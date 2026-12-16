@@ -9,6 +9,7 @@ RUN mkdir -p src/test/java \
 	&& echo 'class WarmupTest { @org.junit.jupiter.api.Test void warmup() {} }' > src/test/java/WarmupTest.java \
 	&& mvn -B -ntp dependency:go-offline package \
 	&& rm -rf src target
+COPY docs/openapi.json docs/openapi.json
 COPY src src
 RUN mvn -B -ntp package
 

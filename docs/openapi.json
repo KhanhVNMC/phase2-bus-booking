@@ -7,8 +7,8 @@
   },
   "servers": [
     {
-      "url": "http://localhost:8080",
-      "description": "Default local Javalin server (SERVER_PORT=8080)"
+      "url": "/",
+      "description": "Current server (Javalin or nginx)"
     }
   ],
   "paths": {
@@ -38,7 +38,13 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" },
+              "example": {
+                "fullName": "Nguyễn An",
+                "phone": "0912345678",
+                "email": "rider@example.com",
+                "password": "DemoOnly-2026!"
+              }
             }
           }
         },
@@ -65,7 +71,11 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+              "schema": { "$ref": "#/components/schemas/LoginRequest" },
+              "example": {
+                "email": "rider@example.com",
+                "password": "DemoOnly-2026!"
+              }
             }
           }
         },
@@ -111,7 +121,11 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/VerifyEmailRequest" }
+              "schema": { "$ref": "#/components/schemas/VerifyEmailRequest" },
+              "example": {
+                "email": "rider@example.com",
+                "code": "012345"
+              }
             }
           }
         },
@@ -131,7 +145,10 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/ResendVerificationRequest" }
+              "schema": { "$ref": "#/components/schemas/ResendVerificationRequest" },
+              "example": {
+                "email": "rider@example.com"
+              }
             }
           }
         },
@@ -176,7 +193,11 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" }
+              "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" },
+              "example": {
+                "fullName": "Nguyễn Minh An",
+                "phone": "0912345678"
+              }
             }
           }
         },
@@ -326,23 +347,18 @@
     "/api/bookings": {
       "post": {
         "tags": ["Bookings"],
-        "summary": "Create a booking hold (PAYMENT_HOLDING) or direct CONFIRMED booking with ?legacy",
+        "summary": "Book immediately (Phase 1 compatibility)",
         "operationId": "createBooking",
         "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          {
-            "name": "legacy",
-            "in": "query",
-            "required": false,
-            "description": "When present, skips payment hold and creates CONFIRMED booking directly",
-            "schema": { "type": "string" }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/BookingRequest" }
+              "schema": { "$ref": "#/components/schemas/BookingRequest" },
+              "example": {
+                "tripId": "501",
+                "quantity": 1
+              }
             }
           }
         },
@@ -358,7 +374,84 @@
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Error" },
           "404": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "410": { "description": "Legacy booking is disabled. Use POST /api/v2/bookings." },
           "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v2/bookings": {
+      "post": {
+        "tags": ["Bookings"],
+        "summary": "Hold seats and return a payment URL",
+        "operationId": "holdBooking",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "instantly",
+            "in": "query",
+            "required": false,
+            "description": "Benchmark only. When BENCHMARK_ALLOW_INSTANT_PAY is enabled, the presence of this parameter confirms the booking without a gateway. Omit it for normal payment.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BookingRequest" },
+              "example": {
+                "tripId": "501",
+                "quantity": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "PAYMENT_HOLDING with paymentUrl, or CONFIRMED for instant payment",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookingResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/payments/callback": {
+      "post": {
+        "tags": ["Payments"],
+        "summary": "Receive a signed payment or refund result from the gateway",
+        "operationId": "paymentCallback",
+        "parameters": [
+          {
+            "name": "X-Gateway-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Base64 of HMAC-SHA256 over the exact request body bytes. Sign on the gateway. Supply only the signature here.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PaymentCallbackRequest" },
+              "example": { "txnId": "txn-123", "outcome": "APPROVED" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Result accepted or already processed" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "description": "Missing or invalid gateway signature" },
+          "503": { "description": "Transaction not found yet. The gateway can retry." }
         }
       }
     },
@@ -439,7 +532,10 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/ChangeRoleRequest" }
+              "schema": { "$ref": "#/components/schemas/ChangeRoleRequest" },
+              "example": {
+                "role": "ADMIN"
+              }
             }
           }
         },
@@ -530,7 +626,17 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/TripRequest" }
+              "schema": { "$ref": "#/components/schemas/TripRequest" },
+              "example": {
+                "routeId": "301",
+                "vehicleId": "401",
+                "departureTime": "2030-06-15T08:00:00",
+                "arrivalTime": "2030-06-15T11:00:00",
+                "price": 180000,
+                "seatsType": "OPEN_SEATING",
+                "totalSeats": 4,
+                "bookingCutoffMinutes": 30
+              }
             }
           }
         },
@@ -564,7 +670,17 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/TripRequest" }
+              "schema": { "$ref": "#/components/schemas/TripRequest" },
+              "example": {
+                "routeId": "301",
+                "vehicleId": "401",
+                "departureTime": "2030-06-15T08:00:00",
+                "arrivalTime": "2030-06-15T11:00:00",
+                "price": 180000,
+                "seatsType": "OPEN_SEATING",
+                "totalSeats": 4,
+                "bookingCutoffMinutes": 30
+              }
             }
           }
         },
@@ -643,7 +759,12 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/LocationRequest" }
+              "schema": { "$ref": "#/components/schemas/LocationRequest" },
+              "example": {
+                "name": "Bến xe Mỹ Đình",
+                "province": "Hà Nội",
+                "address": "20 Phạm Hùng"
+              }
             }
           }
         },
@@ -676,7 +797,12 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/LocationRequest" }
+              "schema": { "$ref": "#/components/schemas/LocationRequest" },
+              "example": {
+                "name": "Bến xe Mỹ Đình",
+                "province": "Hà Nội",
+                "address": "20 Phạm Hùng"
+              }
             }
           }
         },
@@ -733,7 +859,13 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreateOperatorRequest" }
+              "schema": { "$ref": "#/components/schemas/CreateOperatorRequest" },
+              "example": {
+                "name": "Xe mẫu",
+                "address": "12 Nguyễn Trãi, Hà Nội",
+                "phone": "0912345678",
+                "email": "operator@example.com"
+              }
             }
           }
         },
@@ -766,7 +898,14 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/OperatorRequest" }
+              "schema": { "$ref": "#/components/schemas/OperatorRequest" },
+              "example": {
+                "name": "Xe mẫu",
+                "address": "12 Nguyễn Trãi, Hà Nội",
+                "phone": "0912345678",
+                "email": "operator@example.com",
+                "status": "ACTIVE"
+              }
             }
           }
         },
@@ -824,7 +963,12 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreateRouteRequest" }
+              "schema": { "$ref": "#/components/schemas/CreateRouteRequest" },
+              "example": {
+                "originId": "101",
+                "destinationId": "102",
+                "estimatedDurationMinutes": 180
+              }
             }
           }
         },
@@ -858,7 +1002,13 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/RouteRequest" }
+              "schema": { "$ref": "#/components/schemas/RouteRequest" },
+              "example": {
+                "originId": "101",
+                "destinationId": "102",
+                "estimatedDurationMinutes": 180,
+                "status": "ACTIVE"
+              }
             }
           }
         },
@@ -916,7 +1066,19 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreateVehicleRequest" }
+              "schema": { "$ref": "#/components/schemas/CreateVehicleRequest" },
+              "example": {
+                "operatorId": "201",
+                "licensePlate": "29B-12345",
+                "vehicleType": "Limousine",
+                "seatCapacity": 4,
+                "seatLabels": [
+                  "A1",
+                  "A2",
+                  "B1",
+                  "B2"
+                ]
+              }
             }
           }
         },
@@ -950,7 +1112,20 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/VehicleRequest" }
+              "schema": { "$ref": "#/components/schemas/VehicleRequest" },
+              "example": {
+                "operatorId": "201",
+                "licensePlate": "29B-12345",
+                "vehicleType": "Limousine",
+                "seatCapacity": 4,
+                "seatLabels": [
+                  "A1",
+                  "A2",
+                  "B1",
+                  "B2"
+                ],
+                "status": "ACTIVE"
+              }
             }
           }
         },
@@ -1311,6 +1486,14 @@
           "totalSeats": { "type": "integer" },
           "assignedSeatNames": { "type": "array", "items": { "type": "string" } },
           "bookedSeatNames": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "PaymentCallbackRequest": {
+        "type": "object",
+        "required": ["txnId", "outcome"],
+        "properties": {
+          "txnId": { "type": "string", "minLength": 1, "description": "Non-blank gateway transaction ID" },
+          "outcome": { "type": "string", "enum": ["APPROVED", "DECLINED", "TIMED_OUT"] }
         }
       },
       "BookingRequest": {

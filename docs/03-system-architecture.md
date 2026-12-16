@@ -19,7 +19,7 @@ flowchart TB
     SVC --> DOM["Domain: Entities, Enums, Ports, Settings"]
     JPA["JPA Repositories (Hibernate + HikariCP)"] -.->|implements| DOM
     CACHE["Trip Cache Decorators + Invalidation Queue"] -.->|decorates| DOM
-    EPH["Ephemeral Redis Repos"] -.->|implements| DOM
+    EPH["Redis repositories"] -.->|implements| DOM
     SEC["Security (JWT, PBKDF2, HMAC OTP)"] -.->|implements| DOM
     MAIL["Mailer (Console / SMTP)"] -.->|implements| DOM
     PSP["PSP (Fake / Enrique)"] -.->|implements| DOM
