@@ -1,4 +1,5 @@
 **
 !pom.xml
+!entrypoint.sh
 !src/
 !src/**
