@@ -1,3 +1,6 @@
+import { checkEntrypoint, checkPorts, validateConfig } from './preflight.mjs';
+import { snapshot, resourceFiles } from './metrics.mjs';
+import { recoveryTests } from './recovery.mjs';
 import { spawnSync } from 'node:child_process';
 import { randomBytes, createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -70,11 +73,24 @@ async function http(path, status, {body, token, method, root = base, text = fals
     body: body && JSON.stringify(body), signal: AbortSignal.timeout(3000),
     redirect: 'error'
   });
-  requireThat(res.status === status, path + ' expected ' + status + ', got ' + res.status);
+  if (res.status !== status) {
+    await res.body?.cancel();
+    throw Object.assign(new Error(path + ' expected ' + status + ', got ' + res.status),
+      {status: res.status});
+  }
   if (status === 204) return;
   if (text) return res.text();
   requireThat(res.headers.get('content-type')?.includes('application/json'), 'Expected JSON');
   return res.json();
+}
+async function gatewayError() {
+  // Allow nginx to finish its upstream connection timeout before the client gives up.
+  const res = await fetch(base + '/api/health', {
+    signal: AbortSignal.timeout(70000), redirect: 'error'
+  });
+  await res.body?.cancel();
+  requireThat([502,504].includes(res.status), 'Unexpected gateway status ' + res.status);
+  return res.status;
 }
 async function ready() {
   await poll(async () => requireThat((await http('/api/health', 200)).status === 'UP', 'Not UP'), 25);
@@ -92,8 +108,28 @@ async function publicExamples() {
     requireThat(name === 'health' ? data.status === 'UP' : Array.isArray(data), name);
   }
 }
+const extended = process.argv.includes('--recovery');
+async function sample(stage) {
+  await check('Docker stats ' + stage, () => {
+    report.samples.push(snapshot(stage, command, compose, project));
+  });
+}
+async function readOtp(email) {
+  let code;
+  await poll(async () => {
+    const list = await http('/messages', 200, {root:inbox});
+    const msg = list.messages.find(m => m.To.some(t => t.Address === email));
+    requireThat(msg, 'No matching message');
+    const mail = await http('/message/' + msg.ID, 200, {root:inbox});
+    code = mail.Text.match(/\b\d{6}\b/)?.[0];
+    requireThat(code, 'Missing OTP');
+  }, 20);
+  return code;
+}
 async function exercise() {
   await check('nginx to Javalin readiness', ready);
+  report.startupMs = Math.round(performance.now() - stackStart);
+  if (extended) await sample('ready');
   await check('Five running services', () => {
     const services = compose('ps', '--status', 'running', '--services').split(/\s+/);
     for (const service of ['backend','postgres','redis','mailpit','nginx']) {
@@ -134,14 +170,7 @@ async function exercise() {
     id = user.id;
   });
   await check('Duplicate email', () => http('/api/auth/register', 409, {body}));
-  await check('Mailpit receives OTP', () => poll(async () => {
-    const list = await http('/messages', 200, {root:inbox});
-    const msg = list.messages.find(m => m.To.some(t => t.Address === email));
-    requireThat(msg, 'No matching message');
-    const mail = await http('/message/' + msg.ID, 200, {root:inbox});
-    code = mail.Text.match(/\b\d{6}\b/)?.[0];
-    requireThat(code, 'Missing OTP');
-  }, 20));
+  await check('Mailpit receives OTP', async () => { code = await readOtp(email); });
   await check('Verify OTP', () => http('/api/auth/verify-email', 204, {body:{email,code}}));
   await check('Login verified account', async () => {
     const result = await http('/api/auth/login', 200, {body:login});
@@ -163,6 +192,10 @@ async function exercise() {
   });
   await check('Reject unsigned payment', () => http('/api/payments/callback', 401,
     {body:{txnId:'demo',outcome:'APPROVED'}}));
+  if (extended) {
+    await sample('after-requests');
+    await recoveryTests({compose, check, poll, http, ready, token, id, login, sample, report, readOtp, gatewayError});
+  }
   await check('Backend restart and repeat login', async () => {
     compose('restart','backend');
     await ready();
@@ -176,7 +209,7 @@ function save() {
   mkdirSync(dir, {recursive:true});
   report.finished = new Date().toISOString();
   const rows = report.checks;
-  const success = rows.every(r => r.result === 'PASS');
+  const success = !process.exitCode && rows.every(r => r.result === 'PASS');
   report.result = success && rows.length > 0 ? 'PASS' : 'FAIL';
   const csv = ['name,result,ms', ...rows.map(r => [r.name,r.result,r.ms].join(','))];
   const md = [
@@ -187,12 +220,27 @@ function save() {
     ...rows.map(r => '| ' + r.name + ' | ' + r.result + ' | ' + r.ms + ' |'),
     '', 'Thời gian bao gồm cả chờ dịch vụ và thử lại nếu có. Mỗi bước chạy một lần.'
   ];
+  if (!success) process.exitCode = 1;
+  if (report.gatewayStatus) md.push('', 'Khi backend dừng, nginx trả HTTP ' + report.gatewayStatus + '.');
+  if (report.redisProbe) {
+    md.push('', 'Đăng ký sau Redis PONG trả HTTP ' + report.redisProbe.status +
+      '. Số tài khoản chưa xác minh ghi vào PostgreSQL cho email thử là ' + report.redisProbe.stored + '.');
+  }
+  if (report.startupMs) md.push('', 'Từ lúc gọi Compose up đến khi API trả UP mất ' + report.startupMs + ' ms.');
+  if (report.recovery?.length) {
+    md.push('', '## Thời gian phục hồi', '',
+      '| Dịch vụ | Lần kiểm tra | Thời gian từ lệnh start (ms) |','|---|---:|---:|');
+    for (const row of report.recovery) md.push('| ' + [row.service,row.attempts,row.ms].join(' | ') + ' |');
+    md.push('', '[Số liệu CPU và RAM](resources.md)');
+  }
   for (const [file, content] of Object.entries({
+    ...(report.samples?.length ? resourceFiles(report.samples) : {}),
     'report.json': JSON.stringify(report,null,2), 'checks.csv': csv.join('\n'), 'summary.md': md.join('\n')
   })) writeFileSync(dir + '/' + file, content + '\n');
   console.log(dir);
 }
 let started = false;
+let stackStart;
 try {
   report.baseCommit = command('git',['rev-parse','HEAD']);
   report.collectionSHA256 = createHash('sha256')
@@ -202,11 +250,20 @@ try {
     report.compose = compose('version','--short');
     compose('config','--quiet');
   });
+  if (extended) {
+    report.samples = [];
+    await check('Linux entrypoint format', checkEntrypoint);
+    await check('Validate Compose settings and host ports', async () => {
+      const config = JSON.parse(compose('config','--format','json'));
+      await checkPorts(validateConfig(config, project, env));
+    });
+  }
   if (!process.argv.includes('--no-build')) {
     await check('Build local image', () => command('docker',['build','-q','-t',image,'.']));
   }
   await check('Start isolated stack', () => {
     report.image = command('docker',['image','inspect',image,'--format','{{.Id}}']);
+    stackStart = performance.now();
     started = true;
     compose('up','-d','--no-build');
   });
