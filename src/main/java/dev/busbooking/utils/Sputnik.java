@@ -98,7 +98,7 @@ public class Sputnik {
 	
 	// 0-based, so 0 is the first page. null when null or blank
 	public static Long parsePageIndex(String value) {
-		return parsePaging(value, 0, Long.MAX_VALUE); // fuck it
+		return parsePaging(value, 0, Long.MAX_VALUE); // phuck it
 	}
 	
 	// null when null or blank, 1 to 1000

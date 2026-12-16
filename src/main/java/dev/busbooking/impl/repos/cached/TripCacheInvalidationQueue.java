@@ -99,7 +99,7 @@ public class TripCacheInvalidationQueue implements AutoCloseable {
 		List<Long> busyTrips = new ArrayList<>();
 		try {
 			// acquire every leases possible in batch, only ones we can touch right now
-			rehydrateLeases.acquireAShitloadOfLeasesNow(heldLeases, tripIds);
+			rehydrateLeases.acquireACraploadOfLeasesNow(heldLeases, tripIds);
 			for (Long tripId : tripIds) {
 				if (heldLeases.containsKey(tripId)) {
 					leasedKeys.add(String.valueOf(tripId));
@@ -110,7 +110,7 @@ public class TripCacheInvalidationQueue implements AutoCloseable {
 			cachedPublicViews.removeAll(leasedKeys);
 			return busyTrips;
 		} finally {
-			rehydrateLeases.releaseAShitloadOfLeases(heldLeases.values());
+			rehydrateLeases.releaseACraploadOfLeases(heldLeases.values());
 		}
 	}
 	

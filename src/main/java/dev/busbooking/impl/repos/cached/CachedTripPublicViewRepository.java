@@ -103,7 +103,7 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			if (pendingTrips.isEmpty()) {
 				break;
 			}
-			// if we're still owing the user some, just SPIN THE SHIT (not really, its a sleep) out of the cpu
+			// if we're still owing the user some, just SPIN THE CRAP (not really, its a sleep) out of the cpu
 			// because if those are being built already by other callers, chances are, they will land here
 			// eventually..., otherwise throw it at the user
 			if (System.currentTimeMillis() >= giveupTimestamp) {
@@ -128,7 +128,7 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 		try {
 			// only build what we can touch (we leased it, nobody else was touching them)
 			// this will acquire the lease to every trip (could be none though)
-			rehydrateLeases.acquireAShitloadOfLeasesNow(heldLeases, tripIds);
+			rehydrateLeases.acquireACraploadOfLeasesNow(heldLeases, tripIds);
 			List<Long> leasedTrips = new ArrayList<>(heldLeases.keySet());
 			// we can touch nobody, they're being rebuilt already, return early
 			if (leasedTrips.isEmpty()) {
@@ -143,7 +143,7 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			if (freshFromDb.size() != 0) {
 				// the db may stall or just be slow, this will attempt to renew all leases
 				// if one lease cant be renewed, it is mapped to false 
-				Map<String, Boolean> renewalResult = rehydrateLeases.renewAShitloadOfLeases(heldLeases.values());
+				Map<String, Boolean> renewalResult = rehydrateLeases.renewACraploadOfLeases(heldLeases.values());
 				// find out what is eligible for rehydration (we still own the lease)
 				List<Map.Entry<String, TripPublicView>> toCacheInRedis = new ArrayList<>();
 				for (TripPublicView view : freshFromDb) {
@@ -169,7 +169,7 @@ public class CachedTripPublicViewRepository implements ITripPublicViewRepository
 			return rehydratedViews;
 		} finally {
 			// only our own leases: one that expired and got taken by someone else is not ours to drop
-			rehydrateLeases.releaseAShitloadOfLeases(heldLeases.values());
+			rehydrateLeases.releaseACraploadOfLeases(heldLeases.values());
 		}
 	}
 	

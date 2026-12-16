@@ -72,7 +72,7 @@ public final class RedisLeaseDispenser {
 	}
 	
 	// specialized function, do not use willy nilly
-	public void acquireAShitloadOfLeasesNow(Map<Long, RedisLease> leasesAcquired, List<Long> longKeys) {
+	public void acquireACraploadOfLeasesNow(Map<Long, RedisLease> leasesAcquired, List<Long> longKeys) {
 		Map<String, String> map = new HashMap<>();
 		for (long longKey : longKeys) { // key <-> lease token
 			map.put(String.valueOf(longKey), UUID.randomUUID().toString());
@@ -85,7 +85,7 @@ public final class RedisLeaseDispenser {
 	}
 	
 	// specialized function, do not use willy nilly
-	public Map<String, Boolean> renewAShitloadOfLeases(Collection<RedisLease> leases) {
+	public Map<String, Boolean> renewACraploadOfLeases(Collection<RedisLease> leases) {
 		List<Map.Entry<String, String>> toRenew = new ArrayList<>();
 		for (RedisLease lease : leases) {
 			if (lease.closed) continue;
@@ -99,7 +99,7 @@ public final class RedisLeaseDispenser {
 	}
 	
 	// specialized function, do not use willy nilly
-	public void releaseAShitloadOfLeases(Collection<RedisLease> leases) {
+	public void releaseACraploadOfLeases(Collection<RedisLease> leases) {
 		List<Map.Entry<String, String>> toRelease = new ArrayList<>();
 		for (RedisLease lease : leases) {
 			if (lease.closed) continue;

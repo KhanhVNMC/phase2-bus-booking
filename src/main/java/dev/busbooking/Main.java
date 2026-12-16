@@ -115,7 +115,7 @@ public class Main {
 			var tripService = new TripService(config, tripRepo, tripViewRepo, routeRepo, vehicleRepo, ledgerRepo);
 			IPaymentServiceProvider psp;
 			if (config.isPspStubEnabled()) {
-				psp = new FakePaymentServiceProvider("shit.com");
+				psp = new FakePaymentServiceProvider("example.com");
 				System.out.println("[system] PSP is the in-process stub");
 			} else {
 				psp = new EnriquePaymentServiceProvider(config.getPspBaseUrl());

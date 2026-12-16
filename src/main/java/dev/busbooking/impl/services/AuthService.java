@@ -95,7 +95,7 @@ public class AuthService implements IAuthService {
         if (pending.isEmpty()) {
             throw ServiceException.failed(ServiceFailure.INVALID_VERIFICATION_CODE, BAD_CODE);
         }
-		// count the attempt BEFORE comparing: INCR is atomic, so it wont race the shit out of it
+		// count the attempt BEFORE comparing: INCR is atomic, so it wont race the crap out of it
 		long attempt = pendingVerifications.recordFailedAttempt(normalizedEmail, codeTtlMs); // ++attempt;
 		if (attempt > maxCodeAttempts) {
 			pendingVerifications.delete(normalizedEmail);

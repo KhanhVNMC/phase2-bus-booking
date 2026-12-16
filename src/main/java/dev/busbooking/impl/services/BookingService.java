@@ -134,7 +134,7 @@ public class BookingService implements IBookingService {
 				return;
 			}
 			// late payment: their money moved to US already, so release right away 
-			// (dont wait for the sweeper), and refund so they wont sue the shit out of us
+			// (dont wait for the sweeper), and refund so they wont sue the crap out of us
 			Booking booking = this.requireBooking(bookingId);
 			// immediately release and flip to abandoned (without waiting for the gc)
 			if (booking.status() == BookingStatus.PAYMENT_HOLDING) {

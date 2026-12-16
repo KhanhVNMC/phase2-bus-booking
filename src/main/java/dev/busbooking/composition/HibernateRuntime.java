@@ -66,7 +66,7 @@ public final class HibernateRuntime implements AutoCloseable {
 				)
 			.createEntityManagerFactory();
 			ensurePostgresExtensions(entityManagerFactory, config.isDatabaseInstallExtensions());
-			// only install partial indexes if hibernate is the one doing the db shit
+			// only install partial indexes if hibernate is the one doing the db crap
 			// otherwise the migration does its job, go figure
 			if (config.getDatabaseSchemaMode().equals("update")) {
 				ensurePartialIndexes(entityManagerFactory);
