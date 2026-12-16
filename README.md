@@ -207,15 +207,26 @@ Phản hồi dự kiến: `{"status":"UP"}`. Endpoint này kiểm tra HTTP serve
 
 ### Chạy nhanh bằng Docker Compose
 
-Docker Desktop sẽ chạy nginx, backend, PostgreSQL, Redis và Mailpit. Chỉ nginx mở cổng ra máy chủ (`BACKEND_PORT`, mặc định 8086); backend chỉ truy cập được trong mạng Compose. Cấu hình nằm ở [`nginx.conf`](nginx.conf). Để chạy nhiều bản sao backend, dùng `docker compose up -d --build --scale backend=N`. Mở PowerShell tại thư mục gốc của dự án. Nếu chưa có file `.env`, tạo từ mẫu bằng lệnh sau.
+Cài Docker Compose v2 có hỗ trợ `depends_on.required` và khởi động Docker. Windows cần PowerShell và `curl.exe`, Linux cần `curl`. Chạy lệnh tương ứng từ thư mục gốc dự án.
+
+| Hệ điều hành | Khởi động | Kiểm tra cấu hình | Dừng và giữ dữ liệu |
+|---|---|---|---|
+| Windows | `.\run-local.bat` | `.\run-local.bat check` | `.\run-local.bat down` |
+| Linux | `sh run-local.sh` | `sh run-local.sh check` | `sh run-local.sh down` |
+
+Khi khởi động hoặc kiểm tra, script tạo `.env` từ `.env.docker.example` nếu chưa có, sinh mật khẩu PostgreSQL và ba khóa độc lập. Script giữ nguyên `.env` có sẵn. Nếu đã có dữ liệu PostgreSQL, dùng lại mật khẩu đã tạo cho cơ sở dữ liệu đó. Lệnh `check` chỉ kiểm tra cấu hình Compose.
+
+Lệnh khởi động build backend và chạy nginx, backend, PostgreSQL, Redis 8.4 và Mailpit ở chế độ nền. Script đợi API phản hồi và in địa chỉ API cùng Mailpit. Nếu khởi động lỗi, xem `docker compose logs backend nginx`.
+
+#### Chạy thủ công
+
+Để chạy nhiều bản sao backend, dùng `docker compose up -d --build --scale backend=N`. Mở PowerShell tại thư mục gốc của dự án. Nếu chưa có file `.env`, tạo từ mẫu bằng lệnh sau.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.docker.example .env }
 ```
 
 Trong `.env`, đặt mật khẩu PostgreSQL cho `DB_PASSWORD`. Điền ba khóa riêng biệt cho `JWT_SECRET`, `EMAIL_OTP_SECRET` và `PSP_WEBHOOK_SECRET`. Mỗi khóa được tạo từ 32 byte ngẫu nhiên rồi mã hóa Base64 như ở phần cấu hình môi trường.
-
-Để dùng cache chuyến xe, đổi image của dịch vụ `redis` trong `compose.yaml` từ `redis:7-alpine` sang `redis:8.4` trước khi chạy. Xem [hướng dẫn chạy](docs/06-running-guide.md) để biết thêm về phiên bản Redis.
 
 ```powershell
 docker compose up -d --build

@@ -1,2 +1,4 @@
 *.ipynb linguist-detectable=false
 load-tests/** linguist-detectable=false
+*.sh text eol=lf
+*.bat text eol=crlf
