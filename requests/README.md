@@ -95,3 +95,9 @@ node tools/api/traceability.mjs --check
 ```
 
 Hai lệnh đầu tạo lại collection và bảng tra cứu từ đặc tả. Các lệnh có `--check` chỉ đối chiếu file. Các kiểm tra trong Postman giả định request thành công, nên khi chủ động thử lỗi hãy đối chiếu mã HTTP với OpenAPI.
+
+## Xuất Swagger UI lên GitHub Pages
+
+Sau khi chạy Maven package, dùng PowerShell 7 chạy `./tools/api/pages.ps1`. Thư mục `target/pages` chỉ chứa index.html và openapi.json. Mở index.html để xem thử. Trang chỉ cho đọc và tìm kiếm API. Để gửi yêu cầu thực tế, dùng Swagger UI của backend.
+
+Workflow [Swagger UI on GitHub Pages](../.github/workflows/swagger-pages.yml) chạy thủ công trên main sau khi merge. Chủ repo cần chọn GitHub Actions làm nguồn Pages và kiểm tra repo chưa dùng Pages cho trang khác. Khi muốn xuất bản, chọn Run workflow và mở URL ở job deploy. Chạy lại workflow sau khi cập nhật đặc tả.
