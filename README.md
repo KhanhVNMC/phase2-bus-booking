@@ -307,6 +307,7 @@ Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các yêu c
 | [05. Tổ chức mã nguồn](docs/05-source-code-design.md) | Cấu trúc package, trách nhiệm của từng lớp và luồng tạo booking |
 | [06. Hướng dẫn chạy](docs/06-running-guide.md) | Chuẩn bị PostgreSQL và Redis, cấu hình môi trường, chạy backend và xử lý lỗi |
 | [07. Ma trận truy vết](docs/07-traceability.md) | Đối chiếu 23 yêu cầu với API, mã xử lý và tình huống kiểm thử |
+| [Kiểm tra triển khai](docs/deployment/README.md) | Chạy thử Docker Compose và đọc báo cáo JSON, CSV, Markdown |
 
 ## 8. Kiểm thử và đánh giá hiệu năng
 

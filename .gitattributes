@@ -1,2 +1,3 @@
 *.ipynb linguist-detectable=false
 load-tests/** linguist-detectable=false
+entrypoint.sh text eol=lf

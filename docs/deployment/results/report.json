@@ -1,0 +1,146 @@
+{
+  "started": "2026-12-16T14:35:06.324Z",
+  "node": "v24.24.0",
+  "project": "bbcheck-01861dbc3e",
+  "specSHA256": "1dcb1f5c2df51be511b9a6f668b92a15d361ab58831a5f51f32967d66fd5b485",
+  "checks": [
+    {
+      "name": "Docker and Compose",
+      "result": "PASS",
+      "ms": 381
+    },
+    {
+      "name": "Build local image",
+      "result": "PASS",
+      "ms": 2347
+    },
+    {
+      "name": "Start isolated stack",
+      "result": "PASS",
+      "ms": 7345
+    },
+    {
+      "name": "nginx to Javalin readiness",
+      "result": "PASS",
+      "ms": 4208
+    },
+    {
+      "name": "Five running services",
+      "result": "PASS",
+      "ms": 252
+    },
+    {
+      "name": "Redis PING",
+      "result": "PASS",
+      "ms": 227
+    },
+    {
+      "name": "PostgreSQL migrations",
+      "result": "PASS",
+      "ms": 259
+    },
+    {
+      "name": "Spec parity /v3/api-docs",
+      "result": "PASS",
+      "ms": 11
+    },
+    {
+      "name": "Spec parity /openapi.json",
+      "result": "PASS",
+      "ms": 8
+    },
+    {
+      "name": "Swagger HTML and assets",
+      "result": "PASS",
+      "ms": 53
+    },
+    {
+      "name": "Three public Postman requests",
+      "result": "PASS",
+      "ms": 443
+    },
+    {
+      "name": "Anonymous profile denied",
+      "result": "PASS",
+      "ms": 18
+    },
+    {
+      "name": "Malformed registration",
+      "result": "PASS",
+      "ms": 19
+    },
+    {
+      "name": "Register USER",
+      "result": "PASS",
+      "ms": 255
+    },
+    {
+      "name": "Duplicate email",
+      "result": "PASS",
+      "ms": 13
+    },
+    {
+      "name": "Mailpit receives OTP",
+      "result": "PASS",
+      "ms": 1021
+    },
+    {
+      "name": "Verify OTP",
+      "result": "PASS",
+      "ms": 115
+    },
+    {
+      "name": "Login verified account",
+      "result": "PASS",
+      "ms": 186
+    },
+    {
+      "name": "Profile after login",
+      "result": "PASS",
+      "ms": 16
+    },
+    {
+      "name": "USER cannot list admin trips",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Empty booking history",
+      "result": "PASS",
+      "ms": 23
+    },
+    {
+      "name": "Invalid trip pagination",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Public trip search",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Reject unsigned payment",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Backend restart and repeat login",
+      "result": "PASS",
+      "ms": 5604
+    },
+    {
+      "name": "Remove test stack",
+      "result": "PASS",
+      "ms": 2223
+    }
+  ],
+  "baseCommit": "0da9d454834cc037d33f56a14a29ac3062e09012",
+  "collectionSHA256": "1aad17e0e9bd0bc1ed4cf4715274c4ac33ee58c872b9a6199950be1e93d76dd5",
+  "engine": "29.8.0",
+  "compose": "5.5.1",
+  "image": "sha256:084e4eb2f22bc088b23be1a258c796bcf054d9b957dcdac633e39e5767349b6f",
+  "migrations": 19,
+  "finished": "2026-12-16T14:35:31.429Z",
+  "result": "PASS"
+}
