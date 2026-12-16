@@ -1,0 +1,4 @@
+dataset,variant,workload,group_round,value_req_s,cell_median,modified_z
+NVMe,phase1,book,g4 r3,342,1122,-24.1
+NVMe,phase2,detail,g4 r4,41308,31498,4.2
+NVMe,phase2,book,g4 r4,6591,1785,12.9

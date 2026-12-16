@@ -1,0 +1,4 @@
+variant,rounds,hot_success_set,oversell_any,hot_retry_success_set,errors
+phase1,7,[40],False,[],0
+phase2,7,[40],False,[],0
+phase2_idcache,7,[40],False,[],0

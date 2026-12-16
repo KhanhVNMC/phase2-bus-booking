@@ -200,7 +200,7 @@ mvn test
 mvn -DskipTests clean package
 ```
 
-[Kiểm thử tải trên Kaggle CPU](../load-tests/README.md) dùng Locust để so sánh hai pha và kiểm tra luồng giữ chỗ của Pha 2.
+[Kiểm thử tải trên Kaggle CPU](../load-tests/kaggle/README.md) dùng Locust để so sánh hai pha và kiểm tra luồng giữ chỗ của Pha 2.
 
 ## 6.8. Xử lý lỗi thường gặp
 

@@ -303,7 +303,7 @@ mvn test
 
 Lệnh trên chạy các unit test có trong nhánh đang checkout. Nhánh [test/unit-tests](https://github.com/KhanhVNMC/phase2-bus-booking/tree/c843f561f07cbfbd651fb8870b44e35a09b6e11d/src/test/java/dev/busbooking) có thêm test cho phân quyền API, xác minh OTP, chữ ký webhook và các service nghiệp vụ.
 
-[Kiểm thử tải trên Kaggle](load-tests/README.md) mô tả cách chạy trên Kaggle, so sánh hai pha và kiểm tra riêng luồng giữ chỗ của Pha 2.
+[Kiểm thử tải trên Kaggle](load-tests/kaggle/README.md) mô tả cách chạy trên Kaggle, so sánh hai pha và kiểm tra riêng luồng giữ chỗ của Pha 2.
 
 ## 9. Trạng thái triển khai và hạn chế
 
