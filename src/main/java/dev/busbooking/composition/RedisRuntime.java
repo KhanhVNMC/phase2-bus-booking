@@ -1,11 +1,19 @@
 package dev.busbooking.composition;
 
-import redis.clients.jedis.DefaultJedisClientConfig;
+import redis.clients.jedis.CommandObject;
 import redis.clients.jedis.ConnectionPoolConfig;
+import redis.clients.jedis.DefaultJedisClientConfig;
+import redis.clients.jedis.HostAndPort;
+import redis.clients.jedis.JedisClientConfig;
 import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.exceptions.JedisConnectionException;
+import redis.clients.jedis.executors.CommandExecutor;
+import redis.clients.jedis.executors.DefaultCommandExecutor;
+import redis.clients.jedis.providers.PooledConnectionProvider;
 import redis.clients.jedis.util.JedisURIHelper;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.Objects;
 
 /**
@@ -15,10 +23,6 @@ import java.util.Objects;
  */
 public final class RedisRuntime implements AutoCloseable {
 	private final RedisClient client;
-	
-	public RedisRuntime(String host, int port) {
-		this.client = connect(RedisClient.builder().hostAndPort(host, port).build());
-	}
 	
 	public RedisRuntime(ApplicationConfig config) {
 		Objects.requireNonNull(config, "config");
@@ -33,16 +37,56 @@ public final class RedisRuntime implements AutoCloseable {
 			.clientName("janitor-redis")
 		.build();
 		ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
+		poolConfig.setTestOnBorrow(false);
+		poolConfig.setTestWhileIdle(true);
+		poolConfig.setTimeBetweenEvictionRuns(Duration.ofSeconds(5));
+		poolConfig.setMinEvictableIdleDuration(Duration.ofSeconds(10));
+		poolConfig.setNumTestsPerEvictionRun(-1);
 		poolConfig.setMinIdle(config.getRedisPoolMinimumIdle());
 		poolConfig.setMaxIdle(config.getRedisPoolMaximumIdle());
 		poolConfig.setMaxTotal(config.getRedisPoolMaximumTotal());
-		poolConfig.setTestWhileIdle(true);
-		this.client = connect(RedisClient.builder()
-			.hostAndPort(JedisURIHelper.getHostAndPort(redisUri))
-			.clientConfig(clientConfig)
-			.poolConfig(poolConfig)
-			.build()
-		);
+		
+		this.client = connect(buildTuffClient(
+			JedisURIHelper.getHostAndPort(redisUri),
+			clientConfig,
+			poolConfig
+		));
+	}
+	
+	private static RedisClient buildTuffClient(HostAndPort endpoint, JedisClientConfig clientConfig, ConnectionPoolConfig poolConfig) {
+		PooledConnectionProvider provider = new PooledConnectionProvider(endpoint, clientConfig, poolConfig);
+		CommandExecutor weak = new DefaultCommandExecutor(provider);
+		CommandExecutor tuffExecutor = new CommandExecutor() {
+			@Override
+			public <T> T executeCommand(CommandObject<T> commandObject) {
+				JedisConnectionException lastFault = null;
+				// make the client tuffer against redis errors
+				for (int i = 0; i < 3; ++i) {
+					if (i > 0) try {
+						Thread.sleep(100L * i);
+					} catch (InterruptedException irq) {
+						Thread.currentThread().interrupt();
+						throw new JedisConnectionException("interrrupted during backoff");
+					}
+					// tolerates SF, DF, throws on TF
+					try {
+						return weak.executeCommand(commandObject);
+					} catch (JedisConnectionException e) {
+						lastFault = e;
+					}
+				}
+				// x86 nightmare in CRUD app, how ironic is that?
+				throw new JedisConnectionException("Redis triple faulted", lastFault);
+			}
+			@Override
+			public void close() throws Exception {
+				weak.close();
+			}
+		};
+		return RedisClient.builder()
+			.connectionProvider(provider)
+			.commandExecutor(tuffExecutor)
+		.build();
 	}
 	
 	private static RedisClient connect(RedisClient client) {
