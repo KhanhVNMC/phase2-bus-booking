@@ -1,6 +1,4 @@
-# BusBooking · Kiểm thử tải
+# BusBooking · So sánh tải giữa Pha 1 và Pha 2
 
-Hai môi trường đo, cùng so sánh Phase 1 với Phase 2:
-
-- [kaggle/](kaggle/README.md) — notebook chạy trên Kaggle (Locust, CPU dùng chung), chạy lại được.
-- [local-9950x/](local-9950x/README.md) — dữ liệu đo trên Ryzen 9 9950X dùng trong báo cáo (k6, 7 môi trường độc lập), trích phần Phase 1 / Phase 2.
+- [Kaggle](kaggle/README.md) — Notebook Locust, hướng dẫn chạy và [kết quả](kaggle/results/comparison.csv).
+- [Ryzen 9 9950X](local-9950x/README.md) — Kết quả k6 với PostgreSQL trên [RAM](local-9950x/ram_postgres_in_memory/summary.csv) và [NVMe](local-9950x/nvme_postgres_fsync/summary.csv).
