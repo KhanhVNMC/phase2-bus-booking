@@ -37,10 +37,11 @@ flowchart TD
     B --> R[Repository interfaces]
     R --> P[JPA repositories / Hibernate]
     R --> K[Cache decorators]
+    R --> V[Ephemeral Redis repos: OTP]
     K --> P
     K --> D[(Redis)]
+    V --> D
     P --> DB[(PostgreSQL)]
-    B --> D
     B --> E[Console hoặc SMTP]
     B --> PSP[PSP giả lập hoặc Enrique PSP]
     PSP -->|Webhook| A
