@@ -306,6 +306,7 @@ Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các yêu c
 | [04. Thiết kế API](docs/04-api-design.md) | Endpoint, phân quyền, mẫu dữ liệu gửi và nhận, mã lỗi HTTP |
 | [05. Tổ chức mã nguồn](docs/05-source-code-design.md) | Cấu trúc package, trách nhiệm của từng lớp và luồng tạo booking |
 | [06. Hướng dẫn chạy](docs/06-running-guide.md) | Chuẩn bị PostgreSQL và Redis, cấu hình môi trường, chạy backend và xử lý lỗi |
+| [07. Ma trận truy vết](docs/07-traceability.md) | Đối chiếu 23 yêu cầu với API, mã xử lý và tình huống kiểm thử |
 
 ## 8. Kiểm thử và đánh giá hiệu năng
 

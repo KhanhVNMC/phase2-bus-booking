@@ -91,6 +91,7 @@ node tools/api/postman.mjs
 node tools/api/reference.mjs
 node tools/api/postman.mjs --check
 node tools/api/reference.mjs --check
+node tools/api/traceability.mjs --check
 ```
 
 Hai lệnh đầu tạo lại collection và bảng tra cứu từ đặc tả. Các lệnh có `--check` chỉ đối chiếu file. Các kiểm tra trong Postman giả định request thành công, nên khi chủ động thử lỗi hãy đối chiếu mã HTTP với OpenAPI.

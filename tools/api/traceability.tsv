@@ -1,0 +1,35 @@
+requirement	operations	implementation	test	scenario
+FR-01	register	AuthService.register	AuthServiceTest.registerNormalizesContactCreatesUnverifiedUserAndSendsOtp	Email mới, tài khoản chưa xác minh và một thư OTP.
+FR-01	register	AuthService.register	AuthServiceTest.registerRejectsDuplicateEmailWithoutSendingMail	Đăng ký trùng không gửi thêm thư.
+FR-02	verifyEmail	AuthService.verifyEmail	AuthServiceTest.verifyEmailMarksUserVerifiedAndDeletesPendingOtp	Mã đúng được dùng một lần.
+FR-02	verifyEmail	AuthService.verifyEmail	AuthServiceTest.verifyEmailDeletesPendingAndRateLimitsAfterExceedingMaxAttempts	Vượt giới hạn thử sai thì xóa mã.
+FR-03	resendVerification	AuthService.resendVerification	AuthServiceTest.resendVerificationRejectsDuringCooldownWithoutSendingMail	Không gửi thêm thư trong thời gian chờ.
+FR-04	login	AuthService.login	AuthServiceTest.loginReturnsTokenAndUserForVerifiedActiveAccount	Đăng nhập bằng tài khoản đã xác minh.
+FR-04	login	AuthService.login	AuthServiceTest.loginRejectsWrongPasswordUnverifiedInactiveAndBlankWithSameError	Cùng thông báo lỗi cho nhiều nguyên nhân.
+FR-05	authMe getMyProfile	UserService.getProfile	UserServiceTest.getProfileReturnsExistingUserAndRejectsMissingUser	Đọc hồ sơ theo danh tính đăng nhập.
+FR-05	updateMyProfile	UserService.updateProfile	UserServiceTest.updateProfileUpdatesNormalizedNameAndPhonePreservingIdentityAndStatus	Đổi tên và điện thoại, giữ nguyên danh tính.
+FR-06	adminListTrips	Access.permits	BusBookingApiHttpTest.rbacEnforcesRoleMatrixAcrossUserAdminAndSuperAdminRoutes	Đối chiếu quyền theo vai trò trên các nhóm API.
+FR-07	changeUserRole	UserService.changeRole	UserServiceTest.changeRoleForbidsModifyingAnySuperAdminIncludingSelf	Bảo vệ cả tài khoản quản trị cao nhất đang thao tác.
+FR-08	listPublicLocations	LocationService.search	LocationServiceTest.searchTrimsBlankToNullAndDelegatesQuery	Chuỗi tìm kiếm chỉ có khoảng trắng được bỏ qua.
+FR-09	searchPublicTrips	TripService.searchPublic	TripCacheRedisIT.cachedTripPublicViewRepositoryCachesSearchIdsOnlyWhenEnabled	Kiểm tra tùy chọn lưu danh sách ID khi tìm kiếm.
+FR-10	getPublicTrip	TripService.getPublic	TripCacheRedisIT.cachedTripPublicViewRepositoryRehydratesOnMissAndServesSubsequentHit	Lần đọc sau lấy dữ liệu đã lưu.
+FR-11	holdBooking	BookingService.hold	BookingServiceTest.holdOpenSeatingFallsBackToUserContactCallsPspAndCreatesLedger	Nếu thiếu thông tin hành khách thì dùng hồ sơ người mua.
+FR-11	holdBooking	BookingService.hold	BookingServiceTest.holdAbandonsBookingAndSkipsLedgerWhenPspRejectsOrThrows	Cổng thanh toán từ chối thì bỏ lượt giữ.
+FR-12	createBooking	BookingService.bookLegacy	BusBookingApiHttpTest.bookingControllerReturns410GoneWithoutAuthWhenApiV1Disabled	API cũ trả 410 khi bị tắt.
+FR-12	createBooking	BookingService.bookLegacy	BookingServiceTest.holdWithoutPaymentAndBookLegacySkipPspAndLedger	Đặt trực tiếp không tạo giao dịch qua PSP.
+FR-13	holdBooking	BookingService.hold	BookingConcurrencyIT.concurrentHoldsBySameUserEnforcePartialUniqueIndex	Giới hạn số lượt giữ đồng thời của một người.
+FR-13	holdBooking	BookingService.hold	BookingConcurrencyIT.concurrentAssignedSeatingBookingCannotDoubleBookSameSeat	Hai yêu cầu cùng ghế không thể cùng thành công.
+FR-14	getBooking	BookingService.get	BookingServiceTest.getEnforcesOwnerOrAdminAccessAndNotFound	Kiểm tra chủ vé, quản trị viên và vé không tồn tại.
+FR-14	myBookingHistory adminListBookings	BookingService.history BookingService.adminSearch	-	Cần đối chiếu phân trang và bộ lọc trên dữ liệu của hai người mua.
+FR-15	cancelBooking	BookingService.cancel	BookingServiceTest.cancelAbandonsHoldWithoutRefundAndCancelsConfirmedWithRefund	Phân biệt bỏ giữ chỗ với hủy vé đã trả tiền.
+FR-16	adminListLocations createLocation updateLocation	LocationService.create LocationService.update LocationService.search	LocationServiceTest.createAndUpdateRejectDuplicateIdentityWhileAllowingSelfUpdate	Chặn địa điểm trùng, cho phép sửa chính bản ghi đó.
+FR-17	adminListOperators createOperator updateOperator	OperatorService.create OperatorService.update OperatorService.search	OperatorServiceTest.updateRejectsRetiringWhenOperatorOwnsInServiceVehiclesWithoutSideEffects	Nhà xe còn xe hoạt động thì chưa thể ngừng hoạt động.
+FR-18	adminListVehicles createVehicle updateVehicle	VehicleService.create VehicleService.update VehicleService.search	VehicleServiceTest.updateRejectsChangingImmutableIdentityFieldsWithoutSideEffects	Không đổi biển số và thông tin cố định.
+FR-19	adminListRoutes createRoute updateRoute	RouteService.create RouteService.update RouteService.search	RouteServiceTest.updateRejectsEndpointChangeWhenRouteHasAnyTripsWithoutSideEffects	Tuyến từng có chuyến phải giữ nguyên hai đầu.
+FR-20	adminListTrips createTrip updateTrip	TripService.adminSearch TripService.create TripService.update	TripServiceTest.updateRejectsInvalidStateDepartedFrozenFieldsShrunkSeatsAndRaceConflict	Kiểm tra trạng thái, giờ xuất phát và xung đột cập nhật.
+FR-20	cancelTrip	TripService.cancel	BookingConcurrencyIT.tripCancelAtomicallyCancelsBookingsAndQueuesRefundOnlyForConfirmed	Hủy chuyến chỉ tạo yêu cầu hoàn tiền cho vé đã xác nhận.
+FR-21	paymentCallback	BookingService.settlePayment	BusBookingApiHttpTest.paymentCallbackVerifiesSignatureBeforeParsingValidatesBodyAndSettlesPayment	Xác minh chữ ký trước khi đọc JSON.
+FR-21	paymentCallback	BookingService.settlePayment	BookingConcurrencyIT.concurrentDuplicatePaymentWebhooksConfirmExactlyOnce	Hai callback cùng giao dịch chỉ chốt một lần.
+FR-21	paymentCallback	BookingService.settlePayment	BookingServiceTest.settlePaymentReleasesExpiredHoldAndCreatesRefundOnLateApproval	Tiền đến sau hạn thì trả ghế và yêu cầu hoàn tiền.
+FR-22	-	BookingService.sweepExpiredHolds	BookingServiceTest.sweepExpiredHoldsReleasesOnlyExpiredHoldsAndCountsSuccessfulReleases	Tác vụ nền bỏ lượt giữ đã quá hạn.
+FR-23	-	TripService.advanceTripStatuses	TripServiceTest.advanceTripStatusesMovesDepartedAndBufferedArrivedTrips	Tác vụ nền chuyển trạng thái theo giờ đi và giờ đến.
