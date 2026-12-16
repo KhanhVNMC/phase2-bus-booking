@@ -60,6 +60,7 @@ public final class RedisRuntime implements AutoCloseable {
 			@Override
 			public <T> T executeCommand(CommandObject<T> commandObject) {
 				JedisConnectionException lastFault = null;
+				boolean poolPurgeFailed = false;
 				// make the client tuffer against redis errors
 				for (int i = 0; i < 3; ++i) {
 					if (i > 0) try {
@@ -72,11 +73,16 @@ public final class RedisRuntime implements AutoCloseable {
 					try {
 						return weak.executeCommand(commandObject);
 					} catch (JedisConnectionException e) {
+						try {
+							provider.getPool().clear(); // best effort
+						} catch (Exception ignored) {
+							poolPurgeFailed = true;
+						}
 						lastFault = e;
 					}
 				}
 				// x86 nightmare in CRUD app, how ironic is that?
-				throw new JedisConnectionException("Redis triple faulted", lastFault);
+				throw new JedisConnectionException("Redis triple faulted (PPF: " + poolPurgeFailed + ")", lastFault);
 			}
 			@Override
 			public void close() throws Exception {
