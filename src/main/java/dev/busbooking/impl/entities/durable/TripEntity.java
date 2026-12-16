@@ -2,8 +2,6 @@ package dev.busbooking.impl.entities.durable;
 
 import java.util.List;
 
-import org.hibernate.annotations.DynamicUpdate;
-
 import dev.busbooking.domain.consts.SeatsType;
 import dev.busbooking.domain.consts.TripStatus;
 import dev.busbooking.domain.entities.SeatSet;
@@ -21,8 +19,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// dynamic update: a dirty-checked save must never rewrite the booked counters it loaded
-@DynamicUpdate
 @Entity
 @Table(name = "trips", indexes = {
 	@Index(name = "idx_trips_route_departure", columnList = "route_id, departure_time"),
