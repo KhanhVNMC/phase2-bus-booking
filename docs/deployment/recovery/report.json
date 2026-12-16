@@ -1,0 +1,430 @@
+{
+  "started": "2026-12-16T14:48:55.169Z",
+  "node": "v24.24.0",
+  "project": "bbcheck-d4d937bf00",
+  "specSHA256": "1dcb1f5c2df51be511b9a6f668b92a15d361ab58831a5f51f32967d66fd5b485",
+  "checks": [
+    {
+      "name": "Docker and Compose",
+      "result": "PASS",
+      "ms": 482
+    },
+    {
+      "name": "Linux entrypoint format",
+      "result": "PASS",
+      "ms": 1
+    },
+    {
+      "name": "Validate Compose settings and host ports",
+      "result": "PASS",
+      "ms": 176
+    },
+    {
+      "name": "Build local image",
+      "result": "PASS",
+      "ms": 2488
+    },
+    {
+      "name": "Start isolated stack",
+      "result": "PASS",
+      "ms": 7582
+    },
+    {
+      "name": "nginx to Javalin readiness",
+      "result": "PASS",
+      "ms": 4261
+    },
+    {
+      "name": "Docker stats ready",
+      "result": "PASS",
+      "ms": 2383
+    },
+    {
+      "name": "Five running services",
+      "result": "PASS",
+      "ms": 213
+    },
+    {
+      "name": "Redis PING",
+      "result": "PASS",
+      "ms": 212
+    },
+    {
+      "name": "PostgreSQL migrations",
+      "result": "PASS",
+      "ms": 241
+    },
+    {
+      "name": "Spec parity /v3/api-docs",
+      "result": "PASS",
+      "ms": 15
+    },
+    {
+      "name": "Spec parity /openapi.json",
+      "result": "PASS",
+      "ms": 9
+    },
+    {
+      "name": "Swagger HTML and assets",
+      "result": "PASS",
+      "ms": 55
+    },
+    {
+      "name": "Three public Postman requests",
+      "result": "PASS",
+      "ms": 343
+    },
+    {
+      "name": "Anonymous profile denied",
+      "result": "PASS",
+      "ms": 28
+    },
+    {
+      "name": "Malformed registration",
+      "result": "PASS",
+      "ms": 26
+    },
+    {
+      "name": "Register USER",
+      "result": "PASS",
+      "ms": 246
+    },
+    {
+      "name": "Duplicate email",
+      "result": "PASS",
+      "ms": 10
+    },
+    {
+      "name": "Mailpit receives OTP",
+      "result": "PASS",
+      "ms": 1024
+    },
+    {
+      "name": "Verify OTP",
+      "result": "PASS",
+      "ms": 88
+    },
+    {
+      "name": "Login verified account",
+      "result": "PASS",
+      "ms": 189
+    },
+    {
+      "name": "Profile after login",
+      "result": "PASS",
+      "ms": 19
+    },
+    {
+      "name": "USER cannot list admin trips",
+      "result": "PASS",
+      "ms": 8
+    },
+    {
+      "name": "Empty booking history",
+      "result": "PASS",
+      "ms": 30
+    },
+    {
+      "name": "Invalid trip pagination",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Public trip search",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Reject unsigned payment",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Docker stats after-requests",
+      "result": "PASS",
+      "ms": 2297
+    },
+    {
+      "name": "Read verified account from PostgreSQL",
+      "result": "PASS",
+      "ms": 490
+    },
+    {
+      "name": "Stop database and probe process health",
+      "result": "PASS",
+      "ms": 822
+    },
+    {
+      "name": "Restart PostgreSQL and read profile through nginx",
+      "result": "PASS",
+      "ms": 761
+    },
+    {
+      "name": "Compare account and migrations after database restart",
+      "result": "PASS",
+      "ms": 750
+    },
+    {
+      "name": "Authenticate again after database restart",
+      "result": "PASS",
+      "ms": 184
+    },
+    {
+      "name": "Docker stats database-recovered",
+      "result": "PASS",
+      "ms": 2330
+    },
+    {
+      "name": "Stop backend and observe nginx gateway failure",
+      "result": "PASS",
+      "ms": 61039
+    },
+    {
+      "name": "Start backend and reuse original JWT",
+      "result": "PASS",
+      "ms": 5134
+    },
+    {
+      "name": "Stop Redis and check independent health endpoint",
+      "result": "PASS",
+      "ms": 690
+    },
+    {
+      "name": "Start Redis and verify PONG",
+      "result": "PASS",
+      "ms": 639
+    },
+    {
+      "name": "Register immediately after Redis PONG",
+      "result": "FAIL",
+      "ms": 495
+    },
+    {
+      "name": "Inspect unverified account after Redis PONG",
+      "result": "PASS",
+      "ms": 250
+    },
+    {
+      "name": "Recover unverified account via resend",
+      "result": "PASS",
+      "ms": 16
+    },
+    {
+      "name": "Complete OTP verification and login after Redis restart",
+      "result": "PASS",
+      "ms": 1332
+    },
+    {
+      "name": "Docker stats all-recovered",
+      "result": "PASS",
+      "ms": 1745
+    },
+    {
+      "name": "Backend restart and repeat login",
+      "result": "PASS",
+      "ms": 5542
+    },
+    {
+      "name": "Remove test stack",
+      "result": "PASS",
+      "ms": 2252
+    }
+  ],
+  "baseCommit": "ce4b70e460d7cb0816b768d4519f15b2ece14ac6",
+  "collectionSHA256": "1aad17e0e9bd0bc1ed4cf4715274c4ac33ee58c872b9a6199950be1e93d76dd5",
+  "engine": "29.8.0",
+  "compose": "5.5.1",
+  "samples": [
+    {
+      "stage": "ready",
+      "started": "2026-12-16T14:49:10.435Z",
+      "services": [
+        {
+          "service": "backend",
+          "cpuPercent": 0.67,
+          "usedMiB": 244.2,
+          "limitMiB": 7883.776,
+          "pids": 45
+        },
+        {
+          "service": "mailpit",
+          "cpuPercent": 3.69,
+          "usedMiB": 6.445,
+          "limitMiB": 7883.776,
+          "pids": 9
+        },
+        {
+          "service": "nginx",
+          "cpuPercent": 0,
+          "usedMiB": 7.422,
+          "limitMiB": 7883.776,
+          "pids": 9
+        },
+        {
+          "service": "postgres",
+          "cpuPercent": 0.03,
+          "usedMiB": 40.59,
+          "limitMiB": 7883.776,
+          "pids": 8
+        },
+        {
+          "service": "redis",
+          "cpuPercent": 0.43,
+          "usedMiB": 4.324,
+          "limitMiB": 7883.776,
+          "pids": 6
+        }
+      ]
+    },
+    {
+      "stage": "after-requests",
+      "started": "2026-12-16T14:49:15.578Z",
+      "services": [
+        {
+          "service": "backend",
+          "cpuPercent": 0.36,
+          "usedMiB": 262.7,
+          "limitMiB": 7883.776,
+          "pids": 46
+        },
+        {
+          "service": "mailpit",
+          "cpuPercent": 0,
+          "usedMiB": 9.551,
+          "limitMiB": 7883.776,
+          "pids": 12
+        },
+        {
+          "service": "nginx",
+          "cpuPercent": 0,
+          "usedMiB": 7.242,
+          "limitMiB": 7883.776,
+          "pids": 9
+        },
+        {
+          "service": "postgres",
+          "cpuPercent": 0.06,
+          "usedMiB": 41.48,
+          "limitMiB": 7883.776,
+          "pids": 8
+        },
+        {
+          "service": "redis",
+          "cpuPercent": 0.69,
+          "usedMiB": 4.066,
+          "limitMiB": 7883.776,
+          "pids": 6
+        }
+      ]
+    },
+    {
+      "stage": "database-recovered",
+      "started": "2026-12-16T14:49:20.885Z",
+      "services": [
+        {
+          "service": "backend",
+          "cpuPercent": 0.53,
+          "usedMiB": 263.5,
+          "limitMiB": 7883.776,
+          "pids": 47
+        },
+        {
+          "service": "mailpit",
+          "cpuPercent": 3.37,
+          "usedMiB": 10.2,
+          "limitMiB": 7883.776,
+          "pids": 12
+        },
+        {
+          "service": "nginx",
+          "cpuPercent": 0,
+          "usedMiB": 7.23,
+          "limitMiB": 7883.776,
+          "pids": 9
+        },
+        {
+          "service": "postgres",
+          "cpuPercent": 0.06,
+          "usedMiB": 22.21,
+          "limitMiB": 7883.776,
+          "pids": 8
+        },
+        {
+          "service": "redis",
+          "cpuPercent": 0.85,
+          "usedMiB": 3.684,
+          "limitMiB": 7883.776,
+          "pids": 6
+        }
+      ]
+    },
+    {
+      "stage": "all-recovered",
+      "started": "2026-12-16T14:50:32.799Z",
+      "services": [
+        {
+          "service": "backend",
+          "cpuPercent": 0.63,
+          "usedMiB": 250.8,
+          "limitMiB": 7883.776,
+          "pids": 45
+        },
+        {
+          "service": "mailpit",
+          "cpuPercent": 0,
+          "usedMiB": 10.95,
+          "limitMiB": 7883.776,
+          "pids": 13
+        },
+        {
+          "service": "nginx",
+          "cpuPercent": 0,
+          "usedMiB": 8.059,
+          "limitMiB": 7883.776,
+          "pids": 9
+        },
+        {
+          "service": "postgres",
+          "cpuPercent": 0.07,
+          "usedMiB": 28.47,
+          "limitMiB": 7883.776,
+          "pids": 8
+        },
+        {
+          "service": "redis",
+          "cpuPercent": 1.15,
+          "usedMiB": 4.793,
+          "limitMiB": 7883.776,
+          "pids": 6
+        }
+      ]
+    }
+  ],
+  "image": "sha256:f9e708f33b6229217fbbb0a3ebe59088aa5ea9cfa801b398efcfdc4c9d26964f",
+  "startupMs": 11720,
+  "migrations": 19,
+  "recovery": [
+    {
+      "service": "postgres",
+      "attempts": 1,
+      "ms": 760
+    },
+    {
+      "service": "backend",
+      "attempts": 5,
+      "ms": 5133
+    },
+    {
+      "service": "redis",
+      "attempts": 1,
+      "ms": 639
+    }
+  ],
+  "gatewayStatus": 504,
+  "redisProbe": {
+    "status": 500,
+    "stored": 1
+  },
+  "finished": "2026-12-16T14:50:42.136Z",
+  "result": "FAIL"
+}

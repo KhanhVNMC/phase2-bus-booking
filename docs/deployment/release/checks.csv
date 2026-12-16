@@ -1,0 +1,16 @@
+name,result,ms
+Docker and Compose,PASS,385
+Linux entrypoint format,PASS,1
+Validate Compose settings and host ports,PASS,176
+Pull SHA tag from GHCR,PASS,2530
+Start isolated stack,PASS,8026
+GHCR digest deployed on two replicas,PASS,497
+nginx routes traffic to both replicas,PASS,6114
+Public trip query on published image,PASS,520
+nginx burst register,PASS,107
+nginx burst login,PASS,63
+nginx burst verify-email,PASS,112
+nginx burst resend-verification,PASS,34
+Health remains available after auth bursts,PASS,5
+Login quota refills after 6 seconds,PASS,6227
+Remove test stack,PASS,2268

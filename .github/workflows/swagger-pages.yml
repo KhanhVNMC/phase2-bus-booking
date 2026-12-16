@@ -1,0 +1,45 @@
+name: Swagger UI on GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swagger-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Package the Swagger UI WebJar
+        run: mvn -B -ntp -DskipTests package
+      - name: Generate read-only API site
+        shell: pwsh
+        run: ./tools/api/pages.ps1
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish read-only Swagger UI
+        id: publish
+        uses: actions/deploy-pages@v4

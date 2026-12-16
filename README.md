@@ -35,7 +35,7 @@ flowchart TD
     B --> R[Repository interfaces]
     R --> P[JPA repositories / Hibernate]
     R --> K[Cache decorators]
-    R --> V[Ephemeral Redis repos: OTP]
+    R --> V[Redis repositories]
     K --> P
     K --> D[(Redis)]
     V --> D
@@ -253,6 +253,17 @@ Trang thanh toán tự cập nhật khi PSP gửi callback. Với PSP giả lậ
 
 ## 6. REST API
 
+Để xem API ngay trên GitHub, mở **[Tra cứu 35 thao tác API](docs/api-reference.md)** hoặc [đặc tả OpenAPI dạng JSON](docs/openapi.json). Hai liên kết này theo nhánh đang xem và không cần khởi động backend. Xem [hướng dẫn Postman và bản Swagger offline](requests/README.md) nếu muốn tải về máy.
+
+Các địa chỉ `localhost` dưới đây trỏ đến máy của người mở liên kết. Khởi động backend trên máy đó trước khi mở Swagger UI. Các lệnh **Try it out** gửi yêu cầu đến máy chủ đang mở trang tài liệu.
+
+| Cách chạy | Swagger UI | OpenAPI JSON |
+|---|---|---|
+| Java trực tiếp | [Cổng 8080](http://localhost:8080/swagger-ui/index.html) | [Đặc tả](http://localhost:8080/v3/api-docs) |
+| Docker Compose qua nginx | [Cổng 8086](http://localhost:8086/swagger-ui/index.html) | [Đặc tả](http://localhost:8086/v3/api-docs) |
+
+Có thể dùng đường dẫn ngắn `/swagger` và `/openapi.json`. Với API cần đăng nhập, chọn **Authorize** và nhập JWT. Callback thanh toán yêu cầu chữ ký do cổng thanh toán tạo cho đúng nội dung gửi đi.
+
 Base URL mặc định: `http://localhost:8080`. API cần xác thực sử dụng header `Authorization: Bearer <token>`.
 
 | Method | Endpoint | Chức năng |
@@ -304,6 +315,8 @@ Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các reques
 | [04. Thiết kế API](docs/04-api-design.md) | Endpoint, phân quyền, mẫu dữ liệu gửi và nhận, mã lỗi HTTP |
 | [05. Tổ chức mã nguồn](docs/05-source-code-design.md) | Cấu trúc package, trách nhiệm của từng lớp và luồng tạo booking |
 | [06. Hướng dẫn chạy](docs/06-running-guide.md) | Chuẩn bị PostgreSQL và Redis, cấu hình môi trường, chạy backend và xử lý lỗi |
+| [07. Ma trận truy vết](docs/07-traceability.md) | Đối chiếu 23 yêu cầu với API, mã xử lý và tình huống kiểm thử |
+| [Kiểm tra triển khai](docs/deployment/README.md) | Chạy thử Docker Compose và đọc báo cáo JSON, CSV, Markdown |
 
 ## 8. Kiểm thử và đánh giá hiệu năng
 

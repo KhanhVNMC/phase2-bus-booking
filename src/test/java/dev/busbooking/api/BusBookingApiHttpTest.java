@@ -116,6 +116,35 @@ class BusBookingApiHttpTest {
 	}
 
 	@Test
+	void openApiIsPublicAndUsesTheCurrentServer() throws Exception {
+		var response = server.send("GET", "/v3/api-docs", null, null, null, null);
+		assertEquals(200, response.statusCode());
+		assertTrue(response.headers().firstValue("Content-Type").orElse("").contains("application/json"));
+		var spec = JSON.readTree(response.body());
+		assertEquals("/", spec.at("/servers/0/url").asText());
+		assertTrue(spec.at("/paths/~1api~1v2~1bookings/post/responses/201").isObject());
+		assertTrue(spec.at("/paths/~1api~1payments~1callback/post/responses/204").isObject());
+		assertEquals("X-Gateway-Signature",
+			spec.at("/paths/~1api~1payments~1callback/post/parameters/0/name").asText());
+		assertEquals(response.body(), server.send("GET", "/openapi.json", null, null, null, null).body());
+	}
+
+	@Test
+	void swaggerUiLoadsBundledAssetsWithoutAuthentication() throws Exception {
+		var page = server.send("GET", "/swagger-ui/index.html", null, null, null, null);
+		assertEquals(200, page.statusCode());
+		assertTrue(page.body().contains("/v3/api-docs"));
+		var css = server.send("GET", "/swagger-ui/swagger-ui.css", null, null, null, null);
+		assertEquals(200, css.statusCode());
+		assertTrue(css.headers().firstValue("Content-Type").orElse("").contains("text/css"));
+		var script = server.send("GET", "/swagger-ui/swagger-ui-bundle.js", null, null, null, null);
+		assertEquals(200, script.statusCode());
+		assertTrue(script.body().contains("SwaggerUIBundle"));
+		var redirect = server.send("GET", "/swagger", null, null, null, null);
+		assertEquals("/swagger-ui/index.html", redirect.headers().firstValue("Location").orElseThrow());
+	}
+
+	@Test
 	void healthReturnsUpAndUnknownPathReturnsJsonNotFound() throws Exception {
 		HttpResponse<String> health = server.send("GET", "/api/health", null, null, null, null);
 		assertEquals(200, health.statusCode());

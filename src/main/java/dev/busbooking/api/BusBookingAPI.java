@@ -51,6 +51,7 @@ public class BusBookingAPI {
 		config.jsonMapper(new JavalinJackson().updateMapper(mapper -> mapper.registerModule(new BlackbirdModule())));
 		// Frontend (src/main/resources/web), bundled in the jar and served at "/".
 		config.staticFiles.add("/web", Location.CLASSPATH);
+        ApiDocs.register(config.routes);
         config.routes.beforeMatched("/api/*", this.authentication.handler());
         config.routes.get("/api/health", this::handleHealth, Access.PUBLIC);
         config.routes.exception(Exception.class, (e, ctx) -> {
