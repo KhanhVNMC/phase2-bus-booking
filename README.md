@@ -29,7 +29,8 @@ Backend Phase 2 chạy trong một ứng dụng Java duy nhất. `Main.java` kh�
 
 ```mermaid
 flowchart TD
-    C[Client] --> A[Javalin REST API]
+    C[Client] --> N[nginx: cân bằng tải, giới hạn tốc độ]
+    N --> A[Javalin REST API]
     A --> M[Authentication middleware]
     M --> S[Controllers / Service interfaces]
     S --> B[Business services]
@@ -91,6 +92,7 @@ src/main/java/dev/busbooking/
 | Tranh chấp | Transaction và cơ chế khóa/cập nhật ghế | Conditional SQL update; cập nhật trạng thái và ghế trong transaction; partial unique index giới hạn một hold/người dùng |
 | Hoàn tiền | Hủy booking | Bản ghi refund khi hủy vé đã thanh toán; logic xử lý thanh toán đến muộn |
 | Xác thực | Spring Security, BCrypt, JWT, OTP | Middleware Javalin, PBKDF2, JWT/HMAC và Redis lưu OTP |
+| Cổng vào hệ thống | Client gọi thẳng backend, không giới hạn tốc độ | Docker Compose đặt nginx phía trước: cân bằng tải `least_conn` giữa các bản sao backend, giới hạn tốc độ theo IP cho bốn endpoint xác thực, trả HTTP 429 khi vượt ngưỡng |
 | Schema | Flyway migrations `V1`–`V16` | Tiếp tục Flyway: `V17` tạo schema Phase 2, `V18` chuyển dữ liệu từ Phase 1; Hibernate chỉ `validate` |
 
 ### 4.1. Tối ưu truy vấn và cache
@@ -204,7 +206,7 @@ Phản hồi dự kiến: `{"status":"UP"}`. Endpoint này kiểm tra HTTP serve
 
 ### Chạy nhanh bằng Docker Compose
 
-Docker Desktop sẽ chạy backend, PostgreSQL, Redis và Mailpit. Mở PowerShell tại thư mục gốc của dự án. Nếu chưa có file `.env`, tạo từ mẫu bằng lệnh sau.
+Docker Desktop sẽ chạy nginx, backend, PostgreSQL, Redis và Mailpit. Chỉ nginx mở cổng ra máy chủ (`BACKEND_PORT`, mặc định 8086); backend chỉ truy cập được trong mạng Compose. Cấu hình nằm ở [`nginx.conf`](nginx.conf). Để chạy nhiều bản sao backend, dùng `docker compose up -d --build --scale backend=N`. Mở PowerShell tại thư mục gốc của dự án. Nếu chưa có file `.env`, tạo từ mẫu bằng lệnh sau.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.docker.example .env }

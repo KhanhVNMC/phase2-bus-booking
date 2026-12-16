@@ -61,8 +61,10 @@ services:
     restart: unless-stopped
     build: .
     image: busbooking-backend # fixed name so CI can build it ahead and run with --no-build
-    ports:
-      - "127.0.0.1:${BACKEND_PORT:-8086}:8080"
+    # Reachable only through nginx, so the rate limits cannot be bypassed.
+    # Scale with: docker compose up --scale backend=N
+    expose:
+      - "8080"
     environment:
       DATABASE_URL: jdbc:postgresql://postgres:5432
       DATABASE_NAME: busbooking
@@ -90,6 +92,18 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # Load balancer and rate limiter in front of the backend replicas.
+  # Keeps the former backend host port so existing clients are unaffected.
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8086}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
 
 volumes:
   phase2_data:
