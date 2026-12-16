@@ -1,15 +1,13 @@
 # Bus Booking System - Phase 2
 
-Hệ thống backend đặt vé xe khách trực tuyến, kế thừa các nghiệp vụ của Phase 1 và tái cấu trúc theo hướng tối ưu truy vấn, hỗ trợ xử lý đồng thời, bổ sung Redis và mở rộng vòng đời đặt vé.
-
-README này mô tả backend Phase 2.
+Hệ thống đặt vé xe khách trực tuyến, kế thừa nghiệp vụ của Phase 1 và tái cấu trúc để tối ưu truy vấn, xử lý đồng thời, thêm Redis và mở rộng vòng đời đặt vé.
 
 ## 1. Tổng quan
 
 Hệ thống cung cấp REST API để tìm kiếm chuyến xe, quản lý ghế, đặt và hủy vé, xác thực người dùng và quản trị dữ liệu vận tải. Phase 2 tập trung vào ba mục tiêu:
 
-- Tối ưu đường đi của request và truy vấn dữ liệu, giảm công việc không cần thiết khi đọc thông tin chuyến xe.
-- Đảm bảo tính nhất quán của dữ liệu đặt vé khi nhiều yêu cầu tranh chấp cùng một chuyến.
+- Tối ưu luồng xử lý request và truy vấn dữ liệu, giảm thao tác thừa khi đọc thông tin chuyến xe.
+- Giữ dữ liệu đặt vé nhất quán khi nhiều request tranh chấp cùng một chuyến.
 - Mở rộng mô hình đặt vé sang giữ ghế có thời hạn, thanh toán và hoàn tiền, đồng thời giữ chế độ đặt vé tương thích với Phase 1.
 
 ## 2. Chức năng
@@ -25,7 +23,7 @@ Backend nhận kết quả thanh toán qua webhook. Tác vụ nền thu hồi l�
 
 ## 3. Kiến trúc và công nghệ
 
-Backend Phase 2 chạy trong một ứng dụng Java duy nhất. `Main.java` khởi tạo các repository, truyền chúng vào service rồi kết nối service với controller.
+Backend Phase 2 chạy trong một ứng dụng Java duy nhất. `Main.java` khởi tạo các repository, truyền vào service rồi nối service với controller.
 
 ```mermaid
 flowchart TD
@@ -98,9 +96,9 @@ src/main/java/dev/busbooking/
 
 ### 4.1. Tối ưu truy vấn và cache
 
-`JPATripPublicViewRepository` sử dụng truy vấn JOIN để lấy thông tin chuyến, tuyến, địa điểm, phương tiện và nhà xe theo danh sách ID. Khi bật cache, danh sách ID theo bộ lọc được cache trong bộ nhớ từng instance bằng `BustyInMemTtlCache` (`SEARCH_ID_MEM_CACHE_ENABLED`, TTL theo `TRIP_CACHE_TTL_SECONDS`), còn nội dung `TripPublicView` được đọc từ Redis nếu có. Cache ID chủ đích chỉ hết hạn theo TTL (không xóa khi tạo/hủy chuyến), nên chuyến mới có thể xuất hiện trong kết quả tìm kiếm chậm tối đa một TTL.
+`JPATripPublicViewRepository` dùng truy vấn JOIN để lấy thông tin chuyến, tuyến, địa điểm, phương tiện và nhà xe theo danh sách ID. Khi bật cache, danh sách ID theo bộ lọc được cache trong bộ nhớ từng instance bằng `BustyInMemTtlCache` (`SEARCH_ID_MEM_CACHE_ENABLED`, TTL theo `TRIP_CACHE_TTL_SECONDS`), còn nội dung `TripPublicView` được đọc từ Redis nếu có. Cache ID chủ ý chỉ để hết hạn theo TTL (không xóa khi tạo/hủy chuyến), nên chuyến mới có thể xuất hiện trong kết quả tìm kiếm chậm tối đa một TTL.
 
-Khi chưa có dữ liệu của một chuyến trong cache, hệ thống chỉ cho một yêu cầu lấy dữ liệu từ PostgreSQL rồi lưu vào Redis. Các yêu cầu khác chờ kết quả và nhận HTTP 503 nếu chờ quá lâu. Khi vé hoặc chuyến thay đổi, repository đánh dấu dữ liệu liên quan để xóa khỏi cache. Vì danh sách ghế hiển thị có thể cập nhật chậm, hệ thống kiểm tra lại ghế trong PostgreSQL khi đặt vé.
+Khi một chuyến chưa có trong cache, hệ thống chỉ cho một request đọc từ PostgreSQL rồi lưu vào Redis; các request khác chờ kết quả và nhận HTTP 503 nếu chờ quá lâu. Khi vé hoặc chuyến thay đổi, repository đánh dấu dữ liệu liên quan để xóa khỏi cache. Vì danh sách ghế hiển thị có thể cập nhật chậm, hệ thống kiểm tra lại ghế trong PostgreSQL khi đặt vé.
 
 ### 4.2. Tính nhất quán khi đặt vé đồng thời
 
@@ -139,11 +137,11 @@ git clone https://github.com/KhanhVNMC/phase2-bus-booking.git
 cd phase2-bus-booking
 ```
 
-Tạo database mới, ví dụ `busbooking_phase2`, trên PostgreSQL trước khi khởi động; Flyway sẽ tạo schema. Database Phase 1 (đang ở migration `V16`) cũng có thể dùng trực tiếp: Flyway chạy `V17`, `V18` để nâng cấp schema và chuyển dữ liệu (tài khoản Phase 1 dùng BCrypt hiện chưa đăng nhập được). Database Phase 2 cũ do Hibernate `update` tạo cần tạo lại.
+Tạo database mới trên PostgreSQL (ví dụ `busbooking_phase2`) trước khi khởi động; Flyway sẽ tạo schema. Cũng có thể dùng trực tiếp database Phase 1 (đang ở migration `V16`): Flyway chạy `V17`, `V18` để nâng cấp schema và chuyển dữ liệu (tài khoản Phase 1 dùng BCrypt hiện chưa đăng nhập được). Database Phase 2 cũ do Hibernate `update` tạo thì cần tạo lại.
 
 ### Cấu hình môi trường
 
-Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng giá trị của database local. Ba khóa được sinh độc lập, mã hóa Base64 và có độ dài 32 byte trước khi mã hóa.
+Ví dụ chạy bằng PowerShell trên Windows. Thay mật khẩu bằng mật khẩu database local. Ba khóa được sinh độc lập, mỗi khóa dài 32 byte trước khi mã hóa Base64.
 
 ```powershell
 $env:DATABASE_URL = 'jdbc:postgresql://localhost:5432'
@@ -203,11 +201,24 @@ Kiểm tra server:
 Invoke-RestMethod http://localhost:8080/api/health
 ```
 
-Phản hồi dự kiến: `{"status":"UP"}`. Endpoint này kiểm tra HTTP server, không phải kiểm tra toàn diện tình trạng các dependency.
+Kết quả mong đợi: `{"status":"UP"}`. Endpoint này kiểm tra HTTP server, không kiểm tra đầy đủ tình trạng các dependency.
 
 ### Chạy nhanh bằng Docker Compose
 
-Docker Desktop sẽ chạy nginx, backend, PostgreSQL, Redis và Mailpit. Chỉ nginx mở cổng ra máy chủ (`BACKEND_PORT`, mặc định 8086); backend chỉ truy cập được trong mạng Compose. Cấu hình nằm ở [`nginx.conf`](nginx.conf). Để chạy nhiều bản sao backend, dùng `docker compose up -d --build --scale backend=N`. Mở PowerShell tại thư mục gốc của dự án. Nếu chưa có file `.env`, tạo từ mẫu bằng lệnh sau.
+Cài Docker Compose v2 có hỗ trợ `depends_on.required` và khởi động Docker. Windows cần PowerShell và `curl.exe`, Linux cần `curl`. Chạy lệnh tương ứng từ thư mục gốc dự án.
+
+| Hệ điều hành | Khởi động | Kiểm tra cấu hình | Dừng và giữ dữ liệu |
+|---|---|---|---|
+| Windows | `.\run-local.bat` | `.\run-local.bat check` | `.\run-local.bat down` |
+| Linux | `sh run-local.sh` | `sh run-local.sh check` | `sh run-local.sh down` |
+
+Khi khởi động hoặc kiểm tra, script tạo `.env` từ `.env.docker.example` nếu chưa có, sinh mật khẩu PostgreSQL và ba khóa độc lập; file `.env` có sẵn sẽ được giữ nguyên. Nếu đã có dữ liệu PostgreSQL, dùng lại mật khẩu đã tạo cho database đó. Lệnh `check` chỉ kiểm tra cấu hình Compose.
+
+Lệnh khởi động build backend và chạy nginx, backend, PostgreSQL, Redis 8.4 và Mailpit ở chế độ nền. Script đợi API phản hồi và in địa chỉ API cùng Mailpit. Nếu khởi động lỗi, xem `docker compose logs backend nginx`.
+
+#### Chạy thủ công
+
+Để chạy nhiều bản sao backend, dùng `docker compose up -d --build --scale backend=N`. Mở PowerShell ở thư mục gốc dự án; nếu chưa có file `.env`, tạo từ file mẫu bằng lệnh sau:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.docker.example .env }
@@ -215,14 +226,12 @@ if (-not (Test-Path .env)) { Copy-Item .env.docker.example .env }
 
 Trong `.env`, đặt mật khẩu PostgreSQL cho `DB_PASSWORD`. Điền ba khóa riêng biệt cho `JWT_SECRET`, `EMAIL_OTP_SECRET` và `PSP_WEBHOOK_SECRET`. Mỗi khóa được tạo từ 32 byte ngẫu nhiên rồi mã hóa Base64 như ở phần cấu hình môi trường.
 
-Để dùng cache chuyến xe, đổi image của dịch vụ `redis` trong `compose.yaml` từ `redis:7-alpine` sang `redis:8.4` trước khi chạy. Xem [hướng dẫn chạy](docs/06-running-guide.md) để biết thêm về phiên bản Redis.
-
 ```powershell
 docker compose up -d --build
 docker compose ps
 ```
 
-Khi backend đã khởi động, chạy `Invoke-RestMethod http://localhost:8086/api/health`. Kết quả mong đợi là `status` có giá trị `UP`. Mở [Mailpit](http://localhost:8026) để đọc email chứa mã OTP.
+Khi backend khởi động xong, chạy `Invoke-RestMethod http://localhost:8086/api/health`. Kết quả mong đợi có `status` là `UP`. Mở [Mailpit](http://localhost:8026) để xem email chứa mã OTP.
 
 Để chạy kèm PSP Enrique, bỏ comment **cả hai** dòng sau trong `.env` rồi chạy lại `docker compose up -d --build`:
 
@@ -231,16 +240,16 @@ COMPOSE_PROFILES=enrique
 PSP_STUB_ENABLED=false
 ```
 
-Dịch vụ `enrique-psp` lắng nghe tại `http://localhost:9090` (`ENRIQUE_PSP_PORT`), lưu trạng thái trong volume `enrique_data`, và gửi callback tới `backend`. Nếu chỉ đặt một trong hai dòng, PSP chạy mà không được dùng, hoặc backend gọi tới PSP không tồn tại và mọi lượt giữ ghế đều thất bại. Cần Docker Compose 2.20 trở lên.
+Service `enrique-psp` lắng nghe tại `http://localhost:9090` (`ENRIQUE_PSP_PORT`), lưu trạng thái trong volume `enrique_data` và gửi callback tới `backend`. Nếu chỉ đặt một trong hai dòng, PSP sẽ chạy mà không được dùng, hoặc backend gọi tới PSP không tồn tại khiến mọi lượt giữ ghế đều thất bại. Cần Docker Compose 2.20 trở lên.
 
 ### Giao diện web
 
-Backend phục vụ giao diện web (HTML, CSS, JavaScript thuần, không framework) tại `http://localhost:8080/` (Docker: `http://localhost:8086/`). Mã nguồn nằm trong [`src/main/resources/web`](src/main/resources/web) và được đóng gói vào jar.
+Backend serve giao diện web (HTML, CSS, JavaScript thuần, không framework) tại `http://localhost:8080/` (Docker: `http://localhost:8086/`). Mã nguồn nằm trong [`src/main/resources/web`](src/main/resources/web) và được đóng gói vào jar.
 
 - Khách hàng: tìm chuyến, lọc và sắp xếp, chọn ghế trên sơ đồ, giữ chỗ và thanh toán, xem, in và huỷ vé, quản lý tài khoản, đăng ký và xác minh email.
 - Quản trị (`ADMIN`, `SUPER_ADMIN`): tổng quan trong ngày, chuyến xe, đặt vé, tuyến đường, phương tiện và sơ đồ ghế, nhà xe, địa điểm, phân quyền (chỉ `SUPER_ADMIN`).
 
-Trang thanh toán tự cập nhật khi PSP gửi callback. Với PSP giả lập trong backend (`PSP_STUB_ENABLED=true`), liên kết thanh toán không mở được; dùng PSP Enrique để thanh toán thật trên trình duyệt.
+Trang thanh toán tự cập nhật khi PSP gửi callback. Với PSP giả lập trong backend (`PSP_STUB_ENABLED=true`), URL thanh toán không mở được; dùng PSP Enrique để thanh toán thật trên trình duyệt.
 
 ## 6. REST API
 
@@ -289,12 +298,12 @@ Các path chứa nhóm tài nguyên trong ngoặc nhọn ở bảng trên là k�
 Khi chạy bằng Docker Compose, dùng địa chỉ `http://localhost:8086`. Để thử đặt vé, cần có ít nhất một chuyến còn mở bán và còn ghế trống.
 
 1. Đăng ký qua `POST /api/auth/register`, lấy mã OTP trong Mailpit rồi xác minh email qua `POST /api/auth/verify-email`.
-2. Đăng nhập qua `POST /api/auth/login` và dùng token trả về cho các yêu cầu cần xác thực.
+2. Đăng nhập qua `POST /api/auth/login` và dùng token trả về cho các request cần xác thực.
 3. Tìm chuyến qua `GET /api/trips` và xem ghế trống qua `GET /api/trips/{tripId}`.
 4. Gọi `POST /api/v2/bookings` để giữ ghế. API trả về vé ở trạng thái `PAYMENT_HOLDING` cùng đường dẫn thanh toán `paymentUrl`.
 5. Khi cổng thanh toán mô phỏng gửi kết quả thành công có chữ ký hợp lệ tới `POST /api/payments/callback` trong thời hạn giữ ghế, vé chuyển sang `CONFIRMED`. Kiểm tra trạng thái bằng `GET /api/bookings/{bookingId}`.
 
-Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các yêu cầu mẫu](requests/).
+Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các request mẫu](requests/).
 
 ## 7. Tài liệu chi tiết
 
@@ -317,7 +326,7 @@ mvn test
 
 Lệnh trên chạy các unit test có trong nhánh đang checkout. Nhánh [test/unit-tests](https://github.com/KhanhVNMC/phase2-bus-booking/tree/c843f561f07cbfbd651fb8870b44e35a09b6e11d/src/test/java/dev/busbooking) có thêm test cho phân quyền API, xác minh OTP, chữ ký webhook và các service nghiệp vụ.
 
-[Kiểm thử tải trên Kaggle](load-tests/kaggle/README.md) mô tả cách chạy trên Kaggle, so sánh hai pha và kiểm tra riêng luồng giữ chỗ của Pha 2.
+[Kiểm thử tải trên Kaggle](load-tests/kaggle/README.md) mô tả cách chạy, so sánh hai phase và kiểm tra riêng luồng giữ chỗ của Phase 2.
 
 ## 9. Trạng thái triển khai và hạn chế
 
