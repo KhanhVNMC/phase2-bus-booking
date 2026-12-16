@@ -1,0 +1,143 @@
+{
+  "started": "2026-12-16T15:07:04.895Z",
+  "node": "v24.24.0",
+  "project": "bbcheck-c0ca36dc44",
+  "specSHA256": "1dcb1f5c2df51be511b9a6f668b92a15d361ab58831a5f51f32967d66fd5b485",
+  "checks": [
+    {
+      "name": "Docker and Compose",
+      "result": "PASS",
+      "ms": 385
+    },
+    {
+      "name": "Linux entrypoint format",
+      "result": "PASS",
+      "ms": 1
+    },
+    {
+      "name": "Validate Compose settings and host ports",
+      "result": "PASS",
+      "ms": 176
+    },
+    {
+      "name": "Pull SHA tag from GHCR",
+      "result": "PASS",
+      "ms": 2530
+    },
+    {
+      "name": "Start isolated stack",
+      "result": "PASS",
+      "ms": 8026
+    },
+    {
+      "name": "GHCR digest deployed on two replicas",
+      "result": "PASS",
+      "ms": 497
+    },
+    {
+      "name": "nginx routes traffic to both replicas",
+      "result": "PASS",
+      "ms": 6114
+    },
+    {
+      "name": "Public trip query on published image",
+      "result": "PASS",
+      "ms": 520
+    },
+    {
+      "name": "nginx burst register",
+      "result": "PASS",
+      "ms": 107
+    },
+    {
+      "name": "nginx burst login",
+      "result": "PASS",
+      "ms": 63
+    },
+    {
+      "name": "nginx burst verify-email",
+      "result": "PASS",
+      "ms": 112
+    },
+    {
+      "name": "nginx burst resend-verification",
+      "result": "PASS",
+      "ms": 34
+    },
+    {
+      "name": "Health remains available after auth bursts",
+      "result": "PASS",
+      "ms": 5
+    },
+    {
+      "name": "Login quota refills after 6 seconds",
+      "result": "PASS",
+      "ms": 6227
+    },
+    {
+      "name": "Remove test stack",
+      "result": "PASS",
+      "ms": 2268
+    }
+  ],
+  "baseCommit": "dfbff021fe81685b5af0003cd0f5579b7a000503",
+  "collectionSHA256": "1aad17e0e9bd0bc1ed4cf4715274c4ac33ee58c872b9a6199950be1e93d76dd5",
+  "engine": "29.8.0",
+  "compose": "5.5.1",
+  "samples": [],
+  "tag": "ghcr.io/khanhvnmc/phase2-bus-booking:sha-d5ed0684107de54540eb3d733e916439f3019cc0",
+  "digest": "ghcr.io/khanhvnmc/phase2-bus-booking@sha256:bd5347a488dcab5d2f4106aa0659371510ab4e7f4cc5f9bcfae442449f5237ce",
+  "image": "sha256:bd5347a488dcab5d2f4106aa0659371510ab4e7f4cc5f9bcfae442449f5237ce",
+  "healthRequests": {
+    "1": 12,
+    "2": 12
+  },
+  "limits": [
+    {
+      "path": "register",
+      "capacity": 5,
+      "ms": 107,
+      "passed": 5,
+      "last": {
+        "status": 429,
+        "limit": "REJECTED",
+        "upstream": false
+      }
+    },
+    {
+      "path": "login",
+      "capacity": 10,
+      "ms": 63,
+      "passed": 10,
+      "last": {
+        "status": 429,
+        "limit": "REJECTED",
+        "upstream": false
+      }
+    },
+    {
+      "path": "verify-email",
+      "capacity": 20,
+      "ms": 112,
+      "passed": 20,
+      "last": {
+        "status": 429,
+        "limit": "REJECTED",
+        "upstream": false
+      }
+    },
+    {
+      "path": "resend-verification",
+      "capacity": 5,
+      "ms": 34,
+      "passed": 5,
+      "last": {
+        "status": 429,
+        "limit": "REJECTED",
+        "upstream": false
+      }
+    }
+  ],
+  "finished": "2026-12-16T15:07:32.016Z",
+  "result": "PASS"
+}

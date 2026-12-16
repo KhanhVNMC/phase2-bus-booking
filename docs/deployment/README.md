@@ -78,3 +78,7 @@ Lượt thử [bbcheck-d4d937bf00](recovery/summary.md) có **44 bước đạt 
 - RAM của backend ở bốn thời điểm lần lượt là 244,2, 262,7, 263,5 và 250,8 MiB. CPU tại các thời điểm lấy mẫu nằm trong khoảng 0,36% đến 0,67%. Không có tải đồng thời trong lượt thử.
 
 Trong [AuthService.register](../../src/main/java/dev/busbooking/impl/services/AuthService.java), lệnh lưu người dùng chạy trước bước cấp OTP. Thứ tự này phù hợp với việc đã có tài khoản dù API trả lỗi. Chưa xác định nguyên nhân gốc của HTTP 500. Khi tái lập, kiểm tra log backend lúc Redis vừa khởi động và tránh thử đăng ký lại cùng email trước khi kiểm tra trạng thái tài khoản.
+
+## Image từ GHCR
+
+[Xác minh bản phát hành](release.md) bằng hai replica và kiểm tra giới hạn tần suất của nginx.

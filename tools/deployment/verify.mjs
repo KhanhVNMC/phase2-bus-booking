@@ -21,7 +21,11 @@ const env = {
   PSP_WEBHOOK_SECRET: random(), SMTP_ENABLED: 'true', SMTP_FROM: 'test@example.com',
   PSP_STUB_ENABLED: 'true'
 };
-const image = 'busbooking-verify:local';
+import { instrumentNginx, pullImage, releaseImage, verifyRelease } from './release.mjs';
+const arg = process.argv.indexOf('--release');
+const tag = arg < 0 ? null : releaseImage(process.argv[arg + 1] ?? '');
+const overrides = tag ? {nginx:instrumentNginx(project), redis:{image:'redis:8.4'}} : {};
+let image = 'busbooking-verify:local';
 const report = {
   started: new Date().toISOString(), node: process.version, project,
   specSHA256: createHash('sha256').update(spec).digest('hex'), checks: []
@@ -38,7 +42,7 @@ function command(bin, args, input) {
 }
 function compose(...args) {
   return command('docker', ['compose', '-p', project, '-f', 'compose.yaml', '-f', '-', ...args],
-    JSON.stringify({services: {backend: {image}}}));
+    JSON.stringify({services: {...overrides, backend: {image}}}));
 }
 async function check(name, fn) {
   const start = performance.now();
@@ -221,6 +225,11 @@ function save() {
     '', 'Thời gian bao gồm cả chờ dịch vụ và thử lại nếu có. Mỗi bước chạy một lần.'
   ];
   if (!success) process.exitCode = 1;
+  if (report.tag) md.push('', 'Image: `' + report.tag + '`', '', 'Digest: `' + report.digest + '`');
+  if (report.limits) {
+    md.push('', '| Endpoint | Qua nginx | Mã cuối | Thời gian (ms) |','|---|---:|---:|---:|');
+    for (const row of report.limits) md.push('| ' + [row.path,row.passed,row.last.status,row.ms].join(' | ') + ' |');
+  }
   if (report.gatewayStatus) md.push('', 'Khi backend dừng, nginx trả HTTP ' + report.gatewayStatus + '.');
   if (report.redisProbe) {
     md.push('', 'Đăng ký sau Redis PONG trả HTTP ' + report.redisProbe.status +
@@ -250,7 +259,8 @@ try {
     report.compose = compose('version','--short');
     compose('config','--quiet');
   });
-  if (extended) {
+  if (tag && extended) throw new Error('Use --release separately from --recovery');
+  if (extended || tag) {
     report.samples = [];
     await check('Linux entrypoint format', checkEntrypoint);
     await check('Validate Compose settings and host ports', async () => {
@@ -258,16 +268,24 @@ try {
       await checkPorts(validateConfig(config, project, env));
     });
   }
-  if (!process.argv.includes('--no-build')) {
+  if (tag) {
+    await check('Pull SHA tag from GHCR', () => {
+      report.tag = tag;
+      image = pullImage(command, tag);
+      report.digest = image;
+    });
+  } else if (!process.argv.includes('--no-build')) {
     await check('Build local image', () => command('docker',['build','-q','-t',image,'.']));
   }
   await check('Start isolated stack', () => {
     report.image = command('docker',['image','inspect',image,'--format','{{.Id}}']);
     stackStart = performance.now();
     started = true;
-    compose('up','-d','--no-build');
+    compose('up','-d','--no-build', ...(tag ? ['--scale','backend=2'] : []));
   });
-  await exercise();
+  if (tag) {
+    await verifyRelease({base, command, compose, check, poll, project, report});
+  } else await exercise();
 } catch {
   process.exitCode = 1;
 } finally {
