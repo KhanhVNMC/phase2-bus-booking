@@ -253,14 +253,9 @@ Trang thanh toán tự cập nhật khi PSP gửi callback. Với PSP giả lậ
 
 ## 6. REST API
 
-Để xem API ngay trên GitHub, mở **[Tra cứu 35 thao tác API](docs/api-reference.md)** hoặc [đặc tả OpenAPI dạng JSON](docs/openapi.json). Hai liên kết này theo nhánh đang xem và không cần khởi động backend. Xem [hướng dẫn Postman và bản Swagger offline](requests/README.md) nếu muốn tải về máy.
+Xem trực tiếp tài liệu API tại [Swagger UI](https://khanhvnmc.github.io/phase2-bus-booking/) mà không cần khởi động backend.
 
-Các địa chỉ `localhost` dưới đây trỏ đến máy của người mở liên kết. Khởi động backend trên máy đó trước khi mở Swagger UI. Các lệnh **Try it out** gửi yêu cầu đến máy chủ đang mở trang tài liệu.
-
-| Cách chạy | Swagger UI | OpenAPI JSON |
-|---|---|---|
-| Java trực tiếp | [Cổng 8080](http://localhost:8080/swagger-ui/index.html) | [Đặc tả](http://localhost:8080/v3/api-docs) |
-| Docker Compose qua nginx | [Cổng 8086](http://localhost:8086/swagger-ui/index.html) | [Đặc tả](http://localhost:8086/v3/api-docs) |
+Để thử API bằng **Try it out**, khởi động backend và mở [Swagger UI local](http://localhost:8086/swagger-ui/index.html) nếu dùng Docker Compose hoặc [cổng 8080](http://localhost:8080/swagger-ui/index.html) nếu chạy Java trực tiếp.
 
 Có thể dùng đường dẫn ngắn `/swagger` và `/openapi.json`. Với API cần đăng nhập, chọn **Authorize** và nhập JWT. Callback thanh toán yêu cầu chữ ký do cổng thanh toán tạo cho đúng nội dung gửi đi.
 
@@ -324,15 +319,15 @@ Xem [hướng dẫn chạy thử API](docs/06-running-guide.md) và [các reques
 mvn test
 ```
 
-Lệnh trên chạy các unit test có trong nhánh đang checkout. Nhánh [test/unit-tests](https://github.com/KhanhVNMC/phase2-bus-booking/tree/c843f561f07cbfbd651fb8870b44e35a09b6e11d/src/test/java/dev/busbooking) có thêm test cho phân quyền API, xác minh OTP, chữ ký webhook và các service nghiệp vụ.
 
-[Kiểm thử tải trên Kaggle](load-tests/kaggle/README.md) mô tả cách chạy, so sánh hai phase và kiểm tra riêng luồng giữ chỗ của Phase 2.
+Lệnh trên chạy các bài kiểm thử tự động cho logic nghiệp vụ, phân quyền API, xác minh OTP và chữ ký webhook.
+
+[Kiểm thử tải trên Kaggle](load-tests/kaggle/README.md) mô tả cách chạy, so sánh hiệu năng giữa hai phase và kiểm tra riêng luồng giữ chỗ của Phase 2.
 
 ## 9. Trạng thái triển khai và hạn chế
 
 - OTP được ghi ra console theo mặc định. Bật `SMTP_ENABLED` để gửi qua SMTP.
 - PSP mô phỏng cấp mã và URL. Bên gọi gửi callback để xác nhận kết quả thu hoặc hoàn tiền.
-- Compose dùng Redis 7. Cache chuyến cần Redis 8.4 trở lên để sử dụng `DELEX`.
 
 ## 10. Tài liệu và lịch sử dự án
 
