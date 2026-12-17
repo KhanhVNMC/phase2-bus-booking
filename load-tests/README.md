@@ -26,6 +26,12 @@ P1 là bản gốc. P2 dùng Redis để lưu thông tin chuyến. P2 + ID lưu 
 | Lịch sử vé | 50 | 71,25 | 32,32 (−54,6%) | 32,15 (−54,9%) | 46,0 | 13,8 (−70,0%) | 13,4 (−70,9%) |
 | Đặt vé | 50 | 59,97 | 31,04 (−48,2%) | 32,36 (−46,0%) | 22,7 | 12,6 (−44,5%) | 12,7 (−44,1%) |
 
+## Đánh giá hiệu năng
+
+Ở cả hai môi trường, P2 + ID xử lý nhiều yêu cầu hơn mỗi giây và giảm p95 ở cả năm kịch bản so với P1. **Đặt vé** cho kết quả gần nhau nhất giữa hai môi trường, với p95 giảm 46,0% trên Kaggle và 44,1% trên máy local.
+
+**Tìm chuyến** có mức tăng thông lượng chênh lệch lớn nhất (+83,1% và +208,1%). Truy vấn lặp lại thuận lợi cho cache, nên mức tăng có thể thấp hơn khi người dùng tìm nhiều tuyến và khung giờ khác nhau.
+
 ## Cách đọc kết quả
 
 - **Điều kiện đo** — Kaggle dùng Locust (1 vòng), máy Ryzen 9 9950X dùng k6 (trung vị 7 vòng). Cả hai đặt PostgreSQL trong RAM, làm nóng 5 giây rồi đo 15 giây mỗi kịch bản. Kaggle ghi nhận giới hạn CPU. Truy vấn tìm chuyến lặp lại thuận lợi cho cache.

@@ -38,23 +38,51 @@ Hai tiến trình Locust chia nhau số người dùng trong bảng. Mỗi ngư�
 - **Tranh ghế** (`hot`) diễn ra sau các lượt đo thời gian. 100 luồng Python cùng chờ một tín hiệu rồi mỗi luồng đặt một ghế trên chuyến 101. Phép thử đạt khi có 40 mã vé khác nhau, 60 phản hồi 409 `INSUFFICIENT_SEATS` và PostgreSQL ghi nhận đúng 40 vé đã xác nhận.
 - **Giữ và hủy** (`hold`) gửi `POST /api/v2/bookings` rồi `DELETE /api/bookings/{id}`. Một chu kỳ hoàn tất gồm hai yêu cầu HTTP. Nếu chu kỳ đi qua ranh giới thời gian đo, số lần giữ và hủy trong [operations.csv](results/operations.csv) có thể chênh nhau. Đối chiếu `holds` và `released` trong [audit.csv](results/audit.csv) để kiểm tra toàn bộ giao dịch, gồm cả lúc khởi động.
 
+## Kết quả chính
+
+Ngày 15/12/2026, nhóm chạy một vòng trên 4 CPU logic với PostgreSQL trong RAM. Tổng cộng, ba phiên bản hoàn thành **656.529 yêu cầu trong 20 lượt đo định thời, không ghi nhận lỗi**.
+
+### Thông lượng
+
+Bảng ghi số yêu cầu thành công mỗi giây (RPS). Hai cột tỷ lệ lấy Pha 1 làm mốc và dùng số liệu trước khi làm tròn.
+
+| Kịch bản | Pha 1 | Pha 2 | P2 / P1 | Pha 2 + cache ID | P2 + ID / P1 |
+|---|---:|---:|---:|---:|---:|
+| Tìm chuyến | 901 | 1.057 | 1,17× | 1.650 | 1,83× |
+| Chi tiết chuyến | 4.120 | 6.752 | 1,64× | 6.756 | 1,64× |
+| Duyệt hỗn hợp | 1.619 | 2.183 | 1,35× | 2.993 | 1,85× |
+| Lịch sử đặt vé | 1.102 | 2.328 | 2,11× | 2.327 | 2,11× |
+| Đặt vé | 1.426 | 2.433 | 1,71× | 2.370 | 1,66× |
+
+### Độ trễ p95
+
+95% yêu cầu hợp lệ hoàn tất trong thời gian bằng hoặc thấp hơn ngưỡng p95. Giá trị càng thấp càng tốt.
+
+| Kịch bản | Pha 1 (ms) | Pha 2 (ms) | Pha 2 + cache ID (ms) | Mức giảm của P2 + ID so với P1 |
+|---|---:|---:|---:|---:|
+| Tìm chuyến | 254,97 | 246,33 | 145,94 | 42,8% |
+| Chi tiết chuyến | 16,09 | 7,82 | 7,76 | 51,8% |
+| Duyệt hỗn hợp | 86,30 | 65,85 | 43,11 | 50,1% |
+| Lịch sử đặt vé | 71,25 | 32,32 | 32,15 | 54,9% |
+| Đặt vé | 59,97 | 31,04 | 32,36 | 46,0% |
+
+- **Khởi động và bộ nhớ** — Pha 1 mất 9,19 giây và dùng 658 MiB khi rảnh. Pha 2 mất 2,98 giây và dùng 295 MiB. Bản có thêm cache ID mất 2,85 giây và dùng 284 MiB. Hai pha dùng điểm kiểm tra khởi động khác nhau.
+- **Tranh ghế** — Trong phép thử riêng với 100 người tranh 40 ghế, mỗi bản xác nhận đúng 40 vé và trả 60 phản hồi HTTP 409 do hết ghế. Không có sai lệch tồn ghế.
+- **Giữ và hủy ghế** — Pha 2 nhả đủ 16.817 lượt giữ, bản có thêm cache ID nhả đủ 16.547 lượt, tính cả thời gian làm nóng. Xem [kiểm kê](results/audit.csv).
+
+Hai bảng chỉ so sánh năm nghiệp vụ chung. Riêng đăng nhập, hai pha dùng thuật toán băm khác nhau. Khi đo với 10 người dùng, p95 tăng từ 293,96 ms ở Pha 1 lên 401,71 ms ở Pha 2 có thêm cache ID.
+
+## Đánh giá hiệu năng
+
+- **Đặt vé** — Với 50 người dùng đồng thời, Pha 2 có Redis tăng 70,7% thông lượng và giảm 48,2% p95 so với Pha 1.
+- **Tìm kiếm** — So với Pha 2 có Redis, bản có thêm cache ID tăng 56,1% thông lượng tìm chuyến và 37,1% khi duyệt hỗn hợp. Thông lượng xem chi tiết gần như không đổi vì yêu cầu đã có ID chuyến.
+- **Giới hạn** — Kaggle chỉ chạy một vòng và có cảnh báo CPU. Cần đo thêm trên cùng JAR với cache bật và tắt để xác định riêng tác động của cache.
+
 ## Đọc kết quả
 
 Trong [stages.csv](results/stages.csv), `r1_p1`, `r1_p2` và `r1_p2_id` lần lượt là ba bản chạy ở vòng đầu. Trong [comparison.csv](results/comparison.csv), `ref_*` thuộc bản tham chiếu (`reference`), còn `test_*` thuộc bản đối chiếu (`candidate`).
 
 Notebook ghép các lượt cùng vòng khi cả hai bên đủ người dùng, có phản hồi hợp lệ, không có lỗi ở kịch bản đó và đạt kiểm kê. So sánh `valid_pairs` với `planned` để biết bao nhiêu vòng được dùng. Nếu chạy nhiều vòng, notebook lấy trung vị từng chỉ số ở mỗi bên trước khi tính phần trăm thay đổi.
-
-### Ví dụ đặt vé với 50 người dùng
-
-Lượt chạy ngày 15/12/2026 dùng một vòng trên 4 CPU logic và PostgreSQL trên tmpfs. Bảng dưới lấy hai dòng `book` trong tệp so sánh. RPS là số phản hồi hợp lệ mỗi giây. p95 là thời gian mà 95% phản hồi hợp lệ hoàn tất trong ngưỡng đó.
-
-| Phiên bản | RPS | Tăng RPS so với Pha 1 | p95 (ms) | Giảm p95 so với Pha 1 |
-|---|---:|---:|---:|---:|
-| Pha 1 | 1.425,9 | — | 59,97 | — |
-| Pha 2 có Redis | 2.433,5 | 70,7% | 31,04 | 48,2% |
-| Pha 2 có thêm cache ID | 2.369,7 | 66,2% | 32,36 | 46,0% |
-
-Cả ba lượt đặt vé đều có cảnh báo CPU. Các số trên mô tả phiên đo này. Để đánh giá riêng ảnh hưởng của cache, cần chạy thêm cấu hình tắt cache trên cùng JAR.
 
 ### Khi kết quả có cảnh báo
 
